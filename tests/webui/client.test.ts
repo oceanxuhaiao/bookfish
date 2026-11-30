@@ -24,7 +24,9 @@ let toasts: string[] = [];
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'bookfish-ui-'));
   confirmAnswer = false; lastConfirm = undefined; toasts = [];
-  const context = fakeWorldContext(BOOKFISH, { scratchDir: dir }); persist = context.persist; persist({automaticReading:false,realRoutineEnabled:false}); world = BOOKFISH.create(context);
+  // Keep read-only sharing probes deterministic regardless of the wall clock:
+  // the default quiet window (22:00–08:00) would otherwise short-circuit them.
+  const context = fakeWorldContext(BOOKFISH, { scratchDir: dir }); persist = context.persist; persist({automaticReading:false,realRoutineEnabled:false,shareQuietEnabled:false}); world = BOOKFISH.create(context);
   await world.start(new FakeHost()); controller = new AbortController();
 });
 afterEach(async () => { vi.restoreAllMocks(); dispose?.(); dispose = undefined; controller.abort(); await world.stop(); document.body.replaceChildren(); rmSync(dir, { recursive: true, force: true }); });
