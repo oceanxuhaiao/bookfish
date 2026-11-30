@@ -56,6 +56,15 @@ describe('library panel with real World data plane', () => {
     expect(root.querySelector('#bf-browser-txt')).toBeNull();
     expect(root.querySelector<HTMLElement>('#bf-novel-fetch')!.hidden).toBe(false);
   });
+  it('resolves novel and library status once per shelf get',async()=>{
+    const invoke=world.webUi!().invoke!;const novelSpy=vi.spyOn((world as any).novelFetches,'status');
+    const librarySpy=vi.spyOn((world as any).library,'status');
+    await invoke('shelf','get',[]);
+    // The novel status used to be resolved twice (status().novelFetch plus
+    // get().novel); read-only sharing still probes the library once of its own.
+    expect(novelSpy).toHaveBeenCalledTimes(1);
+    expect(librarySpy).toHaveBeenCalledTimes(2);
+  });
   it('renders acquisition source identity from persisted Book metadata instead of the wanted title',async()=>{
     persist({txtAcquisitionEnabled:true,allowNetwork:true});const acq=(world as any).txtAcquisition;
     acq.resolve=async()=>['93.184.216.34'];acq.fetchImpl=async()=>new Response('她把信放进抽屉，听海风吹过窗口。'.repeat(80));

@@ -63,6 +63,12 @@ describe('BookFish voice integration', () => {
     const view = await invoke('settings', 'voice_status', []) as { keyConfigured: boolean; keyMask: string | null; config: { voiceOutputEnabled: boolean } };
     expect(view).toMatchObject({ keyConfigured: false, keyMask: null, config: { voiceOutputEnabled: false } });
 
+    // The shelf and trail panels share the reading panel's mode switch and
+    // poll the same status; they must not hit "Unsupported panel request".
+    for (const panel of ['shelf', 'trail']) {
+      await expect(invoke(panel, 'voice_status', [])).resolves.toMatchObject({ keyConfigured: false });
+    }
+
     const saved = await invoke('settings', 'voice_save_key', [KEY]) as { keyConfigured: boolean; keyMask: string | null };
     expect(stored.BOOKFISH_TTS_API_KEY).toBe(KEY);
     expect(saved.keyConfigured).toBe(true);

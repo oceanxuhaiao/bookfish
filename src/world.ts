@@ -184,15 +184,18 @@ export class BookfishWorld implements World {
       keyEnv: VOICE_KEY_ENV, keyConfigured: stored.length > 0, keyMask: stored ? maskSecret(stored) : null,
       status: this.voice.status() };
   }
-  status(): BookfishStatus {
+  status(
+    novelFetch: ReturnType<NovelFetches['status']> = this.novelFetches.status(),
+    libraryStatus: ReturnType<Library['status']> = this.library.status(),
+  ): BookfishStatus {
     const available = this.host?.cognition !== undefined;
     return {
       lifecycle: this.host ? 'running' : 'stopped', stage: 'full-book-review', readingAvailable: !!this.host,
       automaticReadingAvailable: !!this.host, scheduler: this.scheduler.status(),
       cognition: !this.host ? 'not-mounted' : available ? 'available' : 'unavailable',
       selectedMode: !this.host ? 'unavailable' : this.opts.cfg.readingMode === 'auto' && available ? 'background' : 'main',
-      output: 'persona-mediated', sharing: this.sharing.status(), reviewError: this.reviewFlow.error, networkEnabled: this.opts.cfg.allowNetwork, library: this.library.status(),
-      novelFetch: this.novelFetches.status(),
+      output: 'persona-mediated', sharing: this.sharing.status(), reviewError: this.reviewFlow.error, networkEnabled: this.opts.cfg.allowNetwork, library: libraryStatus,
+      novelFetch,
       serial: this.serialSync.status(),
       selection: this.host ? this.selection.compact() : this.selection.detached(),
       plan: this.planSummary(),
@@ -495,7 +498,10 @@ export class BookfishWorld implements World {
           if (method==='runtime_import_finish'&&args.length===1) return this.runtime.importFinish(args[0]);
           if (method==='runtime_import_cancel'&&args.length===1) return this.runtime.importCancel(args[0]);
         }
-        if((panel==='status'||panel==='settings')&&['voice_status','voice_start','voice_stop','voice_set_mode','voice_reading_mode','voice_save_key','voice_clear_key'].includes(method)){
+        // The reading panel is shared by status/shelf/trail; each shows the mode
+        // switch and drives voice_start/stop, so all three panels may use voice
+        // controls. Settings owns the KEY.
+        if(['status','shelf','trail','settings'].includes(panel)&&['voice_status','voice_start','voice_stop','voice_set_mode','voice_reading_mode','voice_save_key','voice_clear_key'].includes(method)){
           if(method==='voice_status'&&args.length===0)return this.voiceView();
           if(method==='voice_start'&&args.length===0){await this.voice.start();return this.voiceView();}
           if(method==='voice_stop'&&args.length===0){await this.voice.stop('user');return this.voiceView();}
@@ -577,7 +583,25 @@ export class BookfishWorld implements World {
         // import job" instead of throwing on every poll.
         if (method === 'transfer_status' && args.length <= 1) return this.host ? this.transfers.status(args[0]) : null;
         if(this.host){if(method==='upload_begin'&&args.length===1)return this.transfers.begin(args[0]);if(method==='upload_chunk'&&args.length===3)return this.transfers.chunk(args[0],args[1],args[2]);if(method==='upload_finish'&&args.length===1)return this.transfers.start(args[0]);if(method==='transfer_cancel'&&args.length===1)return this.transfers.cancel(args[0]);if(method==='backup_begin'&&args.length===0)return this.transfers.download();if(method==='backup_read'&&args.length===2)return this.transfers.read(args[0],args[1]);}
-        if (method === 'get' && args.length === 0) return { discussions: this.discussions.list(), config: { ...this.opts.cfg }, status: this.status(), books: this.host ? this.library.list() : [], journal: this.host && this.library.status().current ? this.library.journal() : null, reviews: this.host && this.library.status().current ? this.library.reviews() : null, novel: this.novelFetches.status(), serial: this.serialSync.status(), selection: this.host ? this.selection.view() : this.selection.detachedView(), plan: this.host ? this.library.planView() : null, importBatches: this.host ? this.library.importBatches() : [] };
+        if (method === 'get' && args.length === 0) {
+          // The panel polls this every couple of seconds. Resolve each snapshot
+          // once: novel status scans resumable folders, and library.status()
+          // probes storage and story state.
+          const novel = this.novelFetches.status();
+          const libraryStatus = this.host ? this.library.status() : undefined;
+          return {
+            discussions: this.discussions.list(), config: { ...this.opts.cfg },
+            status: libraryStatus ? this.status(novel, libraryStatus) : this.status(novel),
+            books: this.host ? this.library.list() : [],
+            journal: this.host && libraryStatus!.current ? this.library.journal() : null,
+            reviews: this.host && libraryStatus!.current ? this.library.reviews() : null,
+            novel,
+            serial: this.serialSync.status(),
+            selection: this.host ? this.selection.view() : this.selection.detachedView(),
+            plan: this.host ? this.library.planView() : null,
+            importBatches: this.host ? this.library.importBatches() : [],
+          };
+        }
         if (!this.host) throw new Error('Bookfish is not mounted');
         if(method==='txt_extension_location'&&args.length===0)return {directory:join(dirname(fileURLToPath(import.meta.url)),'..','extension')};
         if (method === 'txt_setup' && args.length === 0) {

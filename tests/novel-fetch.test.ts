@@ -269,6 +269,22 @@ describe('novel fetch task manager', () => {
     expect(second.status().resumable).toHaveLength(0);
   });
 
+  it('scans a resumable folder once and refreshes after the next task touches it', async () => {
+    const engine = new FakeEngine(); engine.downloadFiles = files(2);
+    const importer: NovelImporter = () => ({ duplicate: false, book: { key: 'book-key', title: '海边的信', author: '小鱼', totalChars: 1000, identifiedChapters: 3 } });
+    const manager = new NovelFetches(engine, importer, { workDir: workDir(), pageProbe: null });
+    expect((await waitFor(manager, manager.start(candidate).id, ['failed'])).state).toBe('failed');
+    expect(manager.status().resumable[0]?.downloadedChapters).toBe(2);
+    writeFileSync(join(engine.downloadDir, '3_第3章 海边来信.txt'), '风吹过海面。'.repeat(20), 'utf8');
+    // An inactive download folder does not change on its own; repeated panel
+    // polls must reuse the count instead of walking thousands of files again.
+    expect(manager.status().resumable[0]?.downloadedChapters).toBe(2);
+    // A new attempt invalidates the cached count; after it fails, the next
+    // status rescans the folder and sees the extra chapter.
+    expect((await waitFor(manager, manager.start(candidate).id, ['failed'])).state).toBe('failed');
+    expect(manager.status().resumable[0]?.downloadedChapters).toBe(3);
+  });
+
   it('hides earlier failed attempts for the same title when another source is tried', async () => {
     const engine = new FakeEngine();
     engine.downloadFiles = files(2);

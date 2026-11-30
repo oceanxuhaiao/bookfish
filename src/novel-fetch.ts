@@ -241,6 +241,8 @@ export class NovelFetches {
   private readonly lifetime = new AbortController();
   private stopped = false;
   private lastSearch?: NovelFetchStatus['lastSearch'];
+  /** Chapter-file counts per resumable folder; a scan can walk thousands of files. */
+  private readonly resumeCounts = new Map<string, number>();
 
   constructor(private readonly engine: NovelEngineLike, private readonly importer: NovelImporter, private readonly options: NovelFetchesOptions) {
     this.dir = join(options.workDir, 'fetch');
@@ -274,14 +276,23 @@ export class NovelFetches {
     };
   }
 
+  private invalidateResume(key: string): void {
+    this.resumeCounts.delete(key);
+  }
+
   private resumable(): NovelResumeView[] {
     const active = new Set([...this.tasks.values()]
       .filter((task) => ['queued', 'fetching', 'validating'].includes(task.record.state))
       .map((task) => this.resumeKey(task.candidate)));
     const rows: NovelResumeView[] = [];
     for (const [key, entry] of this.resumeIndex) {
-      if (active.has(key) || !existsSync(entry.downloadDir)) continue;
-      const downloadedChapters = countChapterFiles(entry.downloadDir);
+      if (active.has(key)) continue;
+      if (!existsSync(entry.downloadDir)) { this.resumeCounts.delete(key); continue; }
+      let downloadedChapters = this.resumeCounts.get(key);
+      if (downloadedChapters === undefined) {
+        downloadedChapters = countChapterFiles(entry.downloadDir);
+        this.resumeCounts.set(key, downloadedChapters);
+      }
       if (!downloadedChapters) continue;
       rows.push({
         key, title: entry.title, author: entry.author, source: { ...entry.source }, url: entry.url,
@@ -553,9 +564,13 @@ export class NovelFetches {
     const candidate = this.validateCandidate(input);
     const previous = [...this.tasks.values()].find((task) => task.candidate.url === candidate.url && task.candidate.source.id === candidate.source.id &&
       ['failed', 'cancelled'].includes(task.record.state) && task.downloadDir && existsSync(task.downloadDir));
-    const indexed = this.resumeIndex.get(this.resumeKey(candidate));
+    const candidateKey = this.resumeKey(candidate);
+    const indexed = this.resumeIndex.get(candidateKey);
     const resumeDir = previous?.downloadDir ?? (indexed && existsSync(indexed.downloadDir) ? indexed.downloadDir : undefined);
-    if (indexed && !existsSync(indexed.downloadDir)) this.resumeIndex.delete(this.resumeKey(candidate));
+    if (indexed && !existsSync(indexed.downloadDir)) {
+      this.resumeIndex.delete(candidateKey);
+      this.invalidateResume(candidateKey);
+    }
     // A new attempt for the same book hides earlier failed/cancelled attempts;
     // their JSON evidence stays on disk, but they no longer clutter the panel.
     const titleKey = normalizeIdentity(candidate.title);
@@ -576,6 +591,8 @@ export class NovelFetches {
     };
     const task: InternalTask = { id, candidate, record, controller: new AbortController(), ...(resumeDir ? { resumeDir } : {}) };
     this.tasks.set(id, task);
+    // The active task hides its resume entry until it reaches a terminal state.
+    this.invalidateResume(candidateKey);
     this.persist(task);
     this.queue.push(id);
     void this.pump();
@@ -590,6 +607,7 @@ export class NovelFetches {
     const queued = this.queue.indexOf(id);
     if (queued >= 0) this.queue.splice(queued, 1);
     task.controller.abort();
+    this.invalidateResume(this.resumeKey(task.candidate));
     if (task.record.state === 'queued') {
       task.record.state = 'cancelled';
       task.record.stage = 'done';
@@ -906,16 +924,22 @@ export class NovelFetches {
 
   private rememberResume(task: InternalTask): void {
     if (!task.downloadDir) return;
-    this.resumeIndex.set(this.resumeKey(task.candidate), {
+    const key = this.resumeKey(task.candidate);
+    this.resumeIndex.set(key, {
       downloadDir: task.downloadDir, title: task.candidate.title, author: task.candidate.author,
       source: { ...task.candidate.source }, url: task.candidate.url, revision: task.candidate.revision,
       catalogChapters: task.record.catalogChapters, updatedAt: new Date(this.now()).toISOString(),
     });
+    this.invalidateResume(key);
     this.saveResumeIndex();
   }
 
   private forgetResume(candidate: NovelSearchCandidate): void {
-    if (this.resumeIndex.delete(this.resumeKey(candidate))) this.saveResumeIndex();
+    const key = this.resumeKey(candidate);
+    if (this.resumeIndex.delete(key)) {
+      this.invalidateResume(key);
+      this.saveResumeIndex();
+    }
   }
 
   private persist(task: InternalTask): void {
