@@ -33,12 +33,30 @@ function begin(id = `review-${Math.random().toString(36).slice(2)}`) { return li
 function readBig(understanding = '') {
   for (;;) { const task = lib.readNext(); if (task.complete) break; lib.finish({ ...task, understanding }); }
 }
+/** Marker at the start of every synthetic 1,200-character segment. */
+const marker = (index: number) => `第${String(index + 1).padStart(2, '0')}段标记`;
+function segmentedText(count: number, chars = 1200) {
+  return Array.from({ length: count }, (_, index) => {
+    const prefix = marker(index);
+    return prefix + '鱼'.repeat(chars - prefix.length);
+  }).join('');
+}
+function readSegments(count: number, withEpisodes = false) {
+  for (let index = 0; index < count; index += 1) {
+    const task = lib.readNext(); if (task.complete) throw new Error('fixture exhausted');
+    const quote = marker(index);
+    if (!task.segment.text.startsWith(quote)) throw new Error('fixture segment marker mismatch');
+    lib.finish({ ...task, understanding: quote, ...(withEpisodes
+      ? { episode: { trigger: quote, interpretation: `第 ${index + 1} 条合成阅读足迹`, reason: '合成测试记录', evidence: [{ segmentId: task.segmentId, quote }] } }
+      : {}) });
+  }
+}
 function walk(jobId: string, kind: 'ranges' | 'episodes', options: { limit?: number; maxChars?: number } = {}) {
-  const pages: Array<{ count: number; chars: number; nextOffset: number | null; items: Array<{ segment?: { id: number }; id?: string }> }> = [];
+  const pages: Array<{ count: number; chars: number; nextOffset: number | null; complete: boolean; items: Array<{ segment?: { id: number }; id?: string }> }> = [];
   let offset = 0;
   for (let guard = 0; guard <= 1000; guard += 1) {
     const response = lib.reviewMaterials({ jobId, kind, offset, ...options });
-    pages.push({ count: response.items.length, chars: response.page.chars, nextOffset: response.nextOffset, items: response.items as Array<{ segment?: { id: number }; id?: string }> });
+    pages.push({ count: response.items.length, chars: response.page.chars, nextOffset: response.nextOffset, complete: response.materialsComplete, items: response.items as Array<{ segment?: { id: number }; id?: string }> });
     if (response.nextOffset === null) return pages;
     offset = response.nextOffset;
   }
@@ -121,6 +139,105 @@ describe('oversized single record', () => {
     for (;;) { const task = lib.readNext(); if (task.complete) break; lib.finish({ ...task, understanding: '看'.repeat(600) }); }
     const job = begin();
     expect(() => lib.reviewMaterials({ jobId: job.id, kind: 'ranges', maxChars: 2000 })).toThrow(/single ranges record is \d+ characters, over maxChars=2000/);
+  });
+});
+
+describe('R1.1 pagination boundaries', () => {
+  it('stops mid-page when the next record would exceed maxChars and resumes from nextOffset', () => {
+    importBook('预算中途', segmentedText(3));
+    readSegments(3);
+    const job = begin('mid-page');
+    const first = lib.reviewMaterials({ jobId: job.id, kind: 'ranges', offset: 0, limit: 2, maxChars: 2000 });
+    expect(first.items).toHaveLength(1);
+    expect(first.page.chars).toBeLessThanOrEqual(2000);
+    expect(first.nextOffset).toBe(1);
+    const second = lib.reviewMaterials({ jobId: job.id, kind: 'ranges', offset: first.nextOffset, limit: 2, maxChars: 2000 });
+    expect((second.items as Array<{ segment: { id: number } }>).map((item) => item.segment.id)).toEqual([1]);
+    expect(second.nextOffset).toBe(2);
+    const third = lib.reviewMaterials({ jobId: job.id, kind: 'ranges', offset: 2, limit: 20, maxChars: 32000 });
+    expect((third.items as Array<{ segment: { id: number } }>).map((item) => item.segment.id)).toEqual([2]);
+    expect(third.nextOffset).toBeNull();
+    expect(third.coverage.rangesOffered).toBe(3);
+    expect(lib.finishReview({ ...article(job.id), episodeIds: [], evidence: [{ segmentId: 0, quote: marker(0) }] }).review.version).toBe(1);
+  });
+  it('leaves an oversized record unread and succeeds after raising maxChars on the same job', () => {
+    importBook('超大单条恢复', `# ${'章'.repeat(200)}\n${'鱼'.repeat(1200)}`);
+    for (;;) { const task = lib.readNext(); if (task.complete) break; lib.finish({ ...task, understanding: '看'.repeat(600) }); }
+    const job = begin('recover');
+    expect(() => lib.reviewMaterials({ jobId: job.id, kind: 'ranges', offset: 0, maxChars: 2000 })).toThrow(/single ranges record is \d+ characters, over maxChars=2000/);
+    expect(lib.reviews().jobs.find((entry) => entry.id === job.id)?.rangesSeen).toBe(0);
+    let next: number | null = 0;
+    while (next !== null) {
+      const page = lib.reviewMaterials({ jobId: job.id, kind: 'ranges', offset: next, maxChars: 4000 });
+      expect(page.page.chars).toBeLessThanOrEqual(4000);
+      next = page.nextOffset;
+    }
+    const coverage = lib.reviewMaterials({ jobId: job.id, kind: 'ranges', offset: 0, maxChars: 4000 }).coverage;
+    expect(coverage.rangesOffered).toBe(coverage.totalRanges);
+    expect(lib.finishReview({ ...article(job.id), episodeIds: [], evidence: [{ segmentId: 0, quote: `# ${'章'.repeat(20)}` }] }).review.version).toBe(1);
+  });
+  it('returns an empty terminal page at offset=total and rejects offset beyond total', () => {
+    importBook('终止页', segmentedText(3));
+    readSegments(3);
+    const job = begin('terminal');
+    const end = lib.reviewMaterials({ jobId: job.id, kind: 'ranges', offset: 3, limit: 20, maxChars: 32000 });
+    expect(end.items).toEqual([]);
+    expect(end.nextOffset).toBeNull();
+    expect(end.page.count).toBe(0);
+    expect(() => lib.reviewMaterials({ jobId: job.id, kind: 'ranges', offset: 4 })).toThrow(/offset out of range/);
+  });
+  it('pages 25 ranges and 25 episodes in order without loss, then requires both kinds to finish', () => {
+    importBook('多页足迹', segmentedText(25));
+    readSegments(25, true);
+    const job = begin('ordered-episodes');
+    const episodes = walk(job.id, 'episodes', { limit: 10 });
+    expect(episodes.map((page) => page.count)).toEqual([10, 10, 5]);
+    expect(episodes.map((page) => page.nextOffset)).toEqual([10, 20, null]);
+    const episodeItems = episodes.flatMap((page) => page.items);
+    expect(episodeItems).toHaveLength(25);
+    expect(new Set(episodeItems.map((item) => item.id)).size).toBe(25);
+    expect(episodes.at(-1)?.complete).toBe(false);
+    const articleForBook = { ...article(job.id), episodeIds: [episodeItems[0]!.id!], evidence: [{ segmentId: 0, quote: marker(0) }] };
+    expect(() => lib.finishReview(articleForBook)).toThrow(/Request all ranges and episode material pages/);
+    const ranges = walk(job.id, 'ranges', { limit: 10 });
+    expect(ranges.map((page) => page.count)).toEqual([10, 10, 5]);
+    const rangeIds = ranges.flatMap((page) => page.items.map((item) => item.segment!.id));
+    expect(rangeIds).toHaveLength(25);
+    expect(new Set(rangeIds).size).toBe(25);
+    expect(ranges.at(-1)?.complete).toBe(true);
+    console.log(JSON.stringify({ r11MultiPage: { ranges: ranges.map((page) => page.count), episodes: episodes.map((page) => page.count),
+      rangeChars: ranges.map((page) => page.chars), episodeChars: episodes.map((page) => page.chars) } }));
+    expect(lib.finishReview(articleForBook).review.version).toBe(1);
+  });
+  it('keeps complete coverage when multi-page ranges and episodes are read out of order', () => {
+    importBook('乱序双材料', segmentedText(25));
+    readSegments(25, true);
+    const first = begin('ordered-first');
+    walk(first.id, 'ranges', { limit: 20 });
+    walk(first.id, 'episodes', { limit: 20 });
+    const episodeId = (lib.reviewMaterials({ jobId: first.id, kind: 'episodes', offset: 0, limit: 20 }).items as Array<{ id: string }>)[0]!.id;
+    expect(lib.finishReview({ ...article(first.id), episodeIds: [episodeId], evidence: [{ segmentId: 0, quote: marker(0) }] }).review.version).toBe(1);
+
+    const job = begin('unordered-second');
+    for (const offset of [20, 0, 10]) lib.reviewMaterials({ jobId: job.id, kind: 'episodes', offset, limit: 10 });
+    expect(lib.reviewMaterials({ jobId: job.id, kind: 'episodes', offset: 0, limit: 10 }).coverage.episodesOffered).toBe(25);
+    for (const offset of [20, 0, 10]) lib.reviewMaterials({ jobId: job.id, kind: 'ranges', offset, limit: 10 });
+    const last = lib.reviewMaterials({ jobId: job.id, kind: 'ranges', offset: 0, limit: 10 });
+    expect(last.coverage).toMatchObject({ rangesOffered: 25, episodesOffered: 25 });
+    expect(last.materialsComplete).toBe(true);
+    expect(lib.finishReview({ ...article(job.id), episodeIds: [episodeId], evidence: [{ segmentId: 0, quote: marker(0) }] }).review.version).toBe(2);
+  });
+  it('keeps limit=3 and maxChars=20000 defaults for callers that pass neither', () => {
+    importBook('默认值', segmentedText(10));
+    readSegments(10);
+    const job = begin('defaults');
+    const page = lib.reviewMaterials({ jobId: job.id, kind: 'ranges' });
+    expect(page.page).toMatchObject({ limit: 3, maxChars: 20000, count: 3 });
+    expect(page.items).toHaveLength(3);
+    expect(page.nextOffset).toBe(3);
+    const legacy = lib.reviewMaterials({ jobId: job.id, kind: 'ranges', offset: 3, limit: 5 });
+    expect(legacy.page.maxChars).toBe(20000);
+    expect(legacy.items).toHaveLength(5);
   });
 });
 
