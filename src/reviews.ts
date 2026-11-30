@@ -10,6 +10,18 @@ export interface BookReview { id: string; jobId: string; bookKey: string; versio
 export interface ReviewSnapshot { frontier: number; sourceHash: string | null; catalogHash: string | null; episodeIds: string[] }
 /** Launch boundary: a full-text review must fit the 30-minute material walk. */
 export const REVIEW_MAX_SEGMENTS = 300;
+/**
+ * Material page limits. The tool schema and the runtime check share these
+ * constants so a page the schema accepts is never rejected by the implementation.
+ * `limitDefault` and `charsDefault` keep the pre-0.68.3 behaviour for callers that
+ * pass neither argument.
+ */
+export const REVIEW_MATERIAL_LIMIT_MIN = 1;
+export const REVIEW_MATERIAL_LIMIT_MAX = 20;
+export const REVIEW_MATERIAL_LIMIT_DEFAULT = 3;
+export const REVIEW_MATERIAL_CHARS_MIN = 2_000;
+export const REVIEW_MATERIAL_CHARS_MAX = 40_000;
+export const REVIEW_MATERIAL_CHARS_DEFAULT = 20_000;
 function assertReviewSize(entry: BookEntry) {
   if (entry.frontier > REVIEW_MAX_SEGMENTS) throw new Error(`Long-book full review is disabled in this release: ${entry.frontier} confirmed segments exceeds the ${REVIEW_MAX_SEGMENTS}-segment limit. Use the reading journal or a stage review.`);
 }
@@ -57,19 +69,27 @@ function pendingJob(state: LibraryState, id: unknown, now: number) {
 export function reviewMaterials(state: LibraryState, args: Record<string, unknown>, now: number) {
   const job = pendingJob(state, args.jobId, now); const kind = args.kind;
   if (kind !== 'ranges' && kind !== 'episodes') throw new Error('Material kind must be ranges or episodes');
-  const offset = args.offset ?? 0, limit = args.limit ?? 3;
-  if (!Number.isSafeInteger(offset) || (offset as number) < 0 || !Number.isSafeInteger(limit) || (limit as number) < 1 || (limit as number) > 5) throw new Error('Invalid material page');
+  const offset = args.offset ?? 0, limit = args.limit ?? REVIEW_MATERIAL_LIMIT_DEFAULT,
+    maxChars = args.maxChars ?? REVIEW_MATERIAL_CHARS_DEFAULT;
+  if (!Number.isSafeInteger(offset) || (offset as number) < 0) throw new Error('Material offset must be a non-negative integer');
+  if (!Number.isSafeInteger(limit) || (limit as number) < REVIEW_MATERIAL_LIMIT_MIN || (limit as number) > REVIEW_MATERIAL_LIMIT_MAX) throw new Error(`Material limit must be an integer from ${REVIEW_MATERIAL_LIMIT_MIN} to ${REVIEW_MATERIAL_LIMIT_MAX}`);
+  if (!Number.isSafeInteger(maxChars) || (maxChars as number) < REVIEW_MATERIAL_CHARS_MIN || (maxChars as number) > REVIEW_MATERIAL_CHARS_MAX) throw new Error(`Material maxChars must be an integer from ${REVIEW_MATERIAL_CHARS_MIN} to ${REVIEW_MATERIAL_CHARS_MAX}`);
   const entry = state.books.find(e => e.book.key === job.bookKey)!; assertReviewSize(entry); const episodes = historySelect(state.episodes,{bookKey:job.bookKey});
   const receipts = new Map(historySelect(state.tasks,{bookKey:job.bookKey,status:'committed'}).map(t => [t.segmentId, t.receipt!]));
   const total=kind==='ranges'?entry.book.segments.length:episodes.length;
   const row=(i:number)=>kind==='ranges'?{segment:entry.book.segments[i],receipt:receipts.get(i)!}:episodes[i];
   if ((offset as number) > total) throw new Error('Material offset out of range');
-  const items: unknown[] = []; let used = 0;
-  for (let i = offset as number; i < Math.min(total, (offset as number) + (limit as number)); i++) {
-    const item=row(i);const size = JSON.stringify(item).length; if (items.length && used + size > 20000) break;
-    if (size > 20000) throw new Error('Record exceeds the review material budget');
-    items.push(item); used += size;
+  // Stop at whichever limit is reached first: the record count or the JSON size
+  // of the returned array (separators included, so the page never overshoots).
+  const items: unknown[] = [];
+  for (let i = offset as number; i < total && items.length < (limit as number); i++) {
+    const item = row(i);
+    const single = JSON.stringify([item]).length;
+    if (!items.length && single > (maxChars as number)) throw new Error(`A single ${kind} record is ${single} characters, over maxChars=${maxChars}; raise maxChars (at most ${REVIEW_MATERIAL_CHARS_MAX}) instead of retrying the same page`);
+    items.push(item);
+    if (JSON.stringify(items).length > (maxChars as number)) { items.pop(); break; }
   }
+  const pageChars = JSON.stringify(items).length;
   const seen = kind === 'ranges' ? job.rangesSeen : job.episodesSeen;
   for (let i = offset as number; i < (offset as number) + items.length; i++) if (!seen.includes(i)) seen.push(i);
   seen.sort((a, b) => a - b);
@@ -81,6 +101,7 @@ export function reviewMaterials(state: LibraryState, args: Record<string, unknow
   const materialsComplete = rangesComplete && episodesComplete;
   const pendingMaterials = [!rangesComplete ? 'ranges' : null, !episodesComplete ? 'episodes' : null].filter(Boolean) as string[];
   return { jobId: job.id, bookKey: job.bookKey, snapshot: job.snapshot, kind, offset, items, total: total,
+    page: { count: items.length, chars: pageChars, limit, maxChars },
     nextOffset: (offset as number) + items.length < total ? (offset as number) + items.length : null,
     coverage: { rangesOffered: job.rangesSeen.length, totalRanges: entry.frontier, episodesOffered: job.episodesSeen.length, totalEpisodes: episodes.length },
     materialsComplete,

@@ -1,8 +1,30 @@
 {
   "schema": 1,
   "updatedAt": "2026-11-30",
-  "currentVersion": "0.68.2",
+  "currentVersion": "0.68.3",
   "releases": [
+    {
+      "version": "0.68.3",
+      "releaseDate": "2026-11-30",
+      "type": "patch",
+      "majorAnnouncement": false,
+      "title": "读完一本书写读后感时，材料一次取更多",
+      "summary": "整本书读后感的材料分页扩大：每页最多 20 条、字符预算可调。同一本书不再需要三十多次取材料，读完照常写、照常校验完整性和引用。",
+      "items": [
+        {
+          "kind": "improvement",
+          "text": "读后感材料每页条数上限从 5 条提高到 20 条，并支持用 maxChars 调整单页字符预算（2000–40000）。"
+        },
+        {
+          "kind": "fix",
+          "text": "分页按条数和字符预算双重截止，nextOffset 始终指向下一条材料，不跳页、不重复推进；单条材料超预算时会明确报错。"
+        },
+        {
+          "kind": "improvement",
+          "text": "正文与阅读足迹仍分别完整获取后才能保存读后感，引用证据校验保持不变。"
+        }
+      ]
+    },
     {
       "version": "0.68.2",
       "releaseDate": "2026-11-30",

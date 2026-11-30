@@ -1,6 +1,7 @@
 import type { ToolDef } from 'cortico/core/types.ts';
 import { EPISODE_SCHEMA } from './journal.ts';
 import { HELP_TOPICS } from './protocols.ts';
+import { REVIEW_MATERIAL_CHARS_MAX, REVIEW_MATERIAL_CHARS_MIN, REVIEW_MATERIAL_LIMIT_MAX, REVIEW_MATERIAL_LIMIT_MIN } from './reviews.ts';
 
 const empty = { type: 'object', additionalProperties: false, properties: {}, required: [] };
 const key = { type: 'string', description: 'Exact book revision key.' };
@@ -58,7 +59,8 @@ export const BOOKFISH_TOOL_DECLS: ReadonlyArray<Omit<ToolDef, 'handler'>> = [
   { name: 'bookfish_review', tags: ['write'], barrierAfter: true, description: 'begin=full-book job; materials=page ranges/episodes; finish=save immutable article; fail=record failure; list=versions; get=article; story=evidence capture; never advances reading.', parameters: { type: 'object', additionalProperties: false, properties: {
     action: { type: 'string', enum: ['begin', 'materials', 'finish', 'fail', 'list', 'get', 'story'] },
     bookKey: key, jobId: { type: 'string' }, requestId: { type: 'string', maxLength: 80, description: 'begin only: a new ASCII id (letters, digits, : _ -) for this attempt; reuse it only to retry the identical begin.' }, kind: { type: 'string', enum: ['ranges', 'episodes'] },
-    offset: { type: 'integer', minimum: 0 }, limit: { type: 'integer', minimum: 1, maximum: 5 },
+    offset: { type: 'integer', minimum: 0 }, limit: { type: 'integer', minimum: REVIEW_MATERIAL_LIMIT_MIN, maximum: REVIEW_MATERIAL_LIMIT_MAX },
+    maxChars: { type: 'integer', minimum: REVIEW_MATERIAL_CHARS_MIN, maximum: REVIEW_MATERIAL_CHARS_MAX },
     title: str(160), text: str(12000), episodeIds: { type: 'array', maxItems: 12, items: { type: 'string' } },
     evidence: EPISODE_SCHEMA.properties.evidence, reason: str(500), reviewId: { type: 'string' },
     storyChanges: { type: 'array', maxItems: 4, items: storyChange },
