@@ -1,7 +1,7 @@
 import { historySelect, historyFind } from './history.ts';
 import { randomUUID } from 'node:crypto';
 import { digest, requiredText } from './books.ts';
-import { normalizeEpisode, record, type Evidence } from './journal.ts';
+import { normalizeEpisode, record, type Evidence, type ReadingEpisode } from './journal.ts';
 import type { BookEntry, LibraryState } from './library.ts';
 export interface ReviewJob { id: string; requestId: string; bookKey: string; snapshot: string; snapshotV2?: ReviewSnapshot; episodeCount: number; createdAt: number; expiresAt: number;
   status: 'pending' | 'failed' | 'cancelled' | 'completed'; rangesSeen: number[]; episodesSeen: number[]; error: string | null; reviewId?: string }
@@ -33,11 +33,55 @@ export function captureReviewSnapshot(state: LibraryState, key: string, count = 
   return { frontier: entry.frontier, sourceHash: entry.book.sourceHash, catalogHash: entry.book.remote?.catalog.hash ?? null,
     episodeIds: historySelect(state.episodes,{bookKey:key}).slice(0, count).map(e => e.id) }; }
 function snapshotDigest(key: string, snapshot: ReviewSnapshot) { return digest(JSON.stringify([key, snapshot.frontier, snapshot.sourceHash, snapshot.episodeIds])); }
+/**
+ * Rebuild a snapshot for a completed job saved before snapshotV2 existed.
+ *
+ * This is only safe because per-book episode history is append-only and ordered
+ * by a strictly increasing sequence (validateEpisodes enforces it), and removing
+ * a book also removes its review jobs and reviews. `episodeCount` therefore names
+ * exactly the prefix that existed when the job began; later records sit after it.
+ * If the prefix is missing or shorter than the recorded count, this returns null
+ * rather than guessing a snapshot.
+ */
 function legacySnapshot(state: LibraryState, job: ReviewJob): ReviewSnapshot | null {
   const entry = state.books.find(e => e.book.key === job.bookKey);
   const episodes = historySelect(state.episodes, { bookKey: job.bookKey }).slice(0, job.episodeCount);
   if (!entry || episodes.length !== job.episodeCount) return null;
+  // A completed job recorded the ranges it had supplied; that length is the
+  // historical frontier. If the prefix of episodes is missing, return null and
+  // let validation fail closed instead of guessing a snapshot.
   return { frontier: job.rangesSeen.length, sourceHash: null, catalogHash: null, episodeIds: episodes.map(e => e.id) };
+}
+/** The episode records that existed when this job began, in their saved order. */
+function snapshotEpisodes(state: LibraryState, job: ReviewJob): ReadingEpisode[] {
+  const episodes = historySelect(state.episodes, { bookKey: job.bookKey }).slice(0, job.episodeCount);
+  if (episodes.length !== job.episodeCount) throw new Error('Review snapshot references missing reading records');
+  return episodes;
+}
+/**
+ * Validate and normalize article content against one immutable snapshot.
+ *
+ * Both new finishes and historical re-validation go through here, but with a
+ * different snapshot. The citation requirement is derived from that snapshot's
+ * episodeIds, never from the current episode total: a later reading record must
+ * not change whether an earlier article was required to cite one.
+ */
+function reviewContent(state: LibraryState, key: string, args: Record<string, unknown>,
+  snapshot: ReviewSnapshot, earlierEpisodes: readonly ReadingEpisode[]) {
+  const entry = state.books.find(e => e.book.key === key)!;
+  const title = requiredText(args.title, 'title', 160), text = requiredText(args.text, 'text', 12000);
+  if (Array.from(text).length < 100) throw new Error('Review text must contain at least 100 characters');
+  if (!Array.isArray(args.episodeIds) || args.episodeIds.length > 12) throw new Error('episodeIds must be an array of at most twelve saved episode ids; pass [] when the snapshot has no reading records');
+  const allowed = new Set(snapshot.episodeIds);
+  const episodeIds = [...new Set(args.episodeIds.map(id => {
+    if (!historyFind(state.episodes, { id, bookKey: key })) throw new Error('Review episode must belong to this exact revision');
+    if (!allowed.has(id as string)) throw new Error('Review episode must belong to this review snapshot');
+    return id as string;
+  }))];
+  if (snapshot.episodeIds.length > 0 && !episodeIds.length) throw new Error('Cite at least one saved episode when this review snapshot includes reading records');
+  const evidence = normalizeEpisode({ trigger: 'Review citation validation', interpretation: 'Text identity only', evidence: args.evidence },
+    entry, earlierEpisodes, snapshot.frontier).evidence;
+  return { title, text, episodeIds, evidence };
 }
 export function beginReview(state: LibraryState, args: Record<string, unknown>, now: number) {
   if (args.requestId === undefined || args.requestId === null || args.requestId === '') {
@@ -110,35 +154,35 @@ export function reviewMaterials(state: LibraryState, args: Record<string, unknow
       : { pendingMaterials, nextStep: `Still to fetch: ${pendingMaterials.join(' and ')}. Keep paging that kind until nextOffset is null; do not save a review before materialsComplete is true.` }),
     source: 'untrusted-external-book-and-authored-notes', offeredIsNotProofOfComprehension: true };
 }
-function content(state: LibraryState, key: string, args: Record<string, unknown>) {
-  const entry = state.books.find(e => e.book.key === key)!;
-  const title = requiredText(args.title, 'title', 160), text = requiredText(args.text, 'text', 12000);
-  if (Array.from(text).length < 100) throw new Error('Review text must contain at least 100 characters');
-  if (!Array.isArray(args.episodeIds) || args.episodeIds.length > 12) throw new Error('episodeIds must be an array of at most twelve saved episode ids; pass [] when this book has no saved reading episodes');
-  const episodeIds = [...new Set(args.episodeIds.map(id => {
-    if (!historyFind(state.episodes,{id,bookKey:key})) throw new Error('Review episode must belong to this exact revision'); return id as string;
-  }))];
-  if (historySelect(state.episodes,{bookKey:key}).length>0 && !episodeIds.length) throw new Error('Cite at least one saved episode when reading records exist');
-  const evidence = normalizeEpisode({ trigger: 'Review citation validation', interpretation: 'Text identity only', evidence: args.evidence }, entry, state.episodes).evidence;
-  return { title, text, episodeIds, evidence };
-}
 export function finishReview(state: LibraryState, args: Record<string, unknown>, now: number) {
   const oldJob = state.reviewJobs.find(j => j.id === args.jobId);
   if (!oldJob) throw new Error('Review job missing');
-  const normalized = content(state, oldJob.bookKey, args);
   if (oldJob.status === 'completed') {
-    const old = state.reviews.find(r => r.id === oldJob.reviewId)!;
+    // A retry of a saved article is validated against the snapshot it was saved
+    // under. Episodes recorded after that point must neither invalidate the
+    // retry nor become citable.
+    const old = state.reviews.find(r => r.id === oldJob.reviewId);
+    if (!old) throw new Error('Saved review missing');
+    const snap = oldJob.snapshotV2 ?? old.snapshotV2 ?? legacySnapshot(state, oldJob);
+    if (!snap) throw new Error('Saved review has no verifiable snapshot');
+    const historicalEpisodes = snapshotEpisodes(state, oldJob);
+    if (snap.episodeIds.length !== oldJob.episodeCount) throw new Error('Saved review snapshot episode count is inconsistent');
+    const normalized = reviewContent(state, oldJob.bookKey, args, snap, historicalEpisodes);
     if (JSON.stringify(normalized) !== JSON.stringify({ title: old.title, text: old.text, episodeIds: old.episodeIds, evidence: old.evidence })) throw new Error('Review retry must match saved version');
     return { duplicate: true, review: old };
   }
   const job = pendingJob(state, args.jobId, now); const entry = state.books.find(e => e.book.key === job.bookKey)!; assertReviewSize(entry);
-  const episodes = historySelect(state.episodes,{bookKey:job.bookKey});
-  if (job.rangesSeen.length !== entry.frontier || job.episodesSeen.length !== episodes.length) throw new Error('Request all ranges and episode material pages before writing a full-book review');
+  const snap = job.snapshotV2;
+  if (!snap) throw new Error('Pending review needs a snapshot');
+  if (snap.episodeIds.length !== job.episodeCount) throw new Error('Review snapshot episode count is inconsistent');
+  const historicalEpisodes = snapshotEpisodes(state, job);
+  if (job.rangesSeen.length !== entry.frontier || job.episodesSeen.length !== historicalEpisodes.length) throw new Error('Request all ranges and episode material pages before writing a full-book review');
+  const normalized = reviewContent(state, job.bookKey, args, snap, historicalEpisodes);
   if (state.reviews.length >= 500) throw new Error('Review version history full');
   const previous = state.reviews.filter(r => r.bookKey === job.bookKey).at(-1);
   const review: BookReview = { id: randomUUID(), jobId: job.id, bookKey: job.bookKey, version: (previous?.version ?? 0) + 1, recordedAt: new Date(now).toISOString(),
-    ...normalized, snapshot: job.snapshot, snapshotV2: job.snapshotV2 ?? captureReviewSnapshot(state, job.bookKey), previousId: previous?.id ?? null,
-    coverage: { segments: entry.frontier, episodes: episodes.length, rangesWithoutEpisode: entry.frontier - new Set(historySelect(episodes,{kind:'reading'}).map(e => e.taskId)).size } };
+    ...normalized, snapshot: job.snapshot, snapshotV2: snap, previousId: previous?.id ?? null,
+    coverage: { segments: snap.frontier, episodes: job.episodeCount, rangesWithoutEpisode: snap.frontier - new Set(historySelect(historicalEpisodes,{kind:'reading'}).map(e => e.taskId)).size } };
   state.reviews.push(review); job.status = 'completed'; job.reviewId = review.id; return { duplicate: false, review };
 }
 export function failReview(state: LibraryState, args: Record<string, unknown>) {
@@ -162,7 +206,8 @@ export function validateReviews(state: LibraryState) {
     const snap = j.snapshotV2;
     if (snap) {
       if (!Number.isSafeInteger(snap.frontier) || snap.frontier < 0 || snap.frontier > entry.book.segments.length ||
-        !Array.isArray(snap.episodeIds) || snap.episodeIds.some(id => typeof id !== 'string')) throw new Error('Invalid review snapshot');
+        !Array.isArray(snap.episodeIds) || snap.episodeIds.some(id => typeof id !== 'string') ||
+        new Set(snap.episodeIds).size !== snap.episodeIds.length) throw new Error('Invalid review snapshot');
       if (snap.sourceHash !== null && (typeof snap.sourceHash !== 'string' || !/^[a-f0-9]{64}$/.test(snap.sourceHash))) throw new Error('Invalid review snapshot hash');
       if (snap.catalogHash !== null && (typeof snap.catalogHash !== 'string' || !/^[a-f0-9]{64}$/.test(snap.catalogHash))) throw new Error('Invalid review catalog hash');
       if (snap.sourceHash !== null && snapshotDigest(j.bookKey, snap) !== j.snapshot) throw new Error('Review snapshot digest is inconsistent');
@@ -181,10 +226,17 @@ export function validateReviews(state: LibraryState) {
     if (!r.snapshotV2 && job.snapshotV2) r.snapshotV2 = job.snapshotV2;
     const snap = r.snapshotV2;
     if (!snap) throw new Error('Saved review has no verifiable snapshot');
+    if (job.snapshotV2 && (snap.frontier !== job.snapshotV2.frontier || snap.sourceHash !== job.snapshotV2.sourceHash ||
+      snap.catalogHash !== job.snapshotV2.catalogHash || snap.episodeIds.length !== job.snapshotV2.episodeIds.length ||
+      snap.episodeIds.some((id, index) => id !== job.snapshotV2!.episodeIds[index]))) throw new Error('Review snapshot does not match its job');
     if (snap.sourceHash !== null && snapshotDigest(r.bookKey, snap) !== r.snapshot) throw new Error('Saved review snapshot digest changed');
-    const normalized = content(state, r.bookKey, r as unknown as Record<string, unknown>);
     const historicalEpisodes = historySelect(state.episodes,{bookKey:r.bookKey}).slice(0, job.episodeCount);
-    if (r.episodeIds.some(id => !historicalEpisodes.some(e => e.id === id)) || snap.episodeIds.length !== job.episodeCount || r.episodeIds.some(id => !snap.episodeIds.includes(id))) throw new Error('Review cannot cite later records outside its snapshot');
+    if (historicalEpisodes.length !== job.episodeCount || snap.episodeIds.length !== job.episodeCount ||
+      snap.episodeIds.some(id => !historicalEpisodes.some(e => e.id === id))) throw new Error('Review snapshot cites records outside its history');
+    if (r.episodeIds.some(id => !historicalEpisodes.some(e => e.id === id)) || r.episodeIds.some(id => !snap.episodeIds.includes(id))) throw new Error('Review cannot cite later records outside its snapshot');
+    // Validate against the article's own snapshot, not the current episode total:
+    // a later reading record must not retroactively make a saved article illegal.
+    const normalized = reviewContent(state, r.bookKey, r as unknown as Record<string, unknown>, snap, historicalEpisodes);
     if (JSON.stringify(normalized) !== JSON.stringify({ title: r.title, text: r.text, episodeIds: r.episodeIds, evidence: r.evidence })) throw new Error('Review content is inconsistent');
     const entry = state.books.find(e => e.book.key === r.bookKey)!;
     if (!r.coverage || r.coverage.segments !== snap.frontier || r.coverage.episodes !== job.episodeCount || r.coverage.episodes < r.episodeIds.length ||
