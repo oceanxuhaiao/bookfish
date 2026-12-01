@@ -186,7 +186,8 @@ describe('historical review snapshots', () => {
     const first = payload();
     const firstJob = first.reviewJobs.find((entry: any) => entry.status === 'completed');
     const firstReview = first.reviews.find((entry: any) => entry.id === saved.id);
-    expect(firstJob.snapshotV2).toMatchObject({ sourceHash: null, episodeIds: [episodeA] });
+    expect(firstJob.snapshotV2.sourceHash).toBe(first.books[0].book.sourceHash);
+    expect(firstJob.snapshotV2).toMatchObject({ episodeIds: [episodeA] });
     expect(firstReview.snapshotV2).toEqual(firstJob.snapshotV2);
     expect(firstReview.text).toBe(saved.text);
     lib.close(); lib.open();

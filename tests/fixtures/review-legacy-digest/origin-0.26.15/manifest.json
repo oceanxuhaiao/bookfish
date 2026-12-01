@@ -1,0 +1,75 @@
+{
+  "generatedBy": "bookfish-0.26.15",
+  "variant": "full",
+  "books": {
+    "a": {
+      "key": "e787cab3e826513d1cd1dd2f7b73507b5779d6a60ac4db1eba9b2a03ab5cb87a:d80fd7acf2b533dddb0966852437356978a97cc223ab8e2e4f2dca1e349b9d5e",
+      "title": "Legacy 无足迹合成书"
+    },
+    "b": {
+      "key": "ecf39bdf95c49e6736b2ff9c776d84e3ea2d3e1edfc123915d117df7dd897407:d80fd7acf2b533dddb0966852437356978a97cc223ab8e2e4f2dca1e349b9d5e",
+      "title": "Legacy 有足迹合成书"
+    }
+  },
+  "prefixes": {
+    "legacy-a-v1": [],
+    "legacy-b-v1": [
+      "412430fb-03ed-40d1-bd8f-b94f32c5ffa7"
+    ]
+  },
+  "laterEpisodes": {
+    "a": [
+      "a5bbd202-5a94-4725-996a-f3d4867c05f2",
+      "2d2fdfb3-be9b-46aa-8cdd-8e4c2de82ffb"
+    ],
+    "b": [
+      "ca3d507f-008d-4033-8695-f4c0efa3edaf"
+    ]
+  },
+  "jobs": [
+    {
+      "requestId": "legacy-a-v1",
+      "episodeCount": 0,
+      "rangesSeen": [
+        0,
+        1
+      ],
+      "snapshot": "3aa875117d93951e5b35decc1c4c429851675b998c3760a85a90a6103c8b7dc7",
+      "snapshotV2": null,
+      "legacyDigest": "3aa875117d93951e5b35decc1c4c429851675b998c3760a85a90a6103c8b7dc7",
+      "legacyDigestMatches": true
+    },
+    {
+      "requestId": "legacy-b-v1",
+      "episodeCount": 1,
+      "rangesSeen": [
+        0,
+        1
+      ],
+      "snapshot": "e5597607d9a48c831ef1feca35d7df64f556c101593687ac94232bb43c1c8c23",
+      "snapshotV2": null,
+      "legacyDigest": "e5597607d9a48c831ef1feca35d7df64f556c101593687ac94232bb43c1c8c23",
+      "legacyDigestMatches": true
+    }
+  ],
+  "reviews": [
+    {
+      "id": "9d8e4160-0236-4b79-a73e-084f11024e62",
+      "jobId": "94340753-a791-4378-b790-4df73acf92aa",
+      "version": 1,
+      "episodeIds": [],
+      "snapshot": "3aa875117d93951e5b35decc1c4c429851675b998c3760a85a90a6103c8b7dc7",
+      "snapshotV2": null
+    },
+    {
+      "id": "22d440c4-d9a3-4134-81ef-27312f7ab7c4",
+      "jobId": "de0bc778-693c-45c1-a8b0-0cac781b114d",
+      "version": 1,
+      "episodeIds": [
+        "412430fb-03ed-40d1-bd8f-b94f32c5ffa7"
+      ],
+      "snapshot": "e5597607d9a48c831ef1feca35d7df64f556c101593687ac94232bb43c1c8c23",
+      "snapshotV2": null
+    }
+  ]
+}

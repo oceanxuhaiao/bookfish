@@ -33,30 +33,93 @@ export function captureReviewSnapshot(state: LibraryState, key: string, count = 
   return { frontier: entry.frontier, sourceHash: entry.book.sourceHash, catalogHash: entry.book.remote?.catalog.hash ?? null,
     episodeIds: historySelect(state.episodes,{bookKey:key}).slice(0, count).map(e => e.id) }; }
 function snapshotDigest(key: string, snapshot: ReviewSnapshot) { return digest(JSON.stringify([key, snapshot.frontier, snapshot.sourceHash, snapshot.episodeIds])); }
-/**
- * Rebuild a snapshot for a completed job saved before snapshotV2 existed.
- *
- * This is only safe because per-book episode history is append-only and ordered
- * by a strictly increasing sequence (validateEpisodes enforces it), and removing
- * a book also removes its review jobs and reviews. `episodeCount` therefore names
- * exactly the prefix that existed when the job began; later records sit after it.
- * If the prefix is missing or shorter than the recorded count, this returns null
- * rather than guessing a snapshot.
- */
-function legacySnapshot(state: LibraryState, job: ReviewJob): ReviewSnapshot | null {
-  const entry = state.books.find(e => e.book.key === job.bookKey);
-  const episodes = historySelect(state.episodes, { bookKey: job.bookKey }).slice(0, job.episodeCount);
-  if (!entry || episodes.length !== job.episodeCount) return null;
-  // A completed job recorded the ranges it had supplied; that length is the
-  // historical frontier. If the prefix of episodes is missing, return null and
-  // let validation fail closed instead of guessing a snapshot.
-  return { frontier: job.rangesSeen.length, sourceHash: null, catalogHash: null, episodeIds: episodes.map(e => e.id) };
+function sameSnapshot(a: ReviewSnapshot, b: ReviewSnapshot) {
+  return a.frontier === b.frontier && a.sourceHash === b.sourceHash && a.catalogHash === b.catalogHash &&
+    a.episodeIds.length === b.episodeIds.length && a.episodeIds.every((id, index) => id === b.episodeIds[index]);
+}
+function snapshotFailure(job: ReviewJob, reviewId: string | null | undefined, reason: string): never {
+  throw new Error(`LEGACY_REVIEW_SNAPSHOT_UNVERIFIABLE jobId=${job.id} reviewId=${reviewId ?? job.reviewId ?? 'none'} bookKey=${job.bookKey} fields=frontier,sourceHash,episodeIds reason=${reason}`);
 }
 /** The episode records that existed when this job began, in their saved order. */
-function snapshotEpisodes(state: LibraryState, job: ReviewJob): ReadingEpisode[] {
+function snapshotEpisodes(state: LibraryState, job: ReviewJob, reviewId?: string | null): ReadingEpisode[] {
   const episodes = historySelect(state.episodes, { bookKey: job.bookKey }).slice(0, job.episodeCount);
-  if (episodes.length !== job.episodeCount) throw new Error('Review snapshot references missing reading records');
+  if (episodes.length !== job.episodeCount) snapshotFailure(job, reviewId, 'episode prefix is missing or shorter than episodeCount');
   return episodes;
+}
+/**
+ * The historical digest (0.8.0–0.26.15) is
+ * digest([bookKey, entry.frontier, entry.book.sourceHash, episodeIds prefix]).
+ * 0.27.1 introduced snapshotV2 but its legacySnapshot stored sourceHash null and
+ * skipped this check. Anchor every reconstructed field to independent data
+ * (immutable book revision and append-only history) before accepting it.
+ */
+function assertBookRevision(job: ReviewJob, entry: BookEntry | undefined, reviewId?: string | null): asserts entry is BookEntry {
+  if (!entry) snapshotFailure(job, reviewId, 'book revision is missing');
+}
+function assertSnapshotShape(job: ReviewJob, snapshot: ReviewSnapshot, entry: BookEntry, reviewId?: string | null) {
+  if (!Number.isSafeInteger(snapshot.frontier) || snapshot.frontier < 0 || snapshot.frontier > entry.book.segments.length ||
+    !Array.isArray(snapshot.episodeIds) || snapshot.episodeIds.some(id => typeof id !== 'string') ||
+    new Set(snapshot.episodeIds).size !== snapshot.episodeIds.length ||
+    (snapshot.sourceHash !== null && (typeof snapshot.sourceHash !== 'string' || !/^[a-f0-9]{64}$/.test(snapshot.sourceHash))) ||
+    (snapshot.catalogHash !== null && (typeof snapshot.catalogHash !== 'string' || !/^[a-f0-9]{64}$/.test(snapshot.catalogHash)))) {
+    snapshotFailure(job, reviewId, 'invalid snapshot fields');
+  }
+}
+function assertCompletedRevision(job: ReviewJob, entry: BookEntry | undefined, reviewId?: string | null): asserts entry is BookEntry {
+  assertBookRevision(job, entry, reviewId);
+  if (!completed(entry)) snapshotFailure(job, reviewId, 'book revision is not a completed revision');
+}
+function assertCompleteRanges(job: ReviewJob, entry: BookEntry, reviewId?: string | null) {
+  const ranges = job.rangesSeen;
+  if (!Array.isArray(ranges) || ranges.length !== entry.frontier || new Set(ranges).size !== ranges.length ||
+    ranges.some(i => !Number.isSafeInteger(i) || i < 0 || i >= entry.frontier)) snapshotFailure(job, reviewId, 'rangesSeen is not a complete range of the completed revision');
+}
+function assertEpisodePrefix(job: ReviewJob, episodes: readonly ReadingEpisode[], episodeIds: readonly string[], reviewId?: string | null) {
+  if (episodeIds.length !== episodes.length || episodeIds.some((id, index) => id !== episodes[index]!.id)) snapshotFailure(job, reviewId, 'snapshot episodeIds do not match the historical episode prefix');
+}
+/**
+ * Rebuild a snapshot for a completed job saved before snapshotV2 existed.
+ * Missing or shorter history returns a typed unverifiable error, never a guess.
+ */
+function recoverLegacySnapshot(state: LibraryState, job: ReviewJob, reviewId?: string | null): ReviewSnapshot {
+  const entry = state.books.find(e => e.book.key === job.bookKey);
+  assertCompletedRevision(job, entry, reviewId);
+  assertCompleteRanges(job, entry, reviewId);
+  const episodes = snapshotEpisodes(state, job, reviewId);
+  const snapshot: ReviewSnapshot = { frontier: entry.frontier, sourceHash: entry.book.sourceHash, catalogHash: null, episodeIds: episodes.map(e => e.id) };
+  if (snapshotDigest(job.bookKey, snapshot) !== job.snapshot) snapshotFailure(job, reviewId, 'legacy digest does not match job.snapshot');
+  return snapshot;
+}
+/**
+ * Verify a stored snapshot and repair only the legacy null sourceHash after the
+ * historical digest has been proven. A non-null snapshot must match its own
+ * digest; a null snapshot may only be repaired with the immutable book's
+ * sourceHash plus the exact append-only episode prefix.
+ */
+function verifyStoredSnapshot(state: LibraryState, job: ReviewJob, snapshot: ReviewSnapshot, reviewId?: string | null): ReviewSnapshot {
+  const entry = state.books.find(e => e.book.key === job.bookKey);
+  assertBookRevision(job, entry, reviewId);
+  assertSnapshotShape(job, snapshot, entry, reviewId);
+  if (snapshot.sourceHash !== null) {
+    if (snapshotDigest(job.bookKey, snapshot) !== job.snapshot) snapshotFailure(job, reviewId, 'snapshot digest does not match job.snapshot');
+    const episodes = snapshotEpisodes(state, job, reviewId);
+    assertEpisodePrefix(job, episodes, snapshot.episodeIds, reviewId);
+    return snapshot;
+  }
+  // Only a snapshot migrated from a pre-snapshotV2 job may have a null hash.
+  // Prove its frontier, episode prefix and historical digest before repairing.
+  assertCompletedRevision(job, entry, reviewId);
+  assertCompleteRanges(job, entry, reviewId);
+  if (snapshot.frontier !== entry.frontier) snapshotFailure(job, reviewId, 'snapshot frontier does not match the completed revision');
+  const episodes = snapshotEpisodes(state, job, reviewId);
+  assertEpisodePrefix(job, episodes, snapshot.episodeIds, reviewId);
+  const restored: ReviewSnapshot = { ...snapshot, sourceHash: entry.book.sourceHash };
+  if (snapshotDigest(job.bookKey, restored) !== job.snapshot) snapshotFailure(job, reviewId, 'legacy digest does not match job.snapshot');
+  snapshot.sourceHash = entry.book.sourceHash;
+  return snapshot;
+}
+function resolveJobSnapshot(state: LibraryState, job: ReviewJob, reviewId?: string | null): ReviewSnapshot {
+  return job.snapshotV2 ? verifyStoredSnapshot(state, job, job.snapshotV2, reviewId) : recoverLegacySnapshot(state, job, reviewId);
 }
 /**
  * Validate and normalize article content against one immutable snapshot.
@@ -163,18 +226,20 @@ export function finishReview(state: LibraryState, args: Record<string, unknown>,
     // retry nor become citable.
     const old = state.reviews.find(r => r.id === oldJob.reviewId);
     if (!old) throw new Error('Saved review missing');
-    const snap = oldJob.snapshotV2 ?? old.snapshotV2 ?? legacySnapshot(state, oldJob);
-    if (!snap) throw new Error('Saved review has no verifiable snapshot');
-    const historicalEpisodes = snapshotEpisodes(state, oldJob);
-    if (snap.episodeIds.length !== oldJob.episodeCount) throw new Error('Saved review snapshot episode count is inconsistent');
+    if (old.snapshot !== oldJob.snapshot) snapshotFailure(oldJob, old.id, 'review.snapshot does not match job.snapshot');
+    const jobSnapshot = oldJob.snapshotV2 ? verifyStoredSnapshot(state, oldJob, oldJob.snapshotV2, old.id) : null;
+    const reviewSnapshot = old.snapshotV2 ? verifyStoredSnapshot(state, oldJob, old.snapshotV2, old.id) : null;
+    if (jobSnapshot && reviewSnapshot && !sameSnapshot(jobSnapshot, reviewSnapshot)) snapshotFailure(oldJob, old.id, 'job and review snapshots disagree');
+    const snap = jobSnapshot ?? reviewSnapshot ?? recoverLegacySnapshot(state, oldJob, old.id);
+    if (snap.episodeIds.length !== oldJob.episodeCount) snapshotFailure(oldJob, old.id, 'snapshot episode count does not match episodeCount');
+    const historicalEpisodes = snapshotEpisodes(state, oldJob, old.id);
     const normalized = reviewContent(state, oldJob.bookKey, args, snap, historicalEpisodes);
     if (JSON.stringify(normalized) !== JSON.stringify({ title: old.title, text: old.text, episodeIds: old.episodeIds, evidence: old.evidence })) throw new Error('Review retry must match saved version');
     return { duplicate: true, review: old };
   }
   const job = pendingJob(state, args.jobId, now); const entry = state.books.find(e => e.book.key === job.bookKey)!; assertReviewSize(entry);
-  const snap = job.snapshotV2;
-  if (!snap) throw new Error('Pending review needs a snapshot');
-  if (snap.episodeIds.length !== job.episodeCount) throw new Error('Review snapshot episode count is inconsistent');
+  if (!job.snapshotV2) snapshotFailure(job, job.reviewId, 'pending review has no snapshot');
+  const snap = verifyStoredSnapshot(state, job, job.snapshotV2, job.reviewId);
   const historicalEpisodes = snapshotEpisodes(state, job);
   if (job.rangesSeen.length !== entry.frontier || job.episodesSeen.length !== historicalEpisodes.length) throw new Error('Request all ranges and episode material pages before writing a full-book review');
   const normalized = reviewContent(state, job.bookKey, args, snap, historicalEpisodes);
@@ -199,18 +264,18 @@ export function validateReviews(state: LibraryState) {
       typeof j.snapshot !== 'string' || !Number.isSafeInteger(j.episodeCount) || j.episodeCount < 0 || j.episodeCount > historySelect(state.episodes,{bookKey:j.bookKey}).length ||
       !Number.isSafeInteger(j.createdAt) || j.createdAt < 0 || !Number.isSafeInteger(j.expiresAt) || j.expiresAt <= j.createdAt ||
       !['pending', 'failed', 'cancelled', 'completed'].includes(j.status) || (j.error !== null && (typeof j.error !== 'string' || j.error.length > 500))) throw new Error('Invalid review job');
-    if (!j.snapshotV2 && j.status === 'completed') { const legacy = legacySnapshot(state, j); if (!legacy) throw new Error('Completed review job has no verifiable snapshot'); j.snapshotV2 = legacy; }
+    if (j.status === 'completed') {
+      j.snapshotV2 = j.snapshotV2 ? verifyStoredSnapshot(state, j, j.snapshotV2, j.reviewId) : recoverLegacySnapshot(state, j, j.reviewId);
+    }
     if (j.status === 'pending') {
       if (!completed(entry) || j.snapshot !== reviewSnapshot(state, j.bookKey, j.episodeCount)) throw new Error('Invalid pending review snapshot');
     }
     const snap = j.snapshotV2;
     if (snap) {
-      if (!Number.isSafeInteger(snap.frontier) || snap.frontier < 0 || snap.frontier > entry.book.segments.length ||
-        !Array.isArray(snap.episodeIds) || snap.episodeIds.some(id => typeof id !== 'string') ||
-        new Set(snap.episodeIds).size !== snap.episodeIds.length) throw new Error('Invalid review snapshot');
-      if (snap.sourceHash !== null && (typeof snap.sourceHash !== 'string' || !/^[a-f0-9]{64}$/.test(snap.sourceHash))) throw new Error('Invalid review snapshot hash');
-      if (snap.catalogHash !== null && (typeof snap.catalogHash !== 'string' || !/^[a-f0-9]{64}$/.test(snap.catalogHash))) throw new Error('Invalid review catalog hash');
-      if (snap.sourceHash !== null && snapshotDigest(j.bookKey, snap) !== j.snapshot) throw new Error('Review snapshot digest is inconsistent');
+      if (j.status !== 'completed') {
+        assertSnapshotShape(j, snap, entry, j.reviewId);
+        if (snap.sourceHash !== null && snapshotDigest(j.bookKey, snap) !== j.snapshot) throw new Error('Review snapshot digest is inconsistent');
+      }
       const maxRange = Math.min(snap.frontier, entry.book.segments.length);
       if (!Array.isArray(j.rangesSeen) || new Set(j.rangesSeen).size !== j.rangesSeen.length || j.rangesSeen.some(i => !Number.isSafeInteger(i) || i < 0 || i >= maxRange)) throw new Error('Invalid material coverage');
       if (j.status === 'completed' && (j.rangesSeen.length !== snap.frontier || snap.episodeIds.length !== j.episodeCount)) throw new Error('Completed review material does not cover its snapshot');
@@ -223,13 +288,12 @@ export function validateReviews(state: LibraryState) {
     const r = record(raw, 'review') as unknown as BookReview; const job = state.reviewJobs.find(j => j.id === r.jobId); const previous = prior.get(r.bookKey);
     if (!job || job.bookKey !== r.bookKey || job.status !== 'completed' || job.reviewId !== r.id || r.snapshot !== job.snapshot || !/^[a-f0-9-]{36}$/.test(r.id) || ids.has(r.id) || r.version !== (previous?.version ?? 0) + 1 || r.previousId !== (previous?.id ?? null) ||
       typeof r.recordedAt !== 'string' || !Number.isFinite(Date.parse(r.recordedAt)) || new Date(r.recordedAt).toISOString() !== r.recordedAt) throw new Error('Invalid review version');
-    if (!r.snapshotV2 && job.snapshotV2) r.snapshotV2 = job.snapshotV2;
-    const snap = r.snapshotV2;
-    if (!snap) throw new Error('Saved review has no verifiable snapshot');
-    if (job.snapshotV2 && (snap.frontier !== job.snapshotV2.frontier || snap.sourceHash !== job.snapshotV2.sourceHash ||
-      snap.catalogHash !== job.snapshotV2.catalogHash || snap.episodeIds.length !== job.snapshotV2.episodeIds.length ||
-      snap.episodeIds.some((id, index) => id !== job.snapshotV2!.episodeIds[index]))) throw new Error('Review snapshot does not match its job');
-    if (snap.sourceHash !== null && snapshotDigest(r.bookKey, snap) !== r.snapshot) throw new Error('Saved review snapshot digest changed');
+    const stored = r.snapshotV2 ?? job.snapshotV2;
+    if (!stored) snapshotFailure(job, r.id, 'saved review has no snapshot');
+    const snap = verifyStoredSnapshot(state, job, stored, r.id);
+    r.snapshotV2 = snap;
+    if (job.snapshotV2 && !sameSnapshot(snap, job.snapshotV2)) snapshotFailure(job, r.id, 'job and review snapshots disagree');
+    if (snapshotDigest(r.bookKey, snap) !== r.snapshot) snapshotFailure(job, r.id, 'saved review snapshot digest changed');
     const historicalEpisodes = historySelect(state.episodes,{bookKey:r.bookKey}).slice(0, job.episodeCount);
     if (historicalEpisodes.length !== job.episodeCount || snap.episodeIds.length !== job.episodeCount ||
       snap.episodeIds.some(id => !historicalEpisodes.some(e => e.id === id))) throw new Error('Review snapshot cites records outside its history');

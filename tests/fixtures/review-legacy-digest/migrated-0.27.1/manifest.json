@@ -1,0 +1,99 @@
+{
+  "generatedBy": "bookfish-0.27.1 after 0.26.15",
+  "variant": "migrated",
+  "books": {
+    "a": {
+      "key": "e787cab3e826513d1cd1dd2f7b73507b5779d6a60ac4db1eba9b2a03ab5cb87a:d80fd7acf2b533dddb0966852437356978a97cc223ab8e2e4f2dca1e349b9d5e",
+      "title": "Legacy 无足迹合成书"
+    },
+    "b": {
+      "key": "ecf39bdf95c49e6736b2ff9c776d84e3ea2d3e1edfc123915d117df7dd897407:d80fd7acf2b533dddb0966852437356978a97cc223ab8e2e4f2dca1e349b9d5e",
+      "title": "Legacy 有足迹合成书"
+    }
+  },
+  "prefixes": {
+    "legacy-a-v1": [],
+    "legacy-b-v1": [
+      "7a37979e-e4c2-4a31-adbb-2b195c4d593d"
+    ]
+  },
+  "laterEpisodes": {
+    "a": [
+      "066bbffd-1498-459e-b209-05a32cf5ba5e",
+      "e59c4aa4-d090-49c1-804b-2bc34292b923"
+    ],
+    "b": [
+      "b4a476bc-7c32-487b-ac55-d2626ca2a81f"
+    ]
+  },
+  "jobs": [
+    {
+      "requestId": "legacy-a-v1",
+      "episodeCount": 0,
+      "rangesSeen": [
+        0,
+        1
+      ],
+      "snapshot": "3aa875117d93951e5b35decc1c4c429851675b998c3760a85a90a6103c8b7dc7",
+      "snapshotV2": {
+        "frontier": 2,
+        "sourceHash": null,
+        "catalogHash": null,
+        "episodeIds": []
+      },
+      "legacyDigest": "3aa875117d93951e5b35decc1c4c429851675b998c3760a85a90a6103c8b7dc7",
+      "legacyDigestMatches": true
+    },
+    {
+      "requestId": "legacy-b-v1",
+      "episodeCount": 1,
+      "rangesSeen": [
+        0,
+        1
+      ],
+      "snapshot": "e41ae3564c101b7c24a1759b844456920c2e4284418dc17f0978bc609e4bd3a3",
+      "snapshotV2": {
+        "frontier": 2,
+        "sourceHash": null,
+        "catalogHash": null,
+        "episodeIds": [
+          "7a37979e-e4c2-4a31-adbb-2b195c4d593d"
+        ]
+      },
+      "legacyDigest": "e41ae3564c101b7c24a1759b844456920c2e4284418dc17f0978bc609e4bd3a3",
+      "legacyDigestMatches": true
+    }
+  ],
+  "reviews": [
+    {
+      "id": "1539d35d-205c-4f56-ace2-0f61ef37151f",
+      "jobId": "2ce890aa-6999-4012-a2e4-e3a8b9019500",
+      "version": 1,
+      "episodeIds": [],
+      "snapshot": "3aa875117d93951e5b35decc1c4c429851675b998c3760a85a90a6103c8b7dc7",
+      "snapshotV2": {
+        "frontier": 2,
+        "sourceHash": null,
+        "catalogHash": null,
+        "episodeIds": []
+      }
+    },
+    {
+      "id": "89a77e0a-1b4a-40c6-82f2-db5dcb627901",
+      "jobId": "4301ba95-b792-4500-a7da-40c06c80fbfc",
+      "version": 1,
+      "episodeIds": [
+        "7a37979e-e4c2-4a31-adbb-2b195c4d593d"
+      ],
+      "snapshot": "e41ae3564c101b7c24a1759b844456920c2e4284418dc17f0978bc609e4bd3a3",
+      "snapshotV2": {
+        "frontier": 2,
+        "sourceHash": null,
+        "catalogHash": null,
+        "episodeIds": [
+          "7a37979e-e4c2-4a31-adbb-2b195c4d593d"
+        ]
+      }
+    }
+  ]
+}
