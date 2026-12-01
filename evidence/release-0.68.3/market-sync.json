@@ -1,0 +1,16 @@
+{
+  "number": 1215,
+  "url": "https://github.com/Pal-AI-Lab/cortico-extensions/issues/1215",
+  "state": "closed",
+  "labels": [
+    "sync"
+  ],
+  "closedAt": "2026-12-01T05:04:42Z",
+  "comments": [
+    {
+      "user": "github-actions[bot]",
+      "createdAt": "2026-12-01T05:04:42Z",
+      "body": "已同步一次。/ Synced.\n\n- `cortico-world-bookfish`:已收录 0.68.3 / Listed at 0.68.3\n\nWebUI 的扩展市场最多约 10 分钟后显示(索引文件有 5 分钟 CDN 缓存,Cortico 再缓存 5 分钟)。还有问题就重新打开这个 issue,会再同步一次。\n\nThe WebUI market shows this within about 10 minutes (the index files have a 5-minute CDN cache, and Cortico caches them for another 5). Reopen this issue to sync again."
+    }
+  ]
+}
