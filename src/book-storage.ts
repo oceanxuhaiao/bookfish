@@ -104,10 +104,46 @@ export class BookStorage {
   }
   adoptValidatedImport(file:string,id:string,receipt:{size:number;mtimeMs:number}){
     if(!validHash(id))throw Error('Invalid imported blob');
-    // Rebind a manifest verified in our own worker, then move on the same filesystem.
+    // Rebind a manifest verified in our own worker, then commit it to the configured folder.
     const candidate=loadPagedBook(file,id,new PageCache(),receipt);if(candidate.remote)throw Error('Import must be local');
-    mkdirSync(this.dir,{recursive:true});const target=this.path(id);renameSync(file,target);
+    mkdirSync(this.dir,{recursive:true});const target=this.path(id);
+    if(existsSync(target)){
+      // Repeated or concurrent imports may already have committed this exact blob.
+      // Reuse it only after a full check; never overwrite a damaged file blindly.
+      try{this.verifyCommitted(target,id);}
+      catch(error){throw Error(`Existing book blob is corrupt; the staged import was kept for retry (${id}): ${(error as Error).message}`);}
+    }else{
+      try{renameSync(file,target);}
+      catch(error){
+        // Only a cross-device refusal gets the copy fallback. A permission or I/O
+        // failure must still surface unchanged, and the staged file stays put.
+        if((error as NodeJS.ErrnoException).code!=='EXDEV')throw error;
+        this.commitAcrossDevices(file,id,target);
+      }
+    }
     const book=loadPagedBook(target,id,this.cache,{size:statSync(target).size,mtimeMs:statSync(target).mtimeMs});this.refs.set(book,id);this.lazy.add(book);return book;
+  }
+  /** Full identity/structure check for a blob that was not moved in this call. */
+  private verifyCommitted(file:string,id:string){
+    const book=loadPagedBook(file,id,new PageCache());if(book.remote)throw Error('Import must be local');return book;
+  }
+  /**
+   * Staging and the configured full-text folder may sit on different volumes, where
+   * rename fails with EXDEV. Copy beside the final path with a bounded native copy,
+   * re-hash and re-parse the copy, then commit it with a same-volume rename.
+   */
+  private commitAcrossDevices(file:string,id:string,target:string){
+    const temp=target+'.'+randomUUID()+'.tmp';let committed=false;
+    try{
+      copyFileSync(file,temp);
+      const fd=openSync(temp,'r+');try{fsyncSync(fd);}finally{closeSync(fd);}
+      // The worker receipt only attests the staged file; the copy is validated from scratch.
+      try{this.verifyCommitted(temp,id);}
+      catch(error){throw Error(`Copied book blob failed validation; the staged import was kept for retry (${id}): ${(error as Error).message}`);}
+      renameSync(temp,target);committed=true;
+    }finally{
+      if(!committed&&existsSync(temp)){try{unlinkSync(temp);}catch{}}
+    }
   }
   prepare(state:LibraryState,force=false):unknown{
     const books=state.books.map(e=>{const id=this.ensure(e.book,force);if(id&&!this.lazy.has(e.book)){const book=loadPagedBook(this.source(id),id,this.cache);this.refs.set(book,id);this.lazy.add(book);e.book=book;}return {frontier:e.frontier,...(e.skip?{skip:e.skip,...(e.skipDeclaredAt!==undefined?{skipDeclaredAt:e.skipDeclaredAt}:{})}:{}),book:id?{$bookBlob:id}:e.book,...(e.serial?{serial:e.serial}:{})};});return {...state,schema:books.some(e=>'$bookBlob' in e.book)?5:state.schema,books};
