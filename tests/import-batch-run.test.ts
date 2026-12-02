@@ -1,10 +1,45 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createWriteStream, existsSync, mkdtempSync, readFileSync, rmSync, statSync, unlinkSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync } from 'node:fs';
+import type { PathLike } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { Library } from '../src/library.ts';
 import { ImportBatches } from '../src/import-batches.ts';
 import { batchStagingName } from '../src/import-batch.ts';
+
+/**
+ * Fault injection for the cross-volume commit. Only renames and copies whose
+ * destination is under the configured full-text folder are simulated; library
+ * metadata writes and batch staging renames pass through.
+ */
+const faults = vi.hoisted(() => ({
+  target: '' as string,
+  renameCode: '' as string,
+  copyCode: '' as string,
+  copies: 0,
+}));
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>();
+  const underTarget = (value: PathLike) => faults.target !== '' && String(value).startsWith(faults.target);
+  return {
+    ...actual,
+    copyFileSync: ((from: PathLike, to: PathLike, mode?: number) => {
+      if (!underTarget(to)) return actual.copyFileSync(from, to, mode);
+      faults.copies += 1;
+      if (faults.copyCode) {
+        actual.writeFileSync(String(to), Buffer.from('partial copy'));
+        throw Object.assign(new Error(`simulated ${faults.copyCode}`), { code: faults.copyCode });
+      }
+      return actual.copyFileSync(from, to, mode);
+    }) satisfies typeof actual.copyFileSync,
+    renameSync: ((from: PathLike, to: PathLike) => {
+      if (underTarget(to) && String(from).endsWith('.json.gz') && faults.renameCode) {
+        throw Object.assign(new Error(`simulated ${faults.renameCode}`), { code: faults.renameCode });
+      }
+      return actual.renameSync(from, to);
+    }) satisfies typeof actual.renameSync,
+  };
+});
 
 let dir: string, lib: Library, batches: ImportBatches, time: number;
 const now = () => time;
@@ -35,6 +70,7 @@ function settled(batchId: string): boolean {
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'bookfish-import-batch-'));
   time = Date.parse('2026-10-01T08:00:00Z');
+  faults.target = ''; faults.renameCode = ''; faults.copyCode = ''; faults.copies = 0;
   lib = new Library({ dataDir: dir, now });
   lib.open();
   batches = new ImportBatches(lib, join(dir, 'transfers'), { now });
@@ -257,5 +293,187 @@ describe('the plan hand-off stays an explicit second step', () => {
     const batch = batches.create({ source: 'files' });
     batches.addItems(batch.id, [{ name: 'a.txt', size: 8, title: 'a' }]);
     expect(batches.applyToPlan(batch.id)).toMatchObject({ added: false, bookKeys: [] });
+  });
+});
+
+// ------------------------------------------------- cross-volume full-text folder
+
+const blobsIn = (folder: string) => existsSync(folder)
+  ? readdirSync(folder).filter((name) => /^[a-f0-9]{64}\.json\.gz$/.test(name))
+  : [];
+const tmpIn = (folder: string) => existsSync(folder) ? readdirSync(folder).filter((name) => name.endsWith('.tmp')) : [];
+
+function targetFor(name: string): string {
+  const target = join(dir, name);
+  mkdirSync(target, { recursive: true });
+  faults.target = resolve(target) + sep;
+  return target;
+}
+
+async function openWith(textStoreDir: string): Promise<void> {
+  await batches.shutdown();
+  try { lib.close(); } catch { /* closed */ }
+  lib = new Library({ dataDir: dir, textStoreDir, now });
+  lib.open();
+  batches = new ImportBatches(lib, join(dir, 'transfers'), { now });
+}
+
+describe('batch import into a full-text folder on another volume', () => {
+  it('B01 imports a single book through the cross-device fallback', async () => {
+    const target = targetFor('fulltext');
+    await openWith(target);
+    faults.renameCode = 'EXDEV';
+    const text = NOVEL('单本');
+    const batch = batches.create({ source: 'files' });
+    batches.addItems(batch.id, [{ name: '单本.txt', size: text.length, title: '单本' }]);
+    putFile(batch.id, lib.importBatches()[0].items[0].id, text);
+    batches.start(batch.id);
+    await waitFor(() => settled(batch.id), 'cross-volume single import');
+    const done = lib.importBatches()[0];
+    expect(done.items[0].status).toBe('completed');
+    expect(lib.status().textStore.dir).toBe(resolve(target));
+    expect(blobsIn(target)).toHaveLength(1);
+    expect(faults.copies).toBe(1);
+  });
+
+  it('B02/B08 imports a whole batch and leaves no staging or temp leftovers', async () => {
+    const target = targetFor('fulltext');
+    await openWith(target);
+    faults.renameCode = 'EXDEV';
+    const titles = ['甲', '乙', '丙'];
+    const batch = batches.create({ source: 'files' });
+    batches.addItems(batch.id, titles.map((title) => ({ name: `${title}.txt`, size: NOVEL(title).length, title })));
+    for (const item of lib.importBatches()[0].items) putFile(batch.id, item.id, NOVEL(item.title));
+    batches.start(batch.id);
+    await waitFor(() => settled(batch.id), 'cross-volume batch');
+    const done = lib.importBatches()[0];
+    expect(done.items.map((item) => item.status)).toEqual(['completed', 'completed', 'completed']);
+    expect(blobsIn(target)).toHaveLength(3);
+    expect(lib.list()).toHaveLength(3);
+    // B08: only committed blobs remain in the full-text folder.
+    expect(readdirSync(target).every((name) => /^[a-f0-9]{64}\.json\.gz$/.test(name))).toBe(true);
+    expect(tmpIn(target)).toEqual([]);
+    for (const item of done.items) {
+      expect(existsSync(join(dir, 'transfers', 'batches', batch.id, batchStagingName(item.id)))).toBe(false);
+    }
+  });
+
+  it('B03 recognises an identical revision instead of storing a second blob', async () => {
+    const target = targetFor('fulltext');
+    await openWith(target);
+    faults.renameCode = 'EXDEV';
+    const text = NOVEL('重复本');
+    const first = batches.create({ source: 'files' });
+    batches.addItems(first.id, [{ name: '重复本.txt', size: text.length, title: '重复本' }]);
+    putFile(first.id, lib.importBatches()[0].items[0].id, text);
+    batches.start(first.id);
+    await waitFor(() => settled(first.id), 'first cross-volume import');
+    const before = lib.list().length;
+
+    const second = batches.create({ source: 'files' });
+    batches.addItems(second.id, [{ name: '重复本.txt', size: text.length, title: '重复本' }]);
+    putFile(second.id, lib.importBatches().at(-1)!.items[0].id, text);
+    batches.start(second.id);
+    await waitFor(() => settled(second.id), 'duplicate cross-volume import');
+    const done = lib.importBatches().at(-1)!;
+    expect(done.items[0].status).toBe('completed');
+    expect(done.items[0].duplicate).toBe('identical');
+    expect(lib.list().length).toBe(before);
+    expect(blobsIn(target)).toHaveLength(1);
+  });
+
+  it('B04 keeps a failing item retryable without disturbing the others', async () => {
+    const target = targetFor('fulltext');
+    await openWith(target);
+    faults.renameCode = 'EXDEV';
+    const good = NOVEL('好本');
+    const batch = batches.create({ source: 'files' });
+    batches.addItems(batch.id, [
+      { name: '好本.txt', size: good.length, title: '好本' },
+      { name: '坏本.txt', size: 64, title: '坏本' },
+    ]);
+    const items = lib.importBatches()[0].items;
+    putFile(batch.id, items[0].id, good);
+    putFile(batch.id, items[1].id, Buffer.from('\u0000\u0001 binary garbage \u0002'.padEnd(64, 'x')));
+    batches.start(batch.id);
+    await waitFor(() => settled(batch.id), 'mixed cross-volume batch');
+    const done = lib.importBatches()[0];
+    expect(done.items[0].status).toBe('completed');
+    expect(done.items[1].status).toBe('failed');
+    expect(done.status).toBe('completed');
+    expect(blobsIn(target)).toHaveLength(1);
+    // The failed item keeps its staged bytes for a manual retry.
+    expect(existsSync(join(dir, 'transfers', 'batches', batch.id, batchStagingName(items[1].id)))).toBe(true);
+  });
+
+  it('B05 fails a cross-volume copy on ENOSPC, then retries from the staged bytes', async () => {
+    const target = targetFor('fulltext');
+    await openWith(target);
+    faults.renameCode = 'EXDEV'; faults.copyCode = 'ENOSPC';
+    const text = NOVEL('重试本');
+    const batch = batches.create({ source: 'files' });
+    batches.addItems(batch.id, [{ name: '重试本.txt', size: text.length, title: '重试本' }]);
+    const item = lib.importBatches()[0].items[0];
+    putFile(batch.id, item.id, text);
+    batches.start(batch.id);
+    await waitFor(() => settled(batch.id), 'failed cross-volume copy');
+    const failed = lib.importBatches()[0].items[0];
+    expect(failed.status).toBe('failed');
+    expect(failed.status).not.toBe('needs_reselect');
+    expect(existsSync(join(dir, 'transfers', 'batches', batch.id, batchStagingName(item.id)))).toBe(true);
+    expect(blobsIn(target)).toHaveLength(0);
+    expect(tmpIn(target)).toEqual([]);
+
+    faults.copyCode = '';
+    batches.retry(batch.id, item.id);
+    await waitFor(() => lib.importBatches()[0].items[0].status === 'completed', 'retried cross-volume item');
+    expect(blobsIn(target)).toHaveLength(1);
+    expect(existsSync(join(dir, 'transfers', 'batches', batch.id, batchStagingName(item.id)))).toBe(false);
+  });
+
+  it('B06 resumes an interrupted cross-volume batch after a restart', async () => {
+    const target = targetFor('fulltext');
+    await openWith(target);
+    faults.renameCode = 'EXDEV';
+    const text = NOVEL('重启本');
+    const batch = batches.create({ source: 'files' });
+    batches.addItems(batch.id, [{ name: '重启本.txt', size: text.length, title: '重启本' }]);
+    const item = lib.importBatches()[0].items[0];
+    putFile(batch.id, item.id, text);
+    lib.updateImportBatch(batch.id, (draft) => {
+      draft.status = 'running';
+      draft.items[0].status = 'processing';
+      draft.items[0].attempts = 1;
+    });
+    await batches.shutdown();
+    lib.close();
+
+    lib = new Library({ dataDir: dir, textStoreDir: target, now });
+    lib.open();
+    batches = new ImportBatches(lib, join(dir, 'transfers'), { now });
+    expect(batches.resume()).toEqual({ resumed: 1, reselect: 0, archives: 0 });
+    await waitFor(() => settled(batch.id), 'resumed cross-volume batch');
+    expect(lib.importBatches()[0].items[0].status).toBe('completed');
+    expect(blobsIn(target)).toHaveLength(1);
+  });
+
+  it('B07 lets two concurrent items share one committed blob', async () => {
+    const target = targetFor('fulltext');
+    await openWith(target);
+    faults.renameCode = 'EXDEV';
+    const text = NOVEL('同体');
+    const batch = batches.create({ source: 'files' });
+    batches.addItems(batch.id, [
+      { name: '同体-a.txt', size: text.length, title: '同体' },
+      { name: '同体-b.txt', size: text.length, title: '同体' },
+    ]);
+    for (const item of lib.importBatches()[0].items) putFile(batch.id, item.id, text);
+    batches.start(batch.id);
+    await waitFor(() => settled(batch.id), 'concurrent shared blob');
+    const done = lib.importBatches()[0];
+    expect(done.items.every((item) => item.status === 'completed')).toBe(true);
+    expect(done.items.filter((item) => item.duplicate === 'identical')).toHaveLength(1);
+    expect(blobsIn(target)).toHaveLength(1);
+    expect(faults.copies).toBeGreaterThanOrEqual(1);
   });
 });
