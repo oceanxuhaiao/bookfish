@@ -1,0 +1,17 @@
+{
+  "shasum": "a3e7c87c3c04e84f019250774c1ead11ced4aedb",
+  "tarball": "https://registry.npmjs.org/cortico-world-bookfish/-/cortico-world-bookfish-0.68.4.tgz",
+  "fileCount": 187,
+  "integrity": "sha512-oFY0faoAnBITvj+htEMUUwo3CPaMhMy8JzM/wbgs+dWDCrh1b/Y7QnRpkwFAP2MjrNK1a6qXu4LML3KPgD4/jQ==",
+  "signatures": [
+    {
+      "sig": "MEYCIQDDmLHAZjzOl/UIT/Dm5vaS3cYIClpO1za61fDjfMjamQIhAP3z0ysnIiSebRnIeHgKVQx2VxgyRyrzTOPex8tAQymm",
+      "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+    },
+    {
+      "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
+      "sig": "MEUCIFeoE6XNWZY6Br2X4E0rOKEkcVflMOZP01YM7FrSFQRpAiEA3j+gFHjyjhf00sShVbsVeqqpi0Eur61BK/ZyWJ0fFFE="
+    }
+  ],
+  "unpackedSize": 10023509
+}
