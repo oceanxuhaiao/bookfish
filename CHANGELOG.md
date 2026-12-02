@@ -1,3 +1,12 @@
+## 0.68.4
+
+- 修复 Issue #4：把「书籍全文保存位置」设到另一块磁盘后，导入因 `EXDEV: cross-device link not permitted` 失败。`BookStorage.adoptValidatedImport()` 不再假设暂存目录与全文目录在同一文件系统。
+- 同盘导入仍直接 `rename`；仅当错误码为 `EXDEV` 时，在正式全文目录内创建唯一 `.tmp` 文件，用有界 `copyFileSync` 复制并 `fsync`，随后**不带 receipt** 重新执行完整 `loadPagedBook` 校验（Blob 哈希、分页索引、页面校验和、书籍身份），通过后才用同目录原子 `rename` 提交。
+- 复制失败、ENOSPC、校验失败或临时 rename 失败时只清理临时文件并保留原始暂存文件，批次失败项可按原文件重试，不需要重新选择；不会产生残缺正式 Blob，也不改变解析、分页、书籍身份、去重、批次状态机、Schema 或阅读进度。
+- 正式目标已存在时先完整校验：有效 Blob 安全复用，不重复重写；损坏文件不盲目覆盖或删除，返回明确错误并保留暂存文件。
+- 新增 `S01–S10` 存储提交测试与 `B01–B08` 跨卷批次测试，覆盖确定性 `EXDEV/ENOSPC/EIO/EACCES`、复制结果损坏、重复/并发导入、失败重试、重启恢复和清理；Windows 真实 `D:` 数据盘 → `E:` 全文目录的 Coopanion 宿主 GUI 验收通过。
+- 全量 150 个测试文件、1604 条通过、1 条既有 Windows skip；两套 TypeScript 检查、`check:help`、`check:ssm`、`check:extension`、`verify:world --no-fetch` 通过。
+
 ## 0.68.3
 
 - 修复整本书读后感的材料分页过细：`bookfish_review(action="materials")` 的每页上限从 5 条提高到 20 条，并新增可选参数 `maxChars`（2000–40000，默认 20000）控制单页材料字符量。Schema 与运行时校验共用同一组常量，不会再出现 Schema 允许、业务层拒绝的情况。

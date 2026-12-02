@@ -1,8 +1,34 @@
 {
   "schema": 1,
-  "updatedAt": "2026-12-01",
-  "currentVersion": "0.68.3",
+  "updatedAt": "2026-12-02",
+  "currentVersion": "0.68.4",
   "releases": [
+    {
+      "version": "0.68.4",
+      "releaseDate": "2026-12-02",
+      "type": "patch",
+      "majorAnnouncement": false,
+      "title": "全文存到别的盘，也能正常导入和读书了",
+      "summary": "修复全文目录与数据/暂存目录不在同一块磁盘时，导入因 EXDEV 失败的问题；同盘仍走快速改名，跨盘复制并完整校验后才提交，失败保留原文件可重试。",
+      "items": [
+        {
+          "kind": "fix",
+          "text": "修复全文存储目录跨磁盘时导入报 EXDEV：不再假设暂存与全文目录在同一文件系统，仅在 EXDEV 时于正式目录内临时复制、完整校验后原子提交。"
+        },
+        {
+          "kind": "fix",
+          "text": "复制失败、空间不足、校验失败或临时提交失败时只清理临时文件，保留原始暂存文件，可按原文件重试；不会生成残缺正式 Blob。"
+        },
+        {
+          "kind": "improvement",
+          "text": "同盘导入仍直接 rename，不增加复制开销；已存在且有效的 Blob 先校验再复用，损坏文件不盲目覆盖。"
+        },
+        {
+          "kind": "note",
+          "text": "已在 Windows D: 数据盘 → E: 全文目录的真实 Coopanion 宿主环境验证导入、阅读与重启恢复；阅读进度和已有书籍不受影响。"
+        }
+      ]
+    },
     {
       "version": "0.68.3",
       "releaseDate": "2026-11-30",
