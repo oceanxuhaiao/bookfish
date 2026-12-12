@@ -1,0 +1,8 @@
+{
+  "candidateSha256": "91ada9bdccbc3bbf365eb37e78a0cf56f5417c27f89e1b82cee2031e07f54977",
+  "downloadedSha256": "91ada9bdccbc3bbf365eb37e78a0cf56f5417c27f89e1b82cee2031e07f54977",
+  "npmShasum": "60916f8aa2934cbfb9c4f123fe719e67b8cf4f85",
+  "npmIntegrity": "sha512-o/nN7TQHF5+kaemQ6msf1qlMwR70YDDfy2SIeMHyG8OjTQNfGCSvXrDRsBU2sINTKHcAKkNEBrInLUCEwfFY+w==",
+  "tarball": "https://registry.npmjs.org/cortico-world-bookfish/-/cortico-world-bookfish-0.69.0.tgz",
+  "verified": true
+}

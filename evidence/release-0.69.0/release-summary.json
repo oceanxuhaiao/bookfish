@@ -1,0 +1,14 @@
+{
+  "version": "0.69.0",
+  "npmPublishedAt": "2026-12-12T16:24:11.021Z",
+  "distTags": {
+    "latest": "0.69.0"
+  },
+  "gitHead": null,
+  "candidateSha256": "91ada9bdccbc3bbf365eb37e78a0cf56f5417c27f89e1b82cee2031e07f54977",
+  "npmShasum": "60916f8aa2934cbfb9c4f123fe719e67b8cf4f85",
+  "githubRelease": "https://github.com/oceanxuhaiao/bookfish/releases/tag/v0.69.0",
+  "marketSyncIssue": "https://github.com/Pal-AI-Lab/cortico-extensions/issues/1363",
+  "marketPackageVersion": "0.69.0",
+  "marketPackageUrl": "https://raw.githubusercontent.com/Pal-AI-Lab/cortico-extensions/main/packages/cortico-world-bookfish.json"
+}
