@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { assessNovelDownload } from '../src/novel-integrity.ts';
+import { assessNovelDownload } from './fixtures/legacy-novel-integrity.ts';
 
 const fixtures = JSON.parse(readFileSync(new URL('./fixtures/daomu-catalogs.json', import.meta.url), 'utf8')) as Record<string, string[]>;
 

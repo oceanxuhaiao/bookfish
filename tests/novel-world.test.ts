@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { BookfishWorld } from '../src/world.ts';
 import { BOOKFISH_DEFAULTS } from '../src/config.ts';
 import { FakeHost } from './helpers/fake-host.ts';
-import { assessNovelDownload, type CatalogChapter, type DownloadChapterFile } from '../src/novel-integrity.ts';
+import { assessNovelDownload, type CatalogChapter, type DownloadChapterFile } from './fixtures/legacy-novel-integrity.ts';
 import type { NovelEngineLike } from '../src/novel-fetch.ts';
 import type { NovelSearchCandidate } from '../src/novel-match.ts';
 import type { NovelDownloadResult, NovelEngineAvailability } from '../src/novel-engine.ts';
@@ -71,7 +71,7 @@ describe('World fetch-by-title integration', () => {
     } finally { await world.stop(); }
   });
 
-  it('does not expose a fetch that fails its integrity gate', async () => {
+  it('retains a readable partial download with its unified quality evidence', async () => {
     const dataDir = mkdtempSync(join(tmpdir(), 'bookfish-novel-world-')); dirs.push(dataDir);
     const taskDir = mkdtempSync(join(tmpdir(), 'bookfish-novel-task-')); dirs.push(taskDir);
     const engine = fakeEngine(taskDir);
@@ -87,10 +87,10 @@ describe('World fetch-by-title integration', () => {
         if (task?.state === 'complete' || task?.state === 'failed') break;
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
-      expect(task?.state).toBe('failed');
-      expect(task?.issues.map((issue) => issue.code)).toContain('missing_chapter');
+      expect(task?.state).toBe('complete');
+      expect((task as any)?.integrity.state).toBe('N3_CONFIRMED_PARTIAL');
       const after = await invoke('status', 'get', []) as { books: unknown[] };
-      expect(after.books).toHaveLength(0);
+      expect(after.books).toHaveLength(1);
     } finally { await world.stop(); }
   });
 });

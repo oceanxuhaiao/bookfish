@@ -70,7 +70,7 @@ describe('source integration and progress', () => {
     const f = fixture(); const store = open(); const service = new Sources(store, f.get);
     const result = await service.resolve(ROOT + '2/'); store.select(result.book!.key);
     expect(result.book!.source!.cachedChapters).toBe(1); expect(result.book!.source!.totalChapters).toBe(3);
-    expect(result.book!.confirmedChars).toBe(0); confirmCached(store);
+    expect(result.book!.confirmedChars).toBe(0);expect(result.book!.integrity?.state).toMatch(/^N[0-3]_/);expect(result.book!.qualityReport?.coverage.wholeWorkScanned).toBe(false);expect(result.book!.completeness?.completeBookStatus).toBe('CONFIRMED_INCOMPLETE'); confirmCached(store);
     expect(store.status().current!.complete).toBe(false); expect(store.status().current!.progress).toBeCloseTo(1 / 3);
     expect(() => store.readNext()).toThrow(/not cached/);
     await service.ensureNext(); confirmCached(store); await service.ensureNext(); confirmCached(store);

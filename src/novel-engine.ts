@@ -10,7 +10,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { assessNovelDownload, type CatalogChapter, type DownloadChapterFile } from './novel-integrity.ts';
+import { type CatalogChapter, type DownloadChapterFile } from './novel-text.ts';
 import type { NovelSearchCandidate } from './novel-match.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -43,6 +43,8 @@ export interface NovelDownloadResult {
   files: DownloadChapterFile[];
   exitCode: number | null;
   stderrTail: string;
+  /** True when the engine was killed by the download deadline but bodies remain. */
+  timedOut?: boolean;
 }
 
 function javaName(): string {
@@ -338,7 +340,14 @@ port = 0
       writeFileSync(join(taskDir, 'engine.stderr.log'), result.stderr, 'utf8');
       const files = readChapterFiles(downloadDir);
       const stderrTail = result.stderr.split(/\r?\n/u).filter(Boolean).slice(-8).join('\n').slice(0, 1200);
-      return { taskDir, downloadDir, files, exitCode: result.code, stderrTail };
+      return { taskDir, downloadDir, files, exitCode: result.code, stderrTail, ...(result.timedOut ? { timedOut: true } : {}) };
+    } catch (error) {
+      if (options.signal?.aborted) throw error;
+      // A deadline or engine crash must not discard already-written readable
+      // chapter bodies. Zero bodies still fail as a transport error.
+      const files = readChapterFiles(downloadDir);
+      if (!files.length) throw error;
+      return { taskDir, downloadDir, files, exitCode: 124, stderrTail: String((error as Error).message ?? error).slice(0, 1200), timedOut: /Timed out after/u.test(String((error as Error).message ?? error)) };
     } finally { clearInterval(poll); }
   }
 
@@ -385,12 +394,19 @@ port = 0
       await this.bridgeJson(config, 'download', [candidate.url, ordersFile], options.signal, options.timeoutMs ?? 30 * 60_000);
       const files = readChapterFiles(downloadDir);
       return { taskDir, downloadDir, files, exitCode: 0, stderrTail: '' };
+    } catch (error) {
+      if (options.signal?.aborted) throw error;
+      const files = readChapterFiles(downloadDir);
+      if (!files.length) throw error;
+      const message = String((error as Error).message ?? error);
+      return { taskDir, downloadDir, files, exitCode: 124, stderrTail: message.slice(0, 1200), timedOut: /Timed out after/u.test(message) };
     } finally { clearInterval(poll); }
   }
 
   /** Pre-download gate shared with the caller's record so a mixed edition never downloads. */
   preflight(identity: { title: string; author: string; sourceId: number; sourceName: string; bookUrl: string }, catalog: CatalogChapter[]) {
-    return assessNovelDownload({ book: identity, catalog, files: [], catalogOnly: true });
+    void identity;
+    return { complete: catalog.length > 0, issues: [] }; // Availability only; quality is owned by ContentProcessor.
   }
 
   /** Fingerprint used to prove that the post-download catalog is the same snapshot. */

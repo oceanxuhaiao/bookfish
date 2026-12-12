@@ -29,7 +29,7 @@ describe('serial sync transaction, cancellation and recovery', () => {
     expect(job.added).toBe(5);
     const book = lib.list().find((b) => b.key === bookKey)!;
     expect(book.serial!.cachedChapters).toBe(5);
-    expect(book.key).toBe(bookKey);
+    expect(book.key).toBe(bookKey);expect(book.integrity?.state).toMatch(/^N[0-3]_/);expect(book.qualityReport?.reviewScope).toBeTruthy();expect(book.completeness?.completeBookStatus).toBe('UNVERIFIED');
     expect(book.serial!.contentVersion).toBe(2);
     expect(lib.serialSubscription(bookKey)!.subscription.enabled).toBe(true);
     expect(lib.serialSubscription(bookKey)!.subscription.lastSuccessfulCheckAt).toBeTruthy();

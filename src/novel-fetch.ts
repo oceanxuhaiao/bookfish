@@ -1,17 +1,21 @@
+import type { LibraryImportOptions } from './library.ts';
+import { ContentProcessor, type ProcessedContent } from './content-processing/index.ts';
+import type { IntegritySummary } from './content-integrity/model.ts';
 /**
  * Bookfish-owned task manager for "fetch by title".
  *
- * One engine process runs at a time; additional requests queue. A task may
- * enter the shelf only after catalog preflight, catalog re-check, text
- * completeness and the per-source page probe all pass. Failures keep their
- * evidence but never call the importer.
+ * One engine process runs at a time; additional requests queue. Display and
+ * edition hints never veto readable content: acquired bodies are composed and
+ * passed to the single unified N0–N4 review, which owns admission. Transport
+ * failures, source safety checks and a genuine N4 still stop import; readable
+ * N2/N3 evidence stays on disk for review or an explicit partial import.
  */
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { labelCandidate, normalizeTitle as normalizeIdentity, type CandidateMatch, type NovelSearchCandidate } from './novel-match.ts';
 import { NOVEL_SOURCES, type NovelSourceSpec } from './novel-sources.ts';
-import { assessNovelDownload, composeValidatedText, isAnnouncementTitle, type CatalogChapter, type DownloadChapterFile, type NovelIntegrityIssue } from './novel-integrity.ts';
+import { composeValidatedText, stripLeadingTitle, isAnnouncementTitle, type CatalogChapter, type DownloadChapterFile, type NovelIntegrityIssue } from './novel-text.ts';
 import type { NovelDownloadResult, NovelEngineAvailability } from './novel-engine.ts';
 import type { NovelPageProbe } from './novel-probe.ts';
 import type { RuntimeAccess } from './novel-runtime/types.ts';
@@ -20,6 +24,10 @@ export type NovelTaskState = 'queued' | 'fetching' | 'validating' | 'complete' |
 export type NovelTaskStage = 'queued' | 'catalog' | 'fetching' | 'validating' | 'importing' | 'done';
 
 export interface NovelTaskView {
+  integrity?: IntegritySummary;
+  partial?: boolean;
+  requiresPartialConfirmation?: boolean;
+  retainedFile?: string;
   id: string;
   state: NovelTaskState;
   stage: NovelTaskStage;
@@ -147,7 +155,7 @@ export interface NovelBookView {  key: string;
   identifiedChapters: number;
 }
 
-export type NovelImporter = (file: string, metadata: { filename: string; title: string; author: string }) => { duplicate: boolean; book: NovelBookView };
+export type NovelImporter = (file: string, metadata: { filename: string; title: string; author: string }, options?: LibraryImportOptions) => { duplicate: boolean; book: NovelBookView };
 
 /** The subset of NovelEngine used by the manager, injectable for tests. */
 export interface NovelEngineLike {
@@ -164,6 +172,7 @@ export interface NovelEngineLike {
 }
 
 export interface NovelFetchesOptions {
+  processFile?: (metadata: {filename:string;title:string;author:string}, file:string, options?:LibraryImportOptions) => ProcessedContent;
   workDir: string;
   pageProbe?: NovelPageProbe | null;
   /** Book sources accepted and searched. Defaults to the curated public list. */
@@ -192,6 +201,7 @@ interface InternalTask {
   record: NovelTaskView;
   controller: AbortController;
   running?: Promise<void>;
+  prepared?: {file:string;metadata:{filename:string;title:string;author:string};options:LibraryImportOptions};
   /** Download directory of a previous failed/cancelled attempt, reused for resume. */
   resumeDir?: string;
   /** Directory created for this attempt; kept even when validation fails. */
@@ -254,6 +264,17 @@ export class NovelFetches {
     this.now = options.now ?? Date.now;
     mkdirSync(this.dir, { recursive: true });
     this.loadResumeIndex();
+    // Restore only durable confirmation facts, never restart acquisition work.
+    for (const name of readdirSync(this.dir)) {
+      if (!/^[a-f0-9-]{36}\.json$/u.test(name)) continue;
+      const id=name.slice(0,-5); const record=this.persisted(id);
+      if (!record?.requiresPartialConfirmation) continue;
+      try {
+        const retained=JSON.parse(readFileSync(join(this.dir,'partial',id+'.json'),'utf8')) as {candidate:NovelSearchCandidate;prepared:NonNullable<InternalTask['prepared']>};
+        const candidate=this.validateCandidate(retained.candidate);
+        this.tasks.set(id,{id,candidate,record,prepared:retained.prepared,controller:new AbortController()});
+      } catch { /* The visible failed record stays on disk; never infer a successful import. */ }
+    }
     this.prune();
   }
 
@@ -419,9 +440,7 @@ export class NovelFetches {
     try {
       const catalog = await engine.toc(candidate.url, { ...(signal ? { signal } : {}), timeoutMs });
       if (!catalog.length) return { ok: false, chapters: 0, issues: [], reason: 'Catalog is empty' };
-      const preflight = engine.preflight({ title: candidate.title, author: candidate.author, sourceId: candidate.source.id, sourceName: candidate.source.name, bookUrl: candidate.url }, catalog);
-      return { ok: preflight.complete, chapters: catalog.length, issues: preflight.issues,
-        ...(preflight.complete ? {} : { reason: `Catalog gate rejected the edition (${catalog.length} chapters)` }) };
+      return { ok: true, chapters: catalog.length, issues: [] }; // Catalog availability, never a quality decision.
     } catch (error) {
       if (signal?.aborted) throw error;
       return { ok: false, chapters: 0, issues: [], reason: (error as Error).message.slice(0, 500) };
@@ -471,7 +490,6 @@ export class NovelFetches {
       const largest = largestByTitle.get(normalizeIdentity(row.candidate.title)) ?? row.check.chapters;
       if (row.check.ok && isAbridgedEdition(row.check.chapters, largest)) {
         abridged.push({ title: row.candidate.title, author: row.candidate.author, source: { ...row.candidate.source }, chapters: row.check.chapters, largestChapters: largest });
-        continue;
       }
       if (row.check.ok) visible.push({ ...row.candidate, check: row.check });
     }
@@ -543,7 +561,7 @@ export class NovelFetches {
   get(id: unknown): NovelTaskView {
     if (typeof id !== 'string' || !id) throw new Error('Invalid novel task id');
     const task = this.tasks.get(id);
-    if (!task) throw new Error('Novel task not found');
+    if (!task) { const record=this.persisted(id); if(record)return view(record); throw new Error('Novel task not found'); }
     return view(task.record);
   }
 
@@ -597,6 +615,31 @@ export class NovelFetches {
     this.queue.push(id);
     void this.pump();
     return view(record);
+  }
+
+  importPartial(id: unknown): NovelTaskView {
+    if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/u.test(id)) throw new Error('Invalid novel task id');
+    let task=this.tasks.get(id);
+    if (!task) {
+      const record=this.persisted(id);
+      if (!record?.requiresPartialConfirmation) throw new Error('No retained partial content is awaiting confirmation');
+      const retained=JSON.parse(readFileSync(join(this.dir,'partial',id+'.json'),'utf8')) as {candidate:NovelSearchCandidate;prepared:NonNullable<InternalTask['prepared']>};
+      const candidate=this.validateCandidate(retained.candidate);
+      task={id,candidate,record,prepared:retained.prepared,controller:new AbortController()};
+      this.tasks.set(id,task);
+    }
+    if (!task.record.requiresPartialConfirmation || !task.prepared) throw new Error('No retained partial content is awaiting confirmation');
+    // Re-enter the hash-bound processor seam: stale/tampered report attachments
+    // cannot override the actual retained bytes. Valid evidence is reused.
+    if(this.options.processFile) {
+      const current=this.options.processFile(task.prepared.metadata,task.prepared.file,task.prepared.options);
+      if(current.admission.blocked)throw new Error('N4_UNUSABLE: retained content no longer importable');
+      task.prepared.options.integrity=current;task.record.integrity=current.summary;
+    }
+    const imported=this.importer(task.prepared.file,task.prepared.metadata,task.prepared.options);
+    task.record.bookKey=imported.book.key;task.record.requiresPartialConfirmation=false;task.record.state='complete';task.record.stage='done';task.record.percent=100;delete task.record.error;
+    this.persist(task); // Explicit confirmation shelves only; never auto-queues an autonomous intent.
+    return view(task.record);
   }
 
   cancel(id: unknown): NovelTaskView {
@@ -758,9 +801,9 @@ export class NovelFetches {
         .filter((candidate) => candidate.match === 'exact' && !tried.has(this.resumeKey(candidate)))
         // Prefer a different source over another edition on the same site.
         .sort((a, b) => Number(a.source.id === currentSource) - Number(b.source.id === currentSource))
-        // A catalog gate can reject the top-ranked edition for one upstream typo
-        // while a lower-ranked one is clean, so try a wider set than the first two
-        // fallbacks (凡人修仙传: the only clean edition is 6th by source rank).
+        // A source or catalog fetch can fail for the top-ranked edition while a
+        // lower-ranked one is reachable, so try a wider set than the first two
+        // fallbacks (transport availability, never a quality veto).
         .slice(0, 6);
     } catch {
       return [];
@@ -782,8 +825,6 @@ export class NovelFetches {
     if (task.downloadDir) this.rememberResume(task);
     if (!catalog.length) throw new Error('Catalog is empty; download aborted');
     const identity = { title: candidate.title, author: candidate.author, sourceId: candidate.source.id, sourceName: candidate.source.name, bookUrl: candidate.url };
-    const preflight = engine.preflight(identity, catalog);
-    if (!preflight.complete) return { complete: false, reason: 'Catalog gate rejected the edition; nothing was downloaded', issues: preflight.issues };
 
     record.state = 'fetching';
     record.stage = 'fetching';
@@ -807,19 +848,25 @@ export class NovelFetches {
     task.downloadDir = download.downloadDir;
     record.downloadedChapters = download.files.length;
     if (signal.aborted) throw new Error('cancelled');
-    if (download.exitCode !== 0) throw new Error(`so-novel exited with code ${download.exitCode}${download.stderrTail ? `: ${download.stderrTail}` : ''}`);
+    if (!download.files.length) throw new Error(`No body was acquired (engine exit ${download.exitCode})`);
 
     record.state = 'validating';
     record.stage = 'validating';
     record.percent = 82;
     record.downloadedChapters = download.files.length;
     this.persist(task);
-    const catalogAfter = await engine.toc(candidate.url, { signal, timeoutMs: 120_000 });
-    const verdict = assessNovelDownload({
-      book: identity, catalog, files: download.files, catalogAfter,
-    });
-    let issues = verdict.issues;
-    let warnings = verdict.warnings;
+    let catalogAfter: CatalogChapter[] | undefined;
+    try { catalogAfter = await engine.toc(candidate.url, { signal, timeoutMs: 120_000 }); }
+    catch (error) { if (signal.aborted) throw error; }
+    let issues: NovelIntegrityIssue[] = [];
+    let warnings: NovelIntegrityIssue[] = [];
+    const observations: NonNullable<LibraryImportOptions['observations']> = [];
+    const available = new Set(download.files.map(file => file.order));
+    const missing = catalog.filter(chapter => !available.has(chapter.order) && !isAnnouncementTitle(chapter.title));
+    for (const chapter of missing) observations.push({type:'missing_chapter_number',detail:`Source catalog entry ${chapter.order} (${chapter.title}) has no acquired body`,confirmed:true,chapterNumber:chapter.order});
+    if (!catalogAfter || JSON.stringify(catalog) !== JSON.stringify(catalogAfter)) observations.push({type:'catalog_partial',detail:catalogAfter ? 'Source catalog changed after acquisition; completeness remains unverified' : 'Post-acquisition catalog unavailable',confirmed:false});
+    if (download.timedOut) warnings.push({code:'download_timed_out',message:`Engine download timed out; ${download.files.length} acquired chapter bodies retained for unified review`});
+    else if (download.exitCode !== 0) warnings.push({code:'source_fallback',message:`Engine exited ${download.exitCode}; acquired bodies retained for unified review`});
     const source = this.sourceForUrl(candidate.url);
     if (this.options.pageProbe && source?.probe) {
       // An unavailable probe is a warning: the source page could not be read
@@ -841,22 +888,46 @@ export class NovelFetches {
         warnings = [...warnings, { code: 'page_probe_unavailable', message: `Page probe stopped: ${(error as Error).message}` }];
       }
     }
-    if (issues.length) return { complete: false, reason: `Integrity gate rejected the download (${issues.length} issue${issues.length === 1 ? '' : 's'})`, issues };
-    if (!verdict.complete) return { complete: false, reason: 'Integrity gate did not return a complete text', issues };
-
-    record.stage = 'importing';
-    record.percent = 96;
-    this.persist(task);
-    const validatedFile = join(download.taskDir, 'validated.txt');
-    writeFileSync(validatedFile, composeValidatedText(identity, verdict.chapters), 'utf8');
-    const filename = `so-novel-${candidate.source.id}-${candidate.revision}.txt`;
-    const imported = this.importer(validatedFile, { filename, title: candidate.title, author: candidate.author });
+    for (const issue of issues) observations.push({type:issue.code === 'page_probe_missing_page' ? 'page_marker' : 'catalog_partial',detail:issue.message,confirmed:issue.code === 'page_probe_missing_page',...(issue.chapter !== undefined ? {chapterNumber:issue.chapter} : {})});
+    record.stage = 'importing'; record.percent = 96; this.persist(task);
+    const chapters = [...download.files].sort((left,right)=>left.order-right.order).map(file => ({order:file.order,title:file.title,text:stripLeadingTitle(file.text,file.title)}));
+    const validatedFile = join(download.taskDir, 'retained-content.txt');
+    writeFileSync(validatedFile, composeValidatedText(identity, chapters), 'utf8');
+    const metadata = {filename:`so-novel-${candidate.source.id}-${candidate.revision}.txt`,title:candidate.title,author:candidate.author};
+    const options: LibraryImportOptions = {
+      source:{kind:'novel_engine',id:String(candidate.source.id),sourceUrl:candidate.url,declaredTitle:candidate.title,declaredAuthor:candidate.author,declaredChapters:catalog.length},
+      wanted:{title:record.title,author:record.author},declared:{title:candidate.title,author:candidate.author},
+      catalog:{present:true,partial:missing.length>0,ambiguous:!catalogAfter,mixedEdition:false,missingNumbers:missing.length,orderRegressions:0,startUnknown:0,conflicts:0,quarantined:0,declaredChapters:catalog.length,entries:download.files.length},
+      observations,
+    };
+    let processed: ProcessedContent;
+    if (this.options.processFile) processed=this.options.processFile(metadata,validatedFile,options);
+    else {
+      const {createHash}=await import('node:crypto'); const bytes=readFileSync(validatedFile);
+      processed=new ContentProcessor({dir:join(this.options.workDir,'content-integrity')}).processDirect({...options,source:options.source!,file:validatedFile,sha256:createHash('sha256').update(bytes).digest('hex'),bytes:bytes.length});
+    }
+    options.integrity=processed; record.integrity=processed.summary;record.partial=processed.report.state==='N3_CONFIRMED_PARTIAL';record.retainedFile=validatedFile;
+    task.prepared={file:validatedFile,metadata,options};
+    mkdirSync(join(this.dir,'partial'),{recursive:true});
+    writeFileSync(join(this.dir,'partial',task.id+'.json'),JSON.stringify({candidate:task.candidate,prepared:task.prepared}));
+    if (!processed.admission.importable) return {complete:false,reason:'N4_UNUSABLE: retained original cannot be used as a normal novel',issues};
+    if (record.origin==='autonomous' && record.partial) {
+      record.requiresPartialConfirmation=true;record.state='failed';record.stage='done';record.error='Readable partial content retained; explicit manual partial import required';this.persist(task);this.notifyTerminal(task);return {complete:true};
+    }
+    const imported=this.importer(validatedFile,metadata,options);
     record.bookKey = imported.book.key;
     record.state = 'complete';
     record.stage = 'done';
-    this.forgetResume(candidate);
+    if (!record.partial) {
+      this.forgetResume(candidate);
+      for (const previous of this.tasks.values()) {
+        if(previous.id!==task.id && this.resumeKey(previous.candidate)===this.resumeKey(candidate)) {
+          previous.downloadDir=undefined;previous.resumeDir=undefined; // Retained files stay on disk; a completed successor needs no stale resume suggestion.
+        }
+      }
+    }
     record.percent = 100;
-    record.issues = [];
+    record.issues = issues; record.issueCount=issues.length;
     record.warnings = [...record.warnings, ...warnings];
     record.warningCount = record.warnings.length;
     record.updatedAt = new Date(this.now()).toISOString();

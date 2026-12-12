@@ -1,7 +1,7 @@
 /**
  * Independent per-source page probe.
  *
- * The text gate in novel-integrity can only see what so-novel saved. A source
+ * The local UCI scan sees only acquired text. A source
  * that paginates a chapter but has no pagination rule (or whose navigation text
  * was filtered out) can still produce a plausible-looking first page. For a
  * source with a probe selector we fetch the chapter page ourselves, follow its
@@ -13,7 +13,7 @@
  */
 import { load } from 'cheerio';
 import { SourceHttp } from './source-http.ts';
-import { stripLeadingTitle, type CatalogChapter, type DownloadChapterFile, type NovelIntegrityIssue } from './novel-integrity.ts';
+import { stripLeadingTitle, type CatalogChapter, type DownloadChapterFile, type NovelIntegrityIssue } from './novel-text.ts';
 import { SourceError } from './source-types.ts';
 import type { NovelSourceSpec } from './novel-sources.ts';
 
