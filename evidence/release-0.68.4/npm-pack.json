@@ -1,0 +1,951 @@
+[
+  {
+    "id": "cortico-world-bookfish@0.68.4",
+    "name": "cortico-world-bookfish",
+    "version": "0.68.4",
+    "size": 3897897,
+    "unpackedSize": 10023509,
+    "shasum": "a3e7c87c3c04e84f019250774c1ead11ced4aedb",
+    "integrity": "sha512-oFY0faoAnBITvj+htEMUUwo3CPaMhMy8JzM/wbgs+dWDCrh1b/Y7QnRpkwFAP2MjrNK1a6qXu4LML3KPgD4/jQ==",
+    "filename": "cortico-world-bookfish-0.68.4.tgz",
+    "files": [
+      {
+        "path": "CHANGELOG.md",
+        "size": 83973,
+        "mode": 420
+      },
+      {
+        "path": "CONTRIBUTORS.md",
+        "size": 772,
+        "mode": 420
+      },
+      {
+        "path": "LICENSE",
+        "size": 1328,
+        "mode": 420
+      },
+      {
+        "path": "README.md",
+        "size": 68967,
+        "mode": 420
+      },
+      {
+        "path": "THIRD_PARTY_NOTICES.md",
+        "size": 6639,
+        "mode": 420
+      },
+      {
+        "path": "assets/branding/logo.png",
+        "size": 395524,
+        "mode": 420
+      },
+      {
+        "path": "assets/branding/poster.jpg",
+        "size": 551969,
+        "mode": 420
+      },
+      {
+        "path": "assets/branding/SOURCE.md",
+        "size": 953,
+        "mode": 420
+      },
+      {
+        "path": "assets/help/features.json",
+        "size": 8638,
+        "mode": 420
+      },
+      {
+        "path": "assets/help/guides/autonomous-reading.md",
+        "size": 1329,
+        "mode": 420
+      },
+      {
+        "path": "assets/help/guides/backup-restore.md",
+        "size": 1219,
+        "mode": 420
+      },
+      {
+        "path": "assets/help/guides/book-detail.md",
+        "size": 1260,
+        "mode": 420
+      },
+      {
+        "path": "assets/help/guides/bookshelf.md",
+        "size": 1079,
+        "mode": 420
+      },
+      {
+        "path": "assets/help/guides/browser-txt.md",
+        "size": 7384,
+        "mode": 420
+      },
+      {
+        "path": "assets/help/guides/data-cleanup.md",
+        "size": 1279,
+        "mode": 420
+      },
+      {
+        "path": "assets/help/guides/discuss.md",
+        "size": 1155,
+        "mode": 420
+      },
+      {
+        "path": "assets/help/guides/fetch-book.md",
+        "size": 1746,
+        "mode": 420
+      },
+      {
+        "path": "assets/help/guides/find-own-books.md",
+        "size": 1293,
+        "mode": 420
+      },
+      {
+        "path": "assets/help/guides/import-book.md",
+        "size": 2111,
+        "mode": 420
+      },
+      {
+        "path": "assets/help/guides/novel-engine.md",
+        "size": 1311,
+        "mode": 420
+      },
+      {
+        "path": "assets/help/guides/pause-resume.md",
+        "size": 1048,
+        "mode": 420
+      },
+      {
+        "path": "assets/help/guides/reading-order.md",
+        "size": 2307,
+        "mode": 420
+      },
+      {
+        "path": "assets/help/guides/reading-pace.md",
+        "size": 1301,
+        "mode": 420
+      },
+      {
+        "path": "assets/help/guides/reading-trail.md",
+        "size": 2626,
+        "mode": 420
+      },
+      {
+        "path": "assets/help/guides/review.md",
+        "size": 1271,
+        "mode": 420
+      },
+      {
+        "path": "assets/help/guides/routine-rest.md",
+        "size": 1157,
+        "mode": 420
+      },
+      {
+        "path": "assets/help/guides/serial-follow.md",
+        "size": 1172,
+        "mode": 420
+      },
+      {
+        "path": "assets/help/guides/settings.md",
+        "size": 1647,
+        "mode": 420
+      },
+      {
+        "path": "assets/help/guides/sharing.md",
+        "size": 1160,
+        "mode": 420
+      },
+      {
+        "path": "assets/help/guides/start-here.md",
+        "size": 1175,
+        "mode": 420
+      },
+      {
+        "path": "assets/help/guides/voice-readout.md",
+        "size": 2711,
+        "mode": 420
+      },
+      {
+        "path": "assets/help/progress.json",
+        "size": 2662,
+        "mode": 420
+      },
+      {
+        "path": "assets/help/releases.json",
+        "size": 25352,
+        "mode": 420
+      },
+      {
+        "path": "describe.json",
+        "size": 37982,
+        "mode": 420
+      },
+      {
+        "path": "extension/background.js",
+        "size": 10013,
+        "mode": 420
+      },
+      {
+        "path": "extension/manifest.json",
+        "size": 690,
+        "mode": 420
+      },
+      {
+        "path": "extension/popup.html",
+        "size": 2281,
+        "mode": 420
+      },
+      {
+        "path": "extension/popup.js",
+        "size": 7068,
+        "mode": 420
+      },
+      {
+        "path": "extension/README.md",
+        "size": 3931,
+        "mode": 420
+      },
+      {
+        "path": "lib/import-worker.mjs",
+        "size": 68911,
+        "mode": 420
+      },
+      {
+        "path": "lib/webui-reading-order-4bb94f15424d.js",
+        "size": 491051,
+        "mode": 420
+      },
+      {
+        "path": "lib/webui-reading-order-4f0e0b336bb1.js",
+        "size": 477447,
+        "mode": 420
+      },
+      {
+        "path": "lib/webui-reading-order-5cfb1a307c70.js",
+        "size": 490083,
+        "mode": 420
+      },
+      {
+        "path": "lib/webui-reading-order-38a8a484785e.js",
+        "size": 493764,
+        "mode": 420
+      },
+      {
+        "path": "lib/webui-reading-order-0221293f5cb3.js",
+        "size": 492834,
+        "mode": 420
+      },
+      {
+        "path": "lib/webui-reading-order-880945331b6d.js",
+        "size": 489946,
+        "mode": 420
+      },
+      {
+        "path": "lib/webui-reading-order-081218146410.js",
+        "size": 487355,
+        "mode": 420
+      },
+      {
+        "path": "lib/webui-reading-order-df03c8ae7a22.js",
+        "size": 491793,
+        "mode": 420
+      },
+      {
+        "path": "lib/webui-reading-order-f6d77ba85066.js",
+        "size": 491260,
+        "mode": 420
+      },
+      {
+        "path": "lib/webui-txt-builtin-bing-0651.js",
+        "size": 496010,
+        "mode": 420
+      },
+      {
+        "path": "lib/webui-txt-guidance-0651.js",
+        "size": 400778,
+        "mode": 420
+      },
+      {
+        "path": "lib/webui-txt-search-0651.js",
+        "size": 406902,
+        "mode": 420
+      },
+      {
+        "path": "lib/webui-txt-standard-0651.js",
+        "size": 394451,
+        "mode": 420
+      },
+      {
+        "path": "lib/webui.js",
+        "size": 487355,
+        "mode": 420
+      },
+      {
+        "path": "lib/zip-worker.mjs",
+        "size": 59062,
+        "mode": 420
+      },
+      {
+        "path": "package.json",
+        "size": 2418,
+        "mode": 420
+      },
+      {
+        "path": "src/biquge.ts",
+        "size": 9830,
+        "mode": 420
+      },
+      {
+        "path": "src/book-storage.ts",
+        "size": 20452,
+        "mode": 420
+      },
+      {
+        "path": "src/books.ts",
+        "size": 4580,
+        "mode": 420
+      },
+      {
+        "path": "src/config.ts",
+        "size": 26764,
+        "mode": 420
+      },
+      {
+        "path": "src/definition.ts",
+        "size": 6689,
+        "mode": 420
+      },
+      {
+        "path": "src/discussions.ts",
+        "size": 6857,
+        "mode": 420
+      },
+      {
+        "path": "src/ENV_PROMPT.md",
+        "size": 1758,
+        "mode": 420
+      },
+      {
+        "path": "src/epub.ts",
+        "size": 11259,
+        "mode": 420
+      },
+      {
+        "path": "src/help-center.ts",
+        "size": 8654,
+        "mode": 420
+      },
+      {
+        "path": "src/help-content.ts",
+        "size": 19538,
+        "mode": 420
+      },
+      {
+        "path": "src/help-online.ts",
+        "size": 310,
+        "mode": 420
+      },
+      {
+        "path": "src/help-store.ts",
+        "size": 10854,
+        "mode": 420
+      },
+      {
+        "path": "src/history.ts",
+        "size": 21826,
+        "mode": 420
+      },
+      {
+        "path": "src/import-batch.ts",
+        "size": 43185,
+        "mode": 420
+      },
+      {
+        "path": "src/import-batches.ts",
+        "size": 77625,
+        "mode": 420
+      },
+      {
+        "path": "src/import-errors.ts",
+        "size": 938,
+        "mode": 420
+      },
+      {
+        "path": "src/import-job.ts",
+        "size": 3834,
+        "mode": 420
+      },
+      {
+        "path": "src/import-metadata.ts",
+        "size": 1103,
+        "mode": 420
+      },
+      {
+        "path": "src/import-worker.ts",
+        "size": 2866,
+        "mode": 420
+      },
+      {
+        "path": "src/index.ts",
+        "size": 152,
+        "mode": 420
+      },
+      {
+        "path": "src/journal-browse.ts",
+        "size": 8763,
+        "mode": 420
+      },
+      {
+        "path": "src/journal.ts",
+        "size": 13691,
+        "mode": 420
+      },
+      {
+        "path": "src/library.ts",
+        "size": 140231,
+        "mode": 420
+      },
+      {
+        "path": "src/novel-bridge/classes/SonovelBridge.class",
+        "size": 9686,
+        "mode": 420
+      },
+      {
+        "path": "src/novel-bridge/SonovelBridge.java",
+        "size": 7740,
+        "mode": 420
+      },
+      {
+        "path": "src/novel-engine.ts",
+        "size": 18146,
+        "mode": 420
+      },
+      {
+        "path": "src/novel-fetch.ts",
+        "size": 49969,
+        "mode": 420
+      },
+      {
+        "path": "src/novel-integrity.ts",
+        "size": 37652,
+        "mode": 420
+      },
+      {
+        "path": "src/novel-match.ts",
+        "size": 4386,
+        "mode": 420
+      },
+      {
+        "path": "src/novel-probe.ts",
+        "size": 8656,
+        "mode": 420
+      },
+      {
+        "path": "src/novel-runtime/archive.ts",
+        "size": 4757,
+        "mode": 420
+      },
+      {
+        "path": "src/novel-runtime/builtin-manifest.ts",
+        "size": 58556,
+        "mode": 420
+      },
+      {
+        "path": "src/novel-runtime/download.ts",
+        "size": 8650,
+        "mode": 420
+      },
+      {
+        "path": "src/novel-runtime/manager.ts",
+        "size": 43652,
+        "mode": 420
+      },
+      {
+        "path": "src/novel-runtime/manifest.ts",
+        "size": 8635,
+        "mode": 420
+      },
+      {
+        "path": "src/novel-runtime/probe.ts",
+        "size": 8959,
+        "mode": 420
+      },
+      {
+        "path": "src/novel-runtime/storage.ts",
+        "size": 3106,
+        "mode": 420
+      },
+      {
+        "path": "src/novel-runtime/types.ts",
+        "size": 4797,
+        "mode": 420
+      },
+      {
+        "path": "src/novel-runtime/update.ts",
+        "size": 4189,
+        "mode": 420
+      },
+      {
+        "path": "src/novel-runtime/upload.ts",
+        "size": 4854,
+        "mode": 420
+      },
+      {
+        "path": "src/novel-runtime/zip-worker.ts",
+        "size": 7046,
+        "mode": 420
+      },
+      {
+        "path": "src/novel-sources.ts",
+        "size": 2842,
+        "mode": 420
+      },
+      {
+        "path": "src/paged-book.ts",
+        "size": 18568,
+        "mode": 420
+      },
+      {
+        "path": "src/pdf.ts",
+        "size": 6801,
+        "mode": 420
+      },
+      {
+        "path": "src/plan-coordinator.ts",
+        "size": 3457,
+        "mode": 420
+      },
+      {
+        "path": "src/process-identity.ts",
+        "size": 2904,
+        "mode": 420
+      },
+      {
+        "path": "src/protocol/discussion.md",
+        "size": 3400,
+        "mode": 420
+      },
+      {
+        "path": "src/protocol/journal.md",
+        "size": 3167,
+        "mode": 420
+      },
+      {
+        "path": "src/protocol/reading.md",
+        "size": 8704,
+        "mode": 420
+      },
+      {
+        "path": "src/protocol/retrieval.md",
+        "size": 3135,
+        "mode": 420
+      },
+      {
+        "path": "src/protocol/review.md",
+        "size": 5729,
+        "mode": 420
+      },
+      {
+        "path": "src/protocol/selection.md",
+        "size": 4798,
+        "mode": 420
+      },
+      {
+        "path": "src/protocol/sharing.md",
+        "size": 3485,
+        "mode": 420
+      },
+      {
+        "path": "src/protocol/story.md",
+        "size": 2294,
+        "mode": 420
+      },
+      {
+        "path": "src/protocols.ts",
+        "size": 673,
+        "mode": 420
+      },
+      {
+        "path": "src/reading-plan.ts",
+        "size": 28878,
+        "mode": 420
+      },
+      {
+        "path": "src/remote-books.ts",
+        "size": 12735,
+        "mode": 420
+      },
+      {
+        "path": "src/retrieval.ts",
+        "size": 16768,
+        "mode": 420
+      },
+      {
+        "path": "src/review-flow.ts",
+        "size": 3669,
+        "mode": 420
+      },
+      {
+        "path": "src/reviews.ts",
+        "size": 27678,
+        "mode": 420
+      },
+      {
+        "path": "src/routine.ts",
+        "size": 1469,
+        "mode": 420
+      },
+      {
+        "path": "src/scheduler.ts",
+        "size": 36664,
+        "mode": 420
+      },
+      {
+        "path": "src/selection-types.ts",
+        "size": 13546,
+        "mode": 420
+      },
+      {
+        "path": "src/selection.ts",
+        "size": 64154,
+        "mode": 420
+      },
+      {
+        "path": "src/serial-adapter.ts",
+        "size": 2840,
+        "mode": 420
+      },
+      {
+        "path": "src/serial-scheduler.ts",
+        "size": 2446,
+        "mode": 420
+      },
+      {
+        "path": "src/serial-sync.ts",
+        "size": 20078,
+        "mode": 420
+      },
+      {
+        "path": "src/serial-types.ts",
+        "size": 14610,
+        "mode": 420
+      },
+      {
+        "path": "src/sharing.ts",
+        "size": 18334,
+        "mode": 420
+      },
+      {
+        "path": "src/source-http.ts",
+        "size": 8316,
+        "mode": 420
+      },
+      {
+        "path": "src/source-types.ts",
+        "size": 1576,
+        "mode": 420
+      },
+      {
+        "path": "src/sources.ts",
+        "size": 7587,
+        "mode": 420
+      },
+      {
+        "path": "src/status.ts",
+        "size": 2198,
+        "mode": 420
+      },
+      {
+        "path": "src/story/core.ts",
+        "size": 40487,
+        "mode": 420
+      },
+      {
+        "path": "src/story/store.ts",
+        "size": 45526,
+        "mode": 420
+      },
+      {
+        "path": "src/stream-import.ts",
+        "size": 19362,
+        "mode": 420
+      },
+      {
+        "path": "src/stream-index.ts",
+        "size": 2675,
+        "mode": 420
+      },
+      {
+        "path": "src/text-store.ts",
+        "size": 1859,
+        "mode": 420
+      },
+      {
+        "path": "src/tool-schemas.ts",
+        "size": 10747,
+        "mode": 420
+      },
+      {
+        "path": "src/transfers.ts",
+        "size": 7700,
+        "mode": 420
+      },
+      {
+        "path": "src/txt-acquisition/acquisition.ts",
+        "size": 57548,
+        "mode": 420
+      },
+      {
+        "path": "src/txt-acquisition/book-search.ts",
+        "size": 2169,
+        "mode": 420
+      },
+      {
+        "path": "src/txt-acquisition/bridge.ts",
+        "size": 20735,
+        "mode": 420
+      },
+      {
+        "path": "src/txt-acquisition/browser-client.ts",
+        "size": 14881,
+        "mode": 420
+      },
+      {
+        "path": "src/txt-acquisition/browser-policy.ts",
+        "size": 699,
+        "mode": 420
+      },
+      {
+        "path": "src/txt-acquisition/download.ts",
+        "size": 9948,
+        "mode": 420
+      },
+      {
+        "path": "src/txt-acquisition/follow.ts",
+        "size": 3402,
+        "mode": 420
+      },
+      {
+        "path": "src/txt-acquisition/html-encoding.ts",
+        "size": 1088,
+        "mode": 420
+      },
+      {
+        "path": "src/txt-acquisition/index.ts",
+        "size": 969,
+        "mode": 420
+      },
+      {
+        "path": "src/txt-acquisition/link-discovery.ts",
+        "size": 4342,
+        "mode": 420
+      },
+      {
+        "path": "src/txt-acquisition/page-channel.ts",
+        "size": 8530,
+        "mode": 420
+      },
+      {
+        "path": "src/txt-acquisition/pinned-http.ts",
+        "size": 2843,
+        "mode": 420
+      },
+      {
+        "path": "src/txt-acquisition/privacy.ts",
+        "size": 851,
+        "mode": 420
+      },
+      {
+        "path": "src/txt-acquisition/quality.ts",
+        "size": 13669,
+        "mode": 420
+      },
+      {
+        "path": "src/txt-acquisition/records.ts",
+        "size": 5891,
+        "mode": 420
+      },
+      {
+        "path": "src/txt-acquisition/repair.ts",
+        "size": 11433,
+        "mode": 420
+      },
+      {
+        "path": "src/txt-acquisition/setup.ts",
+        "size": 6739,
+        "mode": 420
+      },
+      {
+        "path": "src/txt-acquisition/staging.ts",
+        "size": 16866,
+        "mode": 420
+      },
+      {
+        "path": "src/txt-acquisition/types.ts",
+        "size": 10256,
+        "mode": 420
+      },
+      {
+        "path": "src/txt-acquisition/url-policy.ts",
+        "size": 5478,
+        "mode": 420
+      },
+      {
+        "path": "src/version.ts",
+        "size": 687,
+        "mode": 420
+      },
+      {
+        "path": "src/voice/chunk.ts",
+        "size": 1892,
+        "mode": 420
+      },
+      {
+        "path": "src/voice/coordinator.ts",
+        "size": 35624,
+        "mode": 420
+      },
+      {
+        "path": "src/voice/enable-guard.ts",
+        "size": 1333,
+        "mode": 420
+      },
+      {
+        "path": "src/voice/errors.ts",
+        "size": 1348,
+        "mode": 420
+      },
+      {
+        "path": "src/voice/index.ts",
+        "size": 724,
+        "mode": 420
+      },
+      {
+        "path": "src/voice/player.ts",
+        "size": 5491,
+        "mode": 420
+      },
+      {
+        "path": "src/voice/secret-store.ts",
+        "size": 1448,
+        "mode": 420
+      },
+      {
+        "path": "src/voice/tts.ts",
+        "size": 8922,
+        "mode": 420
+      },
+      {
+        "path": "src/voice/turn-priority.ts",
+        "size": 610,
+        "mode": 420
+      },
+      {
+        "path": "src/voice/types.ts",
+        "size": 2558,
+        "mode": 420
+      },
+      {
+        "path": "src/webui/announcements.ts",
+        "size": 6712,
+        "mode": 420
+      },
+      {
+        "path": "src/webui/batch-import.ts",
+        "size": 37272,
+        "mode": 420
+      },
+      {
+        "path": "src/webui/batch-types.ts",
+        "size": 3949,
+        "mode": 420
+      },
+      {
+        "path": "src/webui/browser-txt.ts",
+        "size": 28457,
+        "mode": 420
+      },
+      {
+        "path": "src/webui/client.ts",
+        "size": 104738,
+        "mode": 420
+      },
+      {
+        "path": "src/webui/cover.ts",
+        "size": 1799,
+        "mode": 420
+      },
+      {
+        "path": "src/webui/footprint.ts",
+        "size": 24939,
+        "mode": 420
+      },
+      {
+        "path": "src/webui/help.ts",
+        "size": 45577,
+        "mode": 420
+      },
+      {
+        "path": "src/webui/legacy.ts",
+        "size": 44136,
+        "mode": 420
+      },
+      {
+        "path": "src/webui/mood.ts",
+        "size": 1171,
+        "mode": 420
+      },
+      {
+        "path": "src/webui/plan.ts",
+        "size": 27954,
+        "mode": 420
+      },
+      {
+        "path": "src/webui/qq-group.ts",
+        "size": 69824,
+        "mode": 420
+      },
+      {
+        "path": "src/webui/reader.ts",
+        "size": 4125,
+        "mode": 420
+      },
+      {
+        "path": "src/webui/runtime.ts",
+        "size": 23216,
+        "mode": 420
+      },
+      {
+        "path": "src/webui/settings.ts",
+        "size": 28303,
+        "mode": 420
+      },
+      {
+        "path": "src/webui/sha256.ts",
+        "size": 5029,
+        "mode": 420
+      },
+      {
+        "path": "src/webui/style.ts",
+        "size": 21008,
+        "mode": 420
+      },
+      {
+        "path": "src/webui/voice.ts",
+        "size": 15722,
+        "mode": 420
+      },
+      {
+        "path": "src/world.ts",
+        "size": 77863,
+        "mode": 420
+      },
+      {
+        "path": "src/writer-lock.ts",
+        "size": 6784,
+        "mode": 420
+      }
+    ],
+    "entryCount": 187,
+    "bundled": []
+  }
+]

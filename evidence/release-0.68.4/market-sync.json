@@ -1,0 +1,6 @@
+{
+  "status": "blocked",
+  "issue": "https://github.com/Pal-AI-Lab/cortico-extensions/issues/1215",
+  "reason": "The stored GitHub credential has only pull permission on Pal-AI-Lab/cortico-extensions (push/maintain/triage false), so reopening the sync issue returns HTTP 422 Validation Failed.",
+  "manualAction": "Reopen issue 1215 in Pal-AI-Lab/cortico-extensions to let the sync bot list 0.68.4; the npm package and GitHub Release are already published."
+}

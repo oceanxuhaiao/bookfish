@@ -1,0 +1,8 @@
+{
+  "message": "Validation Failed",
+  "errors": [
+
+  ],
+  "documentation_url": "https://docs.github.com/rest/issues/issues#update-an-issue",
+  "status": "422"
+}

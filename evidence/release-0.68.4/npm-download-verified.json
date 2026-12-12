@@ -1,0 +1,14 @@
+{
+  "version": "0.68.4",
+  "distTags": {
+    "latest": "0.68.4"
+  },
+  "shasum": "a3e7c87c3c04e84f019250774c1ead11ced4aedb",
+  "integrity": "sha512-oFY0faoAnBITvj+htEMUUwo3CPaMhMy8JzM/wbgs+dWDCrh1b/Y7QnRpkwFAP2MjrNK1a6qXu4LML3KPgD4/jQ==",
+  "fileCount": 187,
+  "downloadBytes": 3897897,
+  "candidateBytes": 3897897,
+  "downloadSha256": "400e8c1caf359cd9e8b9267cf35b3ebde7a0744da509ab3977a46c8362f33a09",
+  "candidateSha256": "400e8c1caf359cd9e8b9267cf35b3ebde7a0744da509ab3977a46c8362f33a09",
+  "matches": true
+}
