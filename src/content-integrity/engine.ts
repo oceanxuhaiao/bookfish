@@ -68,8 +68,11 @@ export interface ExternalCheck {
   evidenceKind?: ExternalEvidenceKind;
   /** SHA-256 of the compared catalog/segment fingerprint when available. */
   hash?: string;
-  /** Bounded chapter-level provenance for independent evidence (titles/numbers/body hashes). */
-  evidenceChapters?: Array<{ chapterNumber?: number; title?: string; textHash?: string; chars?: number }>;
+  /** Traceable independent source address/domain; required for a whole-book claim. */
+  sourceUrl?: string;
+  sourceHost?: string;
+  /** Bounded chapter-level provenance keyed to catalog entries. */
+  evidenceChapters?: Array<{ catalogEntryId?: string; ordinal?: number; chapterNumber?: number; volumeId?: string; title?: string; textHash?: string; chars?: number }>;
   /** A re-read catalog fingerprint matched the finalized batch. */
   catalogFingerprintMatched?: boolean;
   /** The source-declared total matched the verified chapter count. */
@@ -88,7 +91,10 @@ export interface CatalogCoverageFacts {
   quarantined: number;
   declaredChapters?: number;
   entries: number;
-  bodySamples?: Array<{ chapterNumber?: number; textHash?: string; chars?: number }>;
+  /** Every verified catalog entry, with a stable id for one-to-one body mapping. */
+  catalogEntries?: Array<{ id: string; chapterNumber?: number; volumeId?: string; title?: string; sectionType?: string; identityStatus?: string }>;
+  /** Body evidence keyed to exactly one catalog entry. */
+  bodySamples?: Array<{ catalogEntryId?: string; ordinal?: number; chapterNumber?: number; volumeId?: string; textHash?: string; chars?: number }>;
 }
 
 interface UnitAccumulator {
@@ -594,8 +600,13 @@ export function analyzeCatalogOnly(options: TextScanOptions, facts: CatalogCover
 
 function buildReport(units: ContentUnit[], builder: AnomalyBuilder, coverage: IntegrityCoverage, proof: CompletenessProof, options: TextScanOptions): IntegrityReport {
   const state = decideState(builder.anomalies, coverage);
+  proof.noUnexplainedConflicts = !builder.anomalies.some(item => item.severity === 'confirmed' || item.severity === 'suspected');
   // A confirmed or suspected content defect is not a verified whole book even
   // when every catalog/body/version/external condition happens to be present.
+  if (!proof.noUnexplainedConflicts && proof.status === 'VERIFIED_COMPLETE') {
+    proof.status = 'UNVERIFIED';
+    proof.missingEvidence = [...(proof.missingEvidence ?? []), 'unexplained_conflicts'];
+  }
   if (state === 'N3_CONFIRMED_PARTIAL') proof.status = 'CONFIRMED_INCOMPLETE';
   else if (state === 'N2_UNCERTAIN' && proof.status === 'VERIFIED_COMPLETE') proof.status = 'UNVERIFIED';
   const report: IntegrityReport = {
@@ -680,58 +691,104 @@ export function externalEvidenceIsIndependent(external: ExternalCheck | undefine
     && external.source !== primarySourceId);
 }
 
+function hostOf(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  try { return new URL(value).hostname.toLowerCase(); } catch { return undefined; }
+}
+
 function proofFacts(options: TextScanOptions): CompletenessProof {
   const catalog = options.catalog;
+  const entries = catalog?.catalogEntries ?? [];
+  // Announcements and provisional identities never count as verified chapters.
+  const validEntries = entries.filter(entry => entry.id && entry.sectionType !== 'announcement' && entry.identityStatus !== 'PROVISIONAL');
+  const entryIds = new Set(validEntries.map(entry => entry.id));
   const samples = catalog?.bodySamples ?? [];
-  // Body coverage needs a hash-bearing sample for every catalog entry; the
-  // chapter-batch finalizer supplies exactly that. A mere absence of anomalies
-  // never upgrades this fact.
-  const bodyCoverageVerified = Boolean(catalog?.present && catalog.entries > 0 && samples.length >= catalog.entries
-    && samples.every(sample => typeof sample.textHash === 'string' && sample.textHash.length > 0 && (sample.chars ?? 0) > 0));
+  const sampleIds = samples.map(sample => sample.catalogEntryId);
+  // One body hash per catalog entry, no duplicate coverage, no empty bodies.
+  // A count alone is not proof: ids must form an exact bijection.
+  const bodyCoverageVerified = Boolean(catalog?.present && validEntries.length > 0 && catalog.entries === entries.length
+    && entryIds.size === validEntries.length
+    && samples.length === validEntries.length
+    && samples.every(sample => typeof sample.catalogEntryId === 'string' && entryIds.has(sample.catalogEntryId)
+      && typeof sample.textHash === 'string' && sample.textHash.length > 0 && (sample.chars ?? 0) > 0)
+    && new Set(sampleIds).size === samples.length);
   const external = options.external;
-  const externalHashRatio = external && external.comparedChapters > 0 ? external.normalizedHashMatched / external.comparedChapters : 0;
+  const evidence = external?.evidenceChapters ?? [];
+  const evidenceIds = evidence.map(row => row.catalogEntryId);
+  const evidenceUnique = evidenceIds.every(id => typeof id === 'string' && id.length > 0) && new Set(evidenceIds).size === evidence.length;
+  const primaryHashes = new Map(samples.map(sample => [sample.catalogEntryId, sample.textHash]));
+  const evidenceCovers = Boolean(validEntries.length > 0 && evidence.length === validEntries.length && evidenceUnique
+    && evidence.every(row => typeof row.catalogEntryId === 'string' && entryIds.has(row.catalogEntryId)
+      && typeof row.textHash === 'string' && row.textHash.length > 0 && primaryHashes.get(row.catalogEntryId) === row.textHash)
+    && validEntries.every(entry => evidenceIds.includes(entry.id)));
   const independentExternal = externalEvidenceIsIndependent(external, options.source.id);
-  const externalCrossCheck = Boolean(external && independentExternal && external.tailMatched && external.comparedChapters > 0
-    && externalHashRatio >= 0.9);
-  const catalogVerified = catalog ? catalog.present && !catalog.partial && !catalog.ambiguous && !catalog.mixedEdition && catalog.missingNumbers === 0 && catalog.orderRegressions === 0 && catalog.startUnknown === 0 && catalog.conflicts === 0 : false;
+  const primaryHost = hostOf(options.source.sourceUrl ?? options.source.finalUrl);
+  const externalHost = external?.sourceHost?.toLowerCase() ?? hostOf(external?.sourceUrl);
+  // A different label is not a different source. Both hosts must be traceable
+  // and distinct; otherwise completeness stays unverified.
+  const sourceIndependent = Boolean(independentExternal && primaryHost && externalHost && primaryHost !== externalHost
+    && (external?.sourceUrl || external?.sourceHost));
+  const comparedMatches = Boolean(external && external.comparedChapters === evidence.length);
+  const externalHashRatio = external && evidence.length ? external.normalizedHashMatched / evidence.length : 0;
+  const catalogFingerprintVerified = external?.catalogFingerprintMatched === true;
+  const declaredTotalVerified = catalog?.declaredChapters !== undefined
+    ? catalog.declaredChapters === catalog.entries
+    : external?.declaredTotalMatched === true;
+  const externalCoverageVerified = Boolean(sourceIndependent && external && evidenceCovers && comparedMatches
+    && externalHashRatio >= 0.9 && external.tailMatched && catalogFingerprintVerified
+    && external.declaredTotalMatched === true && typeof external.hash === 'string' && external.hash.length > 0);
+  const externalCrossCheck = externalCoverageVerified;
+  const catalogVerified = Boolean(catalog && catalog.present && !catalog.partial && !catalog.ambiguous && !catalog.mixedEdition
+    && catalog.missingNumbers === 0 && catalog.orderRegressions === 0 && catalog.startUnknown === 0
+    && catalog.conflicts === 0 && catalog.quarantined === 0
+    && (catalog.declaredChapters === undefined || catalog.declaredChapters === catalog.entries));
+  // A caller boolean alone is not version evidence; it must be tied to the
+  // independent catalog fingerprint and comparison hash.
+  const versionConsistent = Boolean(options.versionConsistent === true && catalogFingerprintVerified && external?.hash);
   const sourceDeclaredComplete = catalog?.declaredChapters !== undefined;
-  const versionConsistent = options.versionConsistent === true;
   const confirmedIncomplete = Boolean(catalog && (catalog.partial
     || (catalog.declaredChapters !== undefined && catalog.entries < catalog.declaredChapters)));
-  const status: CompleteBookStatus = catalogVerified && bodyCoverageVerified && versionConsistent && externalCrossCheck
+  const status: CompleteBookStatus = catalogVerified && bodyCoverageVerified && versionConsistent && externalCoverageVerified
+    && declaredTotalVerified && catalogFingerprintVerified
     ? 'VERIFIED_COMPLETE'
     : confirmedIncomplete ? 'CONFIRMED_INCOMPLETE' : 'UNVERIFIED';
-  const evidence: CompletenessEvidence[] = [];
+  const evidenceRows: CompletenessEvidence[] = [];
   const at = options.source.fetchedAt;
-  evidence.push({ type: 'catalog', source: options.source.id, at, matched: catalogVerified, detail: catalog ? `present=${catalog.present} partial=${catalog.partial} ambiguous=${catalog.ambiguous} mixed=${catalog.mixedEdition} gaps=${catalog.missingNumbers} order=${catalog.orderRegressions} startUnknown=${catalog.startUnknown} conflicts=${catalog.conflicts} entries=${catalog.entries}` : 'no_catalog' });
-  evidence.push({ type: 'body_coverage', source: options.source.id, at, matched: bodyCoverageVerified, detail: `samples=${samples.length} entries=${catalog?.entries ?? 0}` });
-  evidence.push({ type: 'version', source: options.source.id, at, matched: versionConsistent, detail: versionConsistent ? 'catalog fingerprint stable' : 'no_version_evidence' });
+  evidenceRows.push({ type: 'catalog', source: options.source.id, at, matched: catalogVerified, detail: catalog ? `present=${catalog.present} partial=${catalog.partial} ambiguous=${catalog.ambiguous} mixed=${catalog.mixedEdition} gaps=${catalog.missingNumbers} order=${catalog.orderRegressions} startUnknown=${catalog.startUnknown} conflicts=${catalog.conflicts} quarantined=${catalog.quarantined} entries=${catalog.entries} declared=${catalog.declaredChapters ?? 'unknown'}` : 'no_catalog' });
+  evidenceRows.push({ type: 'body_coverage', source: options.source.id, at, matched: bodyCoverageVerified, detail: `samples=${samples.length} entries=${validEntries.length} catalogEntries=${entries.length}` });
+  evidenceRows.push({ type: 'version', source: options.source.id, at, matched: versionConsistent, detail: versionConsistent ? 'catalog fingerprint and comparison hash stable' : 'no_traceable_version_evidence' });
   if (external) {
-    evidence.push({
+    evidenceRows.push({
       type: 'external', source: external.source ?? 'unspecified_external', at: external.collectedAt ?? at,
-      matched: externalCrossCheck,
-      detail: `${external.comparison ?? 'unknown'} kind=${external.evidenceKind ?? 'unclassified'} independent=${independentExternal} segments=${external.segments} compared=${external.comparedChapters} normalized=${external.normalizedHashMatched} tail=${external.tailMatched} catalogFingerprint=${external.catalogFingerprintMatched ?? 'n/a'} declaredTotal=${external.declaredTotalMatched ?? 'n/a'}`,
-      scope: independentExternal ? 'independent_second_source' : external.evidenceKind === 'SOURCE_TAIL_RECHECKED' ? 'same_source_tail_recheck' : 'caller_evidence',
-      ...(external.evidenceChapters?.length ? { samples: external.evidenceChapters.slice(0, 40).map(row => ({ ...(row.chapterNumber !== undefined ? { chapterNumber: row.chapterNumber } : {}), ...(row.title ? { title: row.title.slice(0, 160) } : {}), ...(row.textHash ? { textHash: row.textHash } : {}) })) } : {}),
+      matched: externalCoverageVerified,
+      detail: `${external.comparison ?? 'unknown'} kind=${external.evidenceKind ?? 'unclassified'} independent=${independentExternal} host=${externalHost ?? 'unknown'} segments=${external.segments} compared=${external.comparedChapters} evidence=${evidence.length} normalized=${external.normalizedHashMatched} tail=${external.tailMatched} catalogFingerprint=${external.catalogFingerprintMatched ?? 'n/a'} declaredTotal=${external.declaredTotalMatched ?? 'n/a'}`,
+      scope: sourceIndependent ? 'independent_second_source' : external.evidenceKind === 'SOURCE_TAIL_RECHECKED' ? 'same_source_tail_recheck' : 'caller_evidence',
+      ...(evidence.length ? { samples: evidence.slice(0, 40).map(row => ({ ...(row.catalogEntryId ? { catalogEntryId: row.catalogEntryId } : {}), ...(row.chapterNumber !== undefined ? { chapterNumber: row.chapterNumber } : {}), ...(row.title ? { title: row.title.slice(0, 160) } : {}), ...(row.textHash ? { textHash: row.textHash } : {}) })) } : {}),
       ...(external.hash ? { hash: external.hash } : {}),
     });
   } else {
-    evidence.push({ type: 'external', source: 'none', matched: false, detail: 'no_external_comparison', scope: 'none' });
+    evidenceRows.push({ type: 'external', source: 'none', matched: false, detail: 'no_external_comparison', scope: 'none' });
   }
-  if (confirmedIncomplete) evidence.push({ type: 'partial', source: options.source.id, at, matched: true, detail: `declared=${catalog?.declaredChapters ?? 'unknown'} entries=${catalog?.entries ?? 0} partial=${catalog?.partial ?? false}` });
+  if (confirmedIncomplete) evidenceRows.push({ type: 'partial', source: options.source.id, at, matched: true, detail: `declared=${catalog?.declaredChapters ?? 'unknown'} entries=${catalog?.entries ?? 0} partial=${catalog?.partial ?? false}` });
   const missingEvidence: string[] = [];
   if (!catalogVerified) missingEvidence.push(catalog ? 'catalog_not_verified' : 'no_catalog');
   if (!bodyCoverageVerified) missingEvidence.push('body_coverage_not_verified');
   if (!versionConsistent) missingEvidence.push('version_consistency_not_proven');
-  if (!externalCrossCheck) missingEvidence.push(!external ? 'no_external_crosscheck' : independentExternal ? 'external_crosscheck_not_positive' : 'independent_second_source_required');
+  if (!catalogFingerprintVerified) missingEvidence.push('catalog_fingerprint_not_matched');
+  if (!declaredTotalVerified) missingEvidence.push('declared_total_not_verified');
+  if (!externalCoverageVerified) missingEvidence.push(!external ? 'no_external_crosscheck' : sourceIndependent ? 'external_full_catalog_coverage_not_verified' : 'independent_second_source_required');
   return {
     sourceDeclaredComplete,
     catalogVerified,
     bodyCoverageVerified,
     versionConsistent,
     externalCrossCheck,
+    externalCoverageVerified,
+    catalogFingerprintVerified,
+    declaredTotalVerified,
+    noUnexplainedConflicts: true,
     status,
-    evidence,
+    evidence: evidenceRows,
     missingEvidence,
   };
 }

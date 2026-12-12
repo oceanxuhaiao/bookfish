@@ -102,20 +102,25 @@ export interface ChapterEvidenceInput {
   plan: CatalogPlan;
   source: ContentSource;
   /** Verified body samples (hash only) if the route fetched any. */
-  bodySamples?: Array<{ chapterNumber?: number; textHash?: string; chars?: number }>;
+  bodySamples?: Array<{ catalogEntryId?: string; ordinal?: number; chapterNumber?: number; volumeId?: string; textHash?: string; chars?: number }>;
   sha256?: string;
   bytes?: number;
 }
 
 /** Catalog + verified chapter bodies. The catalog is the only order source. */
 export function verifyChapterCatalog(input: ChapterEvidenceInput): IntegrityReport {
-  const facts: CatalogCoverageFacts = { ...catalogFactsFromPlan(input.plan), ...(input.bodySamples?.length ? { bodySamples: input.bodySamples } : {}) };
+  const units = unitsFromPlan(input.plan);
+  const facts: CatalogCoverageFacts = {
+    ...catalogFactsFromPlan(input.plan),
+    catalogEntries: units.map(unit => ({ id: unit.id, ...(unit.chapterNumber !== undefined ? { chapterNumber: unit.chapterNumber } : {}), ...(unit.volumeId ? { volumeId: unit.volumeId } : {}), ...(unit.rawTitle ? { title: unit.rawTitle } : {}), sectionType: unit.sectionType, identityStatus: unit.identityStatus })),
+    ...(input.bodySamples?.length ? { bodySamples: input.bodySamples } : {}),
+  };
   const options: TextScanOptions = {
     source: input.source,
     document: { sha256: input.sha256 ?? 'no-original', bytes: input.bytes ?? 0 },
     catalog: facts,
   };
-  return analyzeCatalogOnly(options, facts, unitsFromPlan(input.plan));
+  return analyzeCatalogOnly(options, facts, units);
 }
 
 /** Novel-engine completeness verdict mapped to the unified state, without re-reading the book. */
@@ -192,9 +197,10 @@ export function verifyFinalizedBook(input: FinalizedBookInput): IntegrityReport 
     missingNumbers: missing, orderRegressions: 0, startUnknown: 0, conflicts: 0, quarantined: 0,
     entries: units.length,
     ...(input.declaredChapters !== undefined ? { declaredChapters: input.declaredChapters } : {}),
-    // Every finalized entry has a verified body hash. This is body coverage,
-    // not an external completeness proof.
-    bodySamples: units.map(unit => ({ chapterNumber: unit.chapterNumber, textHash: unit.textHash, chars: unit.chars })),
+    catalogEntries: units.map(unit => ({ id: unit.id, ...(unit.chapterNumber !== undefined ? { chapterNumber: unit.chapterNumber } : {}), ...(unit.volumeId ? { volumeId: unit.volumeId } : {}), ...(unit.rawTitle ? { title: unit.rawTitle } : {}), sectionType: unit.sectionType, identityStatus: unit.identityStatus })),
+    // Every finalized entry has exactly one verified body hash. This is body
+    // coverage, not an external completeness proof.
+    bodySamples: units.map(unit => ({ catalogEntryId: unit.id, ordinal: unit.sourceOrdinal, ...(unit.chapterNumber !== undefined ? { chapterNumber: unit.chapterNumber } : {}), ...(unit.volumeId ? { volumeId: unit.volumeId } : {}), textHash: unit.textHash, chars: unit.chars })),
   };
   const options: TextScanOptions = {
     source: input.source,

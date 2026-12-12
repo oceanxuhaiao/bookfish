@@ -214,6 +214,14 @@ export function applyValidatedExplanation(report: IntegrityReport, cluster: read
   recomputeState(report);
 }
 
+/** Only the full proof set may produce a whole-book claim, even if a stored status was edited. */
+export function proofAllowsVerified(report: IntegrityReport): boolean {
+  const proof = report.completenessProof;
+  return Boolean(proof.catalogVerified && proof.bodyCoverageVerified && proof.versionConsistent && proof.externalCrossCheck
+    && proof.externalCoverageVerified === true && proof.catalogFingerprintVerified === true
+    && proof.declaredTotalVerified === true && proof.noUnexplainedConflicts !== false);
+}
+
 export function recomputeState(report: IntegrityReport): void {
   const anomalies = report.anomalies;
   const state: IntegrityReport['state'] = !report.coverage.checks.decodedText ? 'N4_UNUSABLE'
@@ -222,6 +230,10 @@ export function recomputeState(report: IntegrityReport): void {
     : anomalies.some(item => item.severity === 'warning' || item.severity === 'info') ? 'N1_WARNING'
     : 'N0_NORMAL';
   report.state = state;
+  if (report.completenessProof.status === 'VERIFIED_COMPLETE' && !proofAllowsVerified(report)) {
+    report.completenessProof.status = 'UNVERIFIED';
+    report.completenessProof.missingEvidence = [...new Set([...(report.completenessProof.missingEvidence ?? []), 'proof_conditions_not_satisfied'])];
+  }
   if (state === 'N3_CONFIRMED_PARTIAL') report.completenessProof.status = 'CONFIRMED_INCOMPLETE';
   else if (state === 'N2_UNCERTAIN' && report.completenessProof.status === 'VERIFIED_COMPLETE') report.completenessProof.status = 'UNVERIFIED';
   report.completeBookStatus = report.completenessProof.status;

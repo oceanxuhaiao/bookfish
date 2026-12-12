@@ -292,6 +292,14 @@ export interface CompletenessProof {
   bodyCoverageVerified: boolean;
   versionConsistent: boolean;
   externalCrossCheck: boolean;
+  /** External evidence covers every verified catalog entry exactly once. */
+  externalCoverageVerified?: boolean;
+  /** The external catalog fingerprint matched the primary catalog. */
+  catalogFingerprintVerified?: boolean;
+  /** The declared total matched the verified entry count. */
+  declaredTotalVerified?: boolean;
+  /** No confirmed or suspected conflict remains unexplained. */
+  noUnexplainedConflicts?: boolean;
   /** Derived from the four proof conditions plus direct incomplete evidence. */
   status: CompleteBookStatus;
   /** Evidence that was actually collected, with source/time/match/hash. */
@@ -405,6 +413,13 @@ export interface IntegritySummary {
   wholeWorkScanned: boolean;
   unitsScanned?: number;
   reportTruncated?: boolean;
+  /** Real persisted review-queue counts; absent means no queue row was recorded. */
+  reviewPending?: number;
+  reviewApplied?: number;
+  reviewManual?: number;
+  reviewTotal?: number;
+  reviewStatus?: string;
+  reviewUpdatedAt?: string;
 }
 
 export function emptyTokenUsage(model: string | null, budgetNormal: number, budgetHard: number): IntegrityTokenUsage {
