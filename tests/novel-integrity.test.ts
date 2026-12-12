@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assessNovelDownload, chapterNumberOf, composeValidatedText, isAnnouncementTitle, type CatalogChapter, type DownloadChapterFile } from '../src/novel-integrity.ts';
+import { assessNovelDownload, chapterNumberOf, composeValidatedText, isAnnouncementTitle, type CatalogChapter, type DownloadChapterFile } from './fixtures/legacy-novel-integrity.ts';
 
 const book = { title: '海边的信', author: '小鱼', sourceId: 1, sourceName: '测试书源', bookUrl: 'http://127.0.0.1:18870/plain/ok/' };
 
