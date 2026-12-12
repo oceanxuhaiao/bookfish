@@ -808,8 +808,19 @@ export class BookfishWorld implements World {
     try {
       const result = this.integrityReviews.enqueue(report, summary, snippets);
       if (result.pending) this.pushIntegrityReview(result.pending);
-      return result.updated;
+      const base = result.updated ?? summary;
+      return { ...base, ...this.reviewCounts(base.reportId) };
     } catch { return undefined; }
+  }
+
+  /** Counts come from the persisted review queue, never from unexplained-anomaly guesses. */
+  private reviewCounts(reportId: string): Pick<IntegrityAttach['summary'], 'reviewPending' | 'reviewApplied' | 'reviewManual' | 'reviewTotal' | 'reviewStatus' | 'reviewUpdatedAt'> {
+    const row = this.integrityReviews.list().find(item => item.reportId === reportId);
+    if (!row) return { reviewPending: 0, reviewApplied: 0, reviewManual: 0, reviewTotal: 0 };
+    return {
+      reviewPending: Math.max(0, row.cases - row.manual), reviewApplied: row.applied, reviewManual: row.manual,
+      reviewTotal: row.cases + row.applied, reviewStatus: row.status, reviewUpdatedAt: row.updatedAt,
+    };
   }
 
   private pushIntegrityReview(pending: PendingIntegrityReview): void {
@@ -879,7 +890,7 @@ decision=undetermined 表示证据不足：此时 recommendedAction 用 undeterm
   }
 
   private onIntegrityUpdated(oldReportId: string, summary: IntegritySummaryWithPath): void {
-    this.library.updateIntegrityByReport(oldReportId, summary);
+    this.library.updateIntegrityByReport(oldReportId, { ...summary, ...this.reviewCounts(summary.reportId) });
   }
 
   onRunPhase(phase: RunPhase): void {

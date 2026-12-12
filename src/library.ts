@@ -422,7 +422,7 @@ export class Library {
     while(!span && hi+1<b.segments.length && b.segments[hi+1].chapter===b.segments[chapterIndex].chapter)hi++;
     const chapterProgress=entry.frontier>skip && b.segments.length ? (positionChars-b.segments[lo].start)/(b.segments[hi].end-b.segments[lo].start) : 0;
     const totalChapters=serial?.total ?? (b.remote?b.remote.catalog.chapters.length:0);
-    return { ...(entry.integrity?{integrity:entry.integrity}:{}),...(entry.qualityReport?{qualityReport:entry.qualityReport}:{}),...(entry.completeness?{completeness:entry.completeness}:{}),...(entry.integrityUnavailable?{integrityUnavailable:entry.integrityUnavailable}:{}),chapterProgress, key: b.key, id: b.id, revision: b.revision, title: b.title, author: b.author,
+    return { ...(entry.integrity?{integrity:entry.integrity}:{}),...(entry.qualityReport?{qualityReport:entry.qualityReport}:{}),...(entry.completeness?{completeness:entry.completeness}:{}),...(entry.integrityUnavailable?{integrityUnavailable:entry.integrityUnavailable}:{}),...(entry.identity?{identity:entry.identity}:{}),...(entry.source?{importSource:entry.source}:{}),chapterProgress, key: b.key, id: b.id, revision: b.revision, title: b.title, author: b.author,
       identifiedChapters:serial?serial.total:b.remote?b.remote.catalog.chapters.length:chapterEndIds(b).size,chapterGoalSupported:!!b.remote||chapterEndIds(b).size>0,
       totalChars: b.totalChars, totalSegments: b.segments.length, confirmedSegments: entry.frontier - skip,
       confirmedChars, priorReadingSegments: skip, positionSegments: entry.frontier, positionChars,

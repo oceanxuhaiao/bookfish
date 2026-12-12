@@ -229,4 +229,18 @@ describe('Bookfish library World', () => {
       await expect(invoke('status', 'set_start', [{ bookKey: key, segment: 0 }])).rejects.toThrow(/locked/);
     } finally { await world.stop(); }
   });
+
+  it('persists real review queue counts on the shelf summary', async () => {
+    const { world } = create(); await world.start(new FakeHost());
+    try {
+      const text = `第一章 初见\n${'海风吹过码头。'.repeat(120)}\n第一章 另一版\n${'潮水退去以后石阶上留下了信。'.repeat(120)}\n第三章 归途\n${'船灯在远处亮起。'.repeat(120)}`;
+      await world.webUi!().invoke!('shelf', 'import', [{ filename: 'review.txt', title: 'review', base64: Buffer.from(text).toString('base64') }]);
+      const panel = await world.webUi!().invoke!('status', 'get', []) as { books: Array<{ integrity?: { state?: string; reviewPending?: number; reviewTotal?: number; reviewApplied?: number } }> };
+      const book = panel.books[0]!;
+      expect(book.integrity?.state).toBe('N2_UNCERTAIN');
+      expect(book.integrity?.reviewPending).toBeGreaterThan(0);
+      expect(book.integrity?.reviewTotal).toBeGreaterThan(0);
+      expect(book.integrity?.reviewApplied).toBe(0);
+    } finally { await world.stop(); }
+  });
 });
