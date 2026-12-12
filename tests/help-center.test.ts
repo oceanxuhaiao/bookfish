@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { HelpCenter } from '../src/help-center.ts';
+import { BOOKFISH_VERSION } from '../src/version.ts';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -17,12 +18,12 @@ function tempDir(): string {
 describe('help center data plane', () => {
   it('serves the packaged catalog and guide without touching a model', () => {
     const dir = tempDir();
-    const center = new HelpCenter({ dataDir: dir, currentVersion: '0.68.4', now: () => new Date('2026-11-21T12:00:00Z') });
+    const center = new HelpCenter({ dataDir: dir, currentVersion: BOOKFISH_VERSION, now: () => new Date('2026-11-21T12:00:00Z') });
     center.open();
     const index = center.index(false);
-    expect(index.currentVersion).toBe('0.68.4');
+    expect(index.currentVersion).toBe(BOOKFISH_VERSION);
     expect(index.features).toHaveLength(8);
-    expect(index.latest?.version).toBe('0.68.4');
+    expect(index.latest?.version).toBe(BOOKFISH_VERSION);
     expect(index.history.length).toBeGreaterThan(2);
     expect(index.announcement).toBeUndefined();
     expect(index.warning).toBeUndefined();
@@ -71,7 +72,7 @@ describe('help center data plane', () => {
     writeFileSync(join(dir, 'bookfish', 'help-updates.json'), JSON.stringify({
       schema: 1, lastSeenInstalledVersion: '0.65.1', lastReadVersion: '0.64.3', announcements: {}, updatedAt: '2026-11-21T12:00:00Z',
     }), 'utf8');
-    const center = new HelpCenter({ dataDir: dir, currentVersion: '0.68.4', now: () => new Date('2026-11-21T12:00:00Z') });
+    const center = new HelpCenter({ dataDir: dir, currentVersion: BOOKFISH_VERSION, now: () => new Date('2026-11-21T12:00:00Z') });
     center.open();
     const index = center.index(false);
     expect(index.latest?.isNew).toBe(true);
@@ -87,7 +88,7 @@ describe('help center data plane', () => {
 
   it('returns a friendly fallback when the content package is missing', () => {
     const dir = tempDir();
-    const center = new HelpCenter({ dataDir: dir, currentVersion: '0.68.4', root: join(dir, 'missing') });
+    const center = new HelpCenter({ dataDir: dir, currentVersion: BOOKFISH_VERSION, root: join(dir, 'missing') });
     center.open();
     const index = center.index(false);
     expect(index.features).toEqual([]);

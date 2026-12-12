@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { WebUiPanelContext } from 'cortico/web/shared/client-panel.ts';
 import { HelpCenter } from '../../src/help-center.ts';
+import { BOOKFISH_VERSION } from '../../src/version.ts';
 import { HelpCenterView, renderHelpBanner, renderMarkdown } from '../../src/webui/help.ts';
 import type { AnnouncementView } from '../../src/help-store.ts';
 import type { OnlineAnnouncements } from '../../src/webui/announcements.ts';
@@ -28,7 +29,7 @@ afterEach(() => {
 function center(): HelpCenter {
   const dir = mkdtempSync(join(tmpdir(), 'bookfish-help-ui-'));
   dirs.push(dir);
-  const value = new HelpCenter({ dataDir: dir, currentVersion: '0.68.4', now: () => new Date('2026-11-21T12:00:00Z') });
+  const value = new HelpCenter({ dataDir: dir, currentVersion: BOOKFISH_VERSION, now: () => new Date('2026-11-21T12:00:00Z') });
   value.open();
   return value;
 }

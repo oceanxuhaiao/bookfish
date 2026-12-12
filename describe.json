@@ -776,7 +776,7 @@
     },
     {
       "name": "bookfish_review",
-      "description": "begin=full-book job; materials=page ranges/episodes; finish=save immutable article; fail=record failure; list=versions; get=article; story=evidence capture; integrity=read or submit a unified quality review; never advances reading.",
+      "description": "begin=full-book job; materials=page ranges/episodes; finish=save immutable article; fail=record failure; list=versions; get=article; story=evidence capture; never advances reading.",
       "parameters": {
         "type": "object",
         "additionalProperties": false,
@@ -793,6 +793,11 @@
               "story",
               "integrity"
             ]
+          },
+          "payload": {
+            "type": "string",
+            "maxLength": 12000,
+            "description": "integrity only: JSON review decision from the delivered review opportunity."
           },
           "bookKey": {
             "type": "string",
@@ -878,11 +883,6 @@
           },
           "reviewId": {
             "type": "string"
-          },
-          "payload": {
-            "type": "string",
-            "maxLength": 12000,
-            "description": "integrity only: JSON review decision from the delivered review opportunity."
           },
           "storyChanges": {
             "type": "array",

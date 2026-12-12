@@ -1,4 +1,4 @@
-<!-- protocol topic=selection v=5 since=0.68.4 tools=bookfish_acquire,bookfish_select_book,bookfish_get_status -->
+<!-- protocol topic=selection v=6 since=0.69.0 tools=bookfish_acquire,bookfish_select_book,bookfish_get_status -->
 # Autonomous book selection
 
 适用：她真的想找一本新书；包含表达意愿、候选限制、失败换书、冷却与阅读门禁。
