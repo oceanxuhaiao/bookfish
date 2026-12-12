@@ -1,0 +1,6 @@
+fd6bce1 docs: deliver Phase 1 audit reports, evidence and acceptance harness
+6a289a6 feat: remove browser acquisition and wire unified quality surfaces
+736a9d5 refactor: retire legacy novel integrity gates from runtime decisions
+4af45b4 feat: unify local import entries on Library and worker review
+edd2293 feat: send traditional engine acquisitions through unified review
+e890a5d feat: port unified content integrity core and shared processors
