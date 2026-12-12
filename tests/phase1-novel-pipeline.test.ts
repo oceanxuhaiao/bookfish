@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,7 +10,7 @@ import type { CatalogChapter, DownloadChapterFile } from '../src/novel-text.ts';
 import { assessNovelDownload } from './fixtures/legacy-novel-integrity.ts';
 
 const directories: string[] = [], libraries: Library[] = [];
-afterEach(() => { for (const library of libraries.splice(0)) library.close(); for (const dir of directories.splice(0)) rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => { vi.restoreAllMocks(); for (const library of libraries.splice(0)) library.close(); for (const dir of directories.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 function temp() { const dir = mkdtempSync(join(tmpdir(), 'bf-phase1-novel-')); directories.push(dir); return dir; }
 const candidate: NovelSearchCandidate = { title: '海边的信', author: '小鱼', url: 'https://www.biquge365.net/book/1/', source: { id: 8, name: '笔趣阁365' }, revision: 'abcdef1234567890', latestChapter: '', lastUpdateTime: '' };
 const catalog: CatalogChapter[] = [1, 2, 3].map(n => ({ order: n, title: `第${n}章 来信${n}`, url: `https://www.biquge365.net/chapter/1/${n}.html` }));
@@ -92,20 +92,25 @@ describe('Phase 1 real Library / UCI novel pipeline (transport fixture)', () => 
     expect(library.list()).toHaveLength(1); expect(library.plan().items).toHaveLength(0);
     expect(() => second.importPartial(retained.id)).toThrow(/confirmation/u);
   });
-  it('never fabricates N0 when unified review itself fails', async () => {
+  it('keeps readable engine text as UNKNOWN when unified review itself fails', async () => {
     const engine = new Engine();
     const library = new Library({ dataDir: temp() }); library.open(); libraries.push(library);
+    vi.spyOn(library.processor, 'processDirect').mockImplementation(() => { throw new Error('simulated unified review outage'); });
     const manager = new NovelFetches(engine, (file, metadata, options) => library.importFileBestEffort(metadata, file, options), {
-      workDir: temp(), pageProbe: null,
-      processFile() { throw new Error('simulated unified review outage'); },
+      workDir: temp(), pageProbe: null, processFile: (metadata, file, options) => library.processFile(metadata, file, options),
     });
     const done = await terminal(manager, manager.start(candidate).id);
-    expect(done.state).toBe('failed');
+    expect(done.state).toBe('complete');
     expect(done.integrity).toBeUndefined();
-    expect(done.error).not.toMatch(/N0_NORMAL/u);
-    expect(library.list()).toHaveLength(0);
-    expect(done.retainedFile).toBeUndefined();
-    expect(done.error).toMatch(/unified review outage/u);
+    expect(done.warnings.map(warning => warning.code)).toContain('integrity_report_failed');
+    expect(library.list()).toHaveLength(1);
+    const book = library.list()[0]!;
+    expect(book.integrity).toBeUndefined();
+    expect(book.integrityUnavailable?.available).toBe(false);
+    expect(book.completeness?.state).toBe('UNKNOWN');
+    expect(book.completeness?.completeBookStatus).toBe('UNVERIFIED');
+    expect(book.confirmedChars).toBe(0);
+    expect(existsSync(done.retainedFile!)).toBe(true);
   });
 
   it('reviews bodies after nonzero engine exit and fails transport only when no bodies exist', async () => {

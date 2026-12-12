@@ -37,6 +37,7 @@ export type NovelIntegrityIssueCode =
   | 'catalog_title_alias'
   | 'source_fallback'
   | 'download_timed_out'
+  | 'integrity_report_failed'
   | 'catalog_changed'
   | 'missing_chapter'
   | 'unexpected_chapter_file'

@@ -632,9 +632,15 @@ export class NovelFetches {
     // Re-enter the hash-bound processor seam: stale/tampered report attachments
     // cannot override the actual retained bytes. Valid evidence is reused.
     if(this.options.processFile) {
-      const current=this.options.processFile(task.prepared.metadata,task.prepared.file,task.prepared.options);
-      if(current.admission.blocked)throw new Error('N4_UNUSABLE: retained content no longer importable');
-      task.prepared.options.integrity=current;task.record.integrity=current.summary;
+      try {
+        const current=this.options.processFile(task.prepared.metadata,task.prepared.file,task.prepared.options);
+        if(current.admission.blocked)throw new Error('N4_UNUSABLE: retained content no longer importable');
+        task.prepared.options.integrity=current;task.record.integrity=current.summary;
+      } catch (error) {
+        if ((error as Error).message.startsWith('N4_UNUSABLE')) throw error;
+        // Review outage is UNKNOWN, not N4: keep the retained readable partial.
+        delete task.prepared.options.integrity;delete task.record.integrity;
+      }
     }
     const imported=this.importer(task.prepared.file,task.prepared.metadata,task.prepared.options);
     task.record.bookKey=imported.book.key;task.record.requiresPartialConfirmation=false;task.record.state='complete';task.record.stage='done';task.record.percent=100;delete task.record.error;
@@ -900,21 +906,30 @@ export class NovelFetches {
       catalog:{present:true,partial:missing.length>0,ambiguous:!catalogAfter,mixedEdition:false,missingNumbers:missing.length,orderRegressions:0,startUnknown:0,conflicts:0,quarantined:0,declaredChapters:catalog.length,entries:download.files.length},
       observations,
     };
-    let processed: ProcessedContent;
-    if (this.options.processFile) processed=this.options.processFile(metadata,validatedFile,options);
-    else {
-      const {createHash}=await import('node:crypto'); const bytes=readFileSync(validatedFile);
-      processed=new ContentProcessor({dir:join(this.options.workDir,'content-integrity')}).processDirect({...options,source:options.source!,file:validatedFile,sha256:createHash('sha256').update(bytes).digest('hex'),bytes:bytes.length});
+    let processed: ProcessedContent | undefined;
+    try {
+      if (this.options.processFile) processed=this.options.processFile(metadata,validatedFile,options);
+      else {
+        const {createHash}=await import('node:crypto'); const bytes=readFileSync(validatedFile);
+        processed=new ContentProcessor({dir:join(this.options.workDir,'content-integrity')}).processDirect({...options,source:options.source!,file:validatedFile,sha256:createHash('sha256').update(bytes).digest('hex'),bytes:bytes.length});
+      }
+    } catch (error) {
+      // Unified admission owns UNKNOWN: a technical review failure must not
+      // discard readable acquired text. Library records the structured outage.
+      warnings.push({code:'integrity_report_failed',message:`Unified review failed (${(error as Error).message.slice(0,200)}); readable bodies retained and import continues as UNKNOWN`});
     }
-    options.integrity=processed; record.integrity=processed.summary;record.partial=processed.report.state==='N3_CONFIRMED_PARTIAL';record.retainedFile=validatedFile;
+    if (processed) { options.integrity=processed; record.integrity=processed.summary; record.partial=processed.report.state==='N3_CONFIRMED_PARTIAL'; }
+    else { delete options.integrity; record.partial=false; }
+    record.retainedFile=validatedFile;
     task.prepared={file:validatedFile,metadata,options};
     mkdirSync(join(this.dir,'partial'),{recursive:true});
     writeFileSync(join(this.dir,'partial',task.id+'.json'),JSON.stringify({candidate:task.candidate,prepared:task.prepared}));
-    if (!processed.admission.importable) return {complete:false,reason:'N4_UNUSABLE: retained original cannot be used as a normal novel',issues};
+    if (processed && !processed.admission.importable) return {complete:false,reason:'N4_UNUSABLE: retained original cannot be used as a normal novel',issues};
     if (record.origin==='autonomous' && record.partial) {
       record.requiresPartialConfirmation=true;record.state='failed';record.stage='done';record.error='Readable partial content retained; explicit manual partial import required';this.persist(task);this.notifyTerminal(task);return {complete:true};
     }
     const imported=this.importer(validatedFile,metadata,options);
+    if (!processed) record.integrity=(imported.book as {integrity?: IntegritySummary}).integrity;
     record.bookKey = imported.book.key;
     record.state = 'complete';
     record.stage = 'done';
