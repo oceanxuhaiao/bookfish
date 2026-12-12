@@ -1,0 +1,40 @@
+{
+  "id": 11,
+  "name": "少年小说网",
+  "host": "www.snxsw.com",
+  "search": "BLOCKED",
+  "catalog": "NOT_TESTED",
+  "body": "NOT_TESTED",
+  "quality": "NOT_TESTED",
+  "shelf": "NOT_TESTED",
+  "resume": "NOT_TESTED",
+  "at": "2026-12-12T09:54:08.964Z",
+  "searches": [
+    {
+      "query": "阿Q正传",
+      "candidateCount": 0
+    },
+    {
+      "query": "狂人日记",
+      "candidateCount": 0
+    },
+    {
+      "query": "故乡",
+      "candidateCount": 0
+    },
+    {
+      "query": "孔乙己",
+      "candidateCount": 0
+    },
+    {
+      "query": "社戏",
+      "candidateCount": 0
+    },
+    {
+      "query": "药",
+      "candidateCount": 0
+    }
+  ],
+  "status": "BLOCKED",
+  "reason": "Error: External source returned no matching candidate for 阿Q正传/狂人日记/故乡/孔乙己/社戏/药"
+}

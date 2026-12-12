@@ -1,0 +1,18 @@
+# Phase 1 browser-service residual audit
+# generated: 2026-12-12T18:05:32+08:00
+# scope: src tests assets scripts package.json describe.json README.md (releases.json historical feed excluded)
+
+tests/webui/client.test.ts:58:    expect(root.querySelector('#bf-browser-txt')).toBeNull();
+tests/webui/import-method.test.ts:65:  expect(recommend.querySelector('#bf-browser-txt')).toBeNull();
+tests/webui/settings.test.ts:38: await mount();expect(field('txtAcquisitionEnabled')).toBeNull();expect(field('browserBridgeEnabled')).toBeNull();expect(field('browserDebugPort')).toBeNull();
+tests/webui/settings.test.ts:39: await expect(world.webUi!().invoke!('settings','save',[{browserBridgeEnabled:true}])).rejects.toThrow(/Unsupported/);
+tests/world.test.ts:32:      const panel = await world.webUi!().invoke!('status', 'get', []) as { status: { txtAcquisition?: unknown } };
+tests/world.test.ts:33:      expect(panel.status).not.toHaveProperty('txtAcquisition');
+scripts/check-discussion-model.mjs:2:// Credentials are consumed only by the installed ProviderRegistry; never logged or copied.
+scripts/check-discussion-model.mjs:10:const { ProviderRegistry } = await import(pathToFileURL(join(framework, 'src/providers/registry.ts')).href);
+scripts/check-discussion-model.mjs:21:const registry = new ProviderRegistry(() => ({ [name]: entry }), { stateRoot: providerRoot, repoRoot: framework, readBlob: () => null, keepThinking: () => false, log }, [coo]);
+scripts/phase1-dependency-audit.mjs:8:const forbiddenPath = /(?:^|\/)(?:txt-acquisition|extension)(?:\/|$)|(?:browser-client|browser-bridge|isolated-browser|dynamic-page-channel|page-channel|provider-registry|direct-txt-jobs|direct-txt-search|search-aggregation)\.[cm]?[jt]s$/iu;
+scripts/phase1-dependency-audit.mjs:9:const forbiddenRuntime = /\b(?:BrowserBridge|BrowserClient|DynamicPageChannel|PageChannel|DirectTxtJobs|ProviderRegistry)\b/u;
+scripts/phase1-host-acceptance.mts:48: if(mode!=='default')Object.assign(cfg,{txtAcquisitionEnabled:true,browserBridgeEnabled:true,browserBridgePort:47891,browserDebugPort:9333,browserPageChannel:true,browserFollowDownloadPage:true,browserProtectionMode:'standard',browserStandardConsent:true});
+scripts/phase1-host-acceptance.mts:72:  await launch();const worlds=await request('/api/worlds');assert.ok(worlds.worlds.some((w:any)=>w.id==='bookfish'&&w.status==='active'));const tools=await request('/api/tool-schemas');assert.ok(!JSON.stringify(tools).includes('bookfish_import_txt'));assert.ok(JSON.stringify(tools).includes('bookfish_review'));snapshot('mounted');
+scripts/phase1-host-acceptance.mts:75:  const before=await panel('get');assert.equal(before.books.length,0);assert.equal(before.status.txtAcquisition,undefined);

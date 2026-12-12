@@ -1,0 +1,108 @@
+{
+  "runtime": "E:\\项目\\桌面宠物\\扩展\\看书吧！大肥鱼\\output\\quality-review-0.68.4-worktree\\docs\\phase1\\evidence\\runtime-data\\bookfish\\novel-engine\\versions\\bookfish-runtime-1.12.0-bf1-win32-x64",
+  "queries": [
+    "阿Q正传",
+    "狂人日记",
+    "故乡",
+    "孔乙己",
+    "社戏",
+    "药"
+  ],
+  "publicSources": 8,
+  "privateRulesExposed": false,
+  "results": [
+    {
+      "id": 8,
+      "name": "笔趣阁365",
+      "host": "www.biquge365.net",
+      "search": "PASS",
+      "catalog": "PASS",
+      "body": "PASS",
+      "quality": "NOT_TESTED",
+      "shelf": "BLOCKED",
+      "resume": "NOT_TESTED",
+      "at": "2026-12-12T09:52:11.464Z",
+      "query": "狂人日记",
+      "candidateCount": 1,
+      "searches": [
+        {
+          "query": "阿Q正传",
+          "candidateCount": 0
+        },
+        {
+          "query": "狂人日记",
+          "candidateCount": 1
+        }
+      ],
+      "catalogChapters": 74,
+      "taskState": "failed",
+      "downloadedChapters": 74,
+      "reason": "All 1 candidate source(s) failed; last: Timed out after 90000 ms",
+      "books": [],
+      "status": "BLOCKED"
+    },
+    {
+      "id": 11,
+      "name": "少年小说网",
+      "host": "www.snxsw.com",
+      "search": "BLOCKED",
+      "catalog": "NOT_TESTED",
+      "body": "NOT_TESTED",
+      "quality": "NOT_TESTED",
+      "shelf": "NOT_TESTED",
+      "resume": "NOT_TESTED",
+      "at": "2026-12-12T09:54:08.964Z",
+      "searches": [
+        {
+          "query": "阿Q正传",
+          "candidateCount": 0
+        },
+        {
+          "query": "狂人日记",
+          "candidateCount": 0
+        },
+        {
+          "query": "故乡",
+          "candidateCount": 0
+        },
+        {
+          "query": "孔乙己",
+          "candidateCount": 0
+        },
+        {
+          "query": "社戏",
+          "candidateCount": 0
+        },
+        {
+          "query": "药",
+          "candidateCount": 0
+        }
+      ],
+      "status": "BLOCKED",
+      "reason": "Error: External source returned no matching candidate for 阿Q正传/狂人日记/故乡/孔乙己/社戏/药"
+    },
+    {
+      "id": 12,
+      "name": "新笔趣阁小说网",
+      "host": "www.xbiquge.info",
+      "search": "PASS",
+      "catalog": "PASS",
+      "body": "NOT_TESTED",
+      "quality": "NOT_TESTED",
+      "shelf": "NOT_TESTED",
+      "resume": "NOT_TESTED",
+      "at": "2026-12-12T09:52:12.646Z",
+      "query": "阿Q正传",
+      "candidateCount": 1,
+      "searches": [
+        {
+          "query": "阿Q正传",
+          "candidateCount": 1
+        }
+      ],
+      "catalogChapters": 9,
+      "status": "BLOCKED",
+      "reason": "Error: Bounded real source test timeout"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": 11,
+  "name": "少年小说网",
+  "host": "www.snxsw.com",
+  "search": "BLOCKED",
+  "catalog": "NOT_TESTED",
+  "body": "NOT_TESTED",
+  "quality": "NOT_TESTED",
+  "shelf": "NOT_TESTED",
+  "resume": "NOT_TESTED",
+  "at": "2026-12-12T09:49:51.416Z",
+  "candidateCount": 0,
+  "status": "BLOCKED",
+  "reason": "Error: External source returned no matching candidate"
+}

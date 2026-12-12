@@ -1,0 +1,217 @@
+{
+  "generatedAt": "2026-12-12T10:04:01.529Z",
+  "legacySource": "tests/fixtures/legacy-novel-integrity.ts (historical differential only)",
+  "cases": [
+    {
+      "id": "normal",
+      "description": "完整目录与三章可读正文",
+      "legacy": {
+        "complete": true,
+        "issueCodes": [],
+        "warningCodes": []
+      },
+      "unified": {
+        "state": "N0_NORMAL",
+        "completeBookStatus": "UNVERIFIED",
+        "admission": {
+          "importable": true,
+          "blocked": false,
+          "state": "N0_NORMAL",
+          "reason": "importable",
+          "reasons": [
+            "importable"
+          ],
+          "identityIndependent": true,
+          "completeBookBlocks": false,
+          "completeBookStatus": "UNVERIFIED",
+          "labels": [
+            "normal",
+            "completeness_unverified"
+          ]
+        },
+        "anomalyTypes": []
+      },
+      "changed": false
+    },
+    {
+      "id": "missing-chapter",
+      "description": "目录三章只取得两章正文",
+      "legacy": {
+        "complete": false,
+        "issueCodes": [
+          "missing_chapter"
+        ],
+        "warningCodes": []
+      },
+      "unified": {
+        "state": "N3_CONFIRMED_PARTIAL",
+        "completeBookStatus": "CONFIRMED_INCOMPLETE",
+        "admission": {
+          "importable": true,
+          "blocked": false,
+          "state": "N3_CONFIRMED_PARTIAL",
+          "reason": "importable",
+          "reasons": [
+            "importable"
+          ],
+          "identityIndependent": true,
+          "completeBookBlocks": false,
+          "completeBookStatus": "CONFIRMED_INCOMPLETE",
+          "labels": [
+            "partial",
+            "confirmed_incomplete"
+          ]
+        },
+        "anomalyTypes": [
+          "catalog_partial",
+          "catalog_gap",
+          "missing_chapter_number"
+        ]
+      },
+      "changed": true
+    },
+    {
+      "id": "duplicate-number",
+      "description": "两章使用相同章节号且正文不同",
+      "legacy": {
+        "complete": false,
+        "issueCodes": [
+          "duplicate_chapter_body"
+        ],
+        "warningCodes": []
+      },
+      "unified": {
+        "state": "N3_CONFIRMED_PARTIAL",
+        "completeBookStatus": "CONFIRMED_INCOMPLETE",
+        "admission": {
+          "importable": true,
+          "blocked": false,
+          "state": "N3_CONFIRMED_PARTIAL",
+          "reason": "importable",
+          "reasons": [
+            "importable"
+          ],
+          "identityIndependent": true,
+          "completeBookBlocks": false,
+          "completeBookStatus": "CONFIRMED_INCOMPLETE",
+          "labels": [
+            "partial",
+            "confirmed_incomplete"
+          ]
+        },
+        "anomalyTypes": [
+          "duplicate_body"
+        ]
+      },
+      "changed": true
+    },
+    {
+      "id": "catalog-changed",
+      "description": "获取后来源目录标题发生变化",
+      "legacy": {
+        "complete": false,
+        "issueCodes": [
+          "catalog_changed"
+        ],
+        "warningCodes": []
+      },
+      "unified": {
+        "state": "N2_UNCERTAIN",
+        "completeBookStatus": "CONFIRMED_INCOMPLETE",
+        "admission": {
+          "importable": true,
+          "blocked": false,
+          "state": "N2_UNCERTAIN",
+          "reason": "importable",
+          "reasons": [
+            "importable"
+          ],
+          "identityIndependent": true,
+          "completeBookBlocks": false,
+          "completeBookStatus": "CONFIRMED_INCOMPLETE",
+          "labels": [
+            "needs_review",
+            "confirmed_incomplete"
+          ]
+        },
+        "anomalyTypes": [
+          "catalog_partial",
+          "catalog_partial"
+        ]
+      },
+      "changed": true
+    },
+    {
+      "id": "short-chapter",
+      "description": "一章正文明显过短",
+      "legacy": {
+        "complete": false,
+        "issueCodes": [
+          "short_chapter"
+        ],
+        "warningCodes": []
+      },
+      "unified": {
+        "state": "N1_WARNING",
+        "completeBookStatus": "UNVERIFIED",
+        "admission": {
+          "importable": true,
+          "blocked": false,
+          "state": "N1_WARNING",
+          "reason": "importable",
+          "reasons": [
+            "importable"
+          ],
+          "identityIndependent": true,
+          "completeBookBlocks": false,
+          "completeBookStatus": "UNVERIFIED",
+          "labels": [
+            "warning",
+            "completeness_unverified"
+          ]
+        },
+        "anomalyTypes": [
+          "short_chapter"
+        ]
+      },
+      "changed": true
+    },
+    {
+      "id": "unusable",
+      "description": "所有章节正文为空",
+      "legacy": {
+        "complete": false,
+        "issueCodes": [
+          "empty_chapter",
+          "empty_chapter",
+          "empty_chapter"
+        ],
+        "warningCodes": []
+      },
+      "unified": {
+        "state": "N4_UNUSABLE",
+        "completeBookStatus": "UNVERIFIED",
+        "admission": {
+          "importable": false,
+          "blocked": true,
+          "state": "N4_UNUSABLE",
+          "reason": "n4_unusable",
+          "reasons": [
+            "n4_unusable"
+          ],
+          "identityIndependent": true,
+          "completeBookBlocks": false,
+          "completeBookStatus": "UNVERIFIED",
+          "labels": [
+            "review_unavailable",
+            "completeness_unverified"
+          ]
+        },
+        "anomalyTypes": [
+          "unusable_source"
+        ]
+      },
+      "changed": false
+    }
+  ]
+}

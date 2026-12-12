@@ -1,0 +1,16 @@
+{
+  "id": 12,
+  "name": "新笔趣阁小说网",
+  "host": "www.xbiquge.info",
+  "search": "PASS",
+  "catalog": "PASS",
+  "body": "NOT_TESTED",
+  "quality": "NOT_TESTED",
+  "shelf": "NOT_TESTED",
+  "resume": "NOT_TESTED",
+  "at": "2026-12-12T09:47:48.649Z",
+  "candidateCount": 1,
+  "catalogChapters": 9,
+  "status": "BLOCKED",
+  "reason": "Error: Bounded real source test timeout"
+}

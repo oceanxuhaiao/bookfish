@@ -1,0 +1,15 @@
+{
+  "id": 8,
+  "name": "笔趣阁365",
+  "host": "www.biquge365.net",
+  "search": "BLOCKED",
+  "catalog": "NOT_TESTED",
+  "body": "NOT_TESTED",
+  "quality": "NOT_TESTED",
+  "shelf": "NOT_TESTED",
+  "resume": "NOT_TESTED",
+  "at": "2026-12-12T09:47:44.067Z",
+  "candidateCount": 0,
+  "status": "BLOCKED",
+  "reason": "Error: External source returned no matching candidate"
+}

@@ -1,0 +1,30 @@
+{
+  "id": 8,
+  "name": "笔趣阁365",
+  "host": "www.biquge365.net",
+  "search": "PASS",
+  "catalog": "PASS",
+  "body": "PASS",
+  "quality": "NOT_TESTED",
+  "shelf": "BLOCKED",
+  "resume": "NOT_TESTED",
+  "at": "2026-12-12T09:52:11.464Z",
+  "query": "狂人日记",
+  "candidateCount": 1,
+  "searches": [
+    {
+      "query": "阿Q正传",
+      "candidateCount": 0
+    },
+    {
+      "query": "狂人日记",
+      "candidateCount": 1
+    }
+  ],
+  "catalogChapters": 74,
+  "taskState": "failed",
+  "downloadedChapters": 74,
+  "reason": "All 1 candidate source(s) failed; last: Timed out after 90000 ms",
+  "books": [],
+  "status": "BLOCKED"
+}

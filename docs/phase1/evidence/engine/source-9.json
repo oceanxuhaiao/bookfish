@@ -1,0 +1,97 @@
+{
+  "id": 9,
+  "name": "第八中文网",
+  "host": "www.d8zw.com",
+  "search": "PASS",
+  "catalog": "PASS",
+  "body": "PASS",
+  "quality": "PASS",
+  "shelf": "PASS",
+  "resume": "NOT_TESTED",
+  "at": "2026-12-12T09:47:47.492Z",
+  "candidateCount": 1,
+  "catalogChapters": 9,
+  "taskState": "complete",
+  "downloadedChapters": 2,
+  "integrity": {
+    "reportId": "uci-c7549fa48eab9cbb-2-f190d0ada369",
+    "state": "N3_CONFIRMED_PARTIAL",
+    "rulesVersion": "uci-r1.2",
+    "createdAt": "2026-12-12T09:49:19.532Z",
+    "units": 2,
+    "anomalies": 11,
+    "anomalyTypes": {
+      "start_unknown": 1,
+      "page_marker": 1,
+      "catalog_partial": 1,
+      "catalog_gap": 1,
+      "missing_chapter_number": 7
+    },
+    "adjudicated": 0,
+    "adjudicationInvalid": 0,
+    "unexplained": 11,
+    "completeBook": false,
+    "completeBookStatus": "CONFIRMED_INCOMPLETE",
+    "tokens": {
+      "model": null,
+      "calls": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "estimated": false,
+      "exceeded": false
+    },
+    "wholeWorkScanned": false,
+    "unitsScanned": 2,
+    "reportTruncated": false,
+    "reportPath": "uci-c7549fa48eab9cbb-2-f190d0ada369.json",
+    "reportSha256": "f190d0ada36944bccac852f8611830003b41e8dbddf2e8eb19b6ea34e9d26867"
+  },
+  "partial": true,
+  "books": [
+    {
+      "key": "153e6864c4e28658f8722b9cfbb39b6e2a292ad51ab7e505f7801f632ee07984:f7540e0f73f6b0aa3fca02e7a53e1f5d41d4bb3ae4aa670c0699ee3530eb7e55",
+      "title": "阿Q正传",
+      "confirmedChars": 0,
+      "integrity": {
+        "reportId": "uci-c7549fa48eab9cbb-2-f190d0ada369",
+        "state": "N3_CONFIRMED_PARTIAL",
+        "rulesVersion": "uci-r1.2",
+        "createdAt": "2026-12-12T09:49:19.532Z",
+        "units": 2,
+        "anomalies": 11,
+        "anomalyTypes": {
+          "start_unknown": 1,
+          "page_marker": 1,
+          "catalog_partial": 1,
+          "catalog_gap": 1,
+          "missing_chapter_number": 7
+        },
+        "adjudicated": 0,
+        "adjudicationInvalid": 0,
+        "unexplained": 11,
+        "completeBook": false,
+        "completeBookStatus": "CONFIRMED_INCOMPLETE",
+        "tokens": {
+          "model": null,
+          "calls": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "estimated": false,
+          "exceeded": false
+        },
+        "wholeWorkScanned": false,
+        "unitsScanned": 2,
+        "reportTruncated": false,
+        "reportPath": "uci-c7549fa48eab9cbb-2-f190d0ada369.json",
+        "reportSha256": "f190d0ada36944bccac852f8611830003b41e8dbddf2e8eb19b6ea34e9d26867"
+      },
+      "completeness": {
+        "state": "N3_CONFIRMED_PARTIAL",
+        "completeBookStatus": "CONFIRMED_INCOMPLETE",
+        "completeBook": false,
+        "partial": true
+      }
+    }
+  ],
+  "status": "PASS"
+}

@@ -1,0 +1,85 @@
+{
+  "id": 1,
+  "name": "香书小说",
+  "host": "www.ibiqugu.net",
+  "search": "PASS",
+  "catalog": "PASS",
+  "body": "PASS",
+  "quality": "PASS",
+  "shelf": "PASS",
+  "resume": "NOT_TESTED",
+  "at": "2026-12-12T09:49:21.281Z",
+  "candidateCount": 30,
+  "catalogChapters": 9,
+  "taskState": "complete",
+  "downloadedChapters": 9,
+  "integrity": {
+    "reportId": "uci-91575207daf925a9-8-068208a9d9b4",
+    "state": "N0_NORMAL",
+    "rulesVersion": "uci-r1.2",
+    "createdAt": "2026-12-12T09:49:37.799Z",
+    "units": 8,
+    "anomalies": 0,
+    "anomalyTypes": {},
+    "adjudicated": 0,
+    "adjudicationInvalid": 0,
+    "unexplained": 0,
+    "completeBook": false,
+    "completeBookStatus": "UNVERIFIED",
+    "tokens": {
+      "model": null,
+      "calls": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "estimated": false,
+      "exceeded": false
+    },
+    "wholeWorkScanned": true,
+    "unitsScanned": 8,
+    "reportTruncated": false,
+    "reportPath": "uci-91575207daf925a9-8-068208a9d9b4.json",
+    "reportSha256": "068208a9d9b4fab0065f80c5a552fd59fba3d00245d61857ec2088091cd3f44b"
+  },
+  "partial": false,
+  "books": [
+    {
+      "key": "153e6864c4e28658f8722b9cfbb39b6e2a292ad51ab7e505f7801f632ee07984:2f86d304d52a6153b8f209ffd3479066e72b7c640dd478b5c3a9f5ce11bd58c6",
+      "title": "阿Q正传",
+      "confirmedChars": 0,
+      "integrity": {
+        "reportId": "uci-91575207daf925a9-8-068208a9d9b4",
+        "state": "N0_NORMAL",
+        "rulesVersion": "uci-r1.2",
+        "createdAt": "2026-12-12T09:49:37.799Z",
+        "units": 8,
+        "anomalies": 0,
+        "anomalyTypes": {},
+        "adjudicated": 0,
+        "adjudicationInvalid": 0,
+        "unexplained": 0,
+        "completeBook": false,
+        "completeBookStatus": "UNVERIFIED",
+        "tokens": {
+          "model": null,
+          "calls": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "estimated": false,
+          "exceeded": false
+        },
+        "wholeWorkScanned": true,
+        "unitsScanned": 8,
+        "reportTruncated": false,
+        "reportPath": "uci-91575207daf925a9-8-068208a9d9b4.json",
+        "reportSha256": "068208a9d9b4fab0065f80c5a552fd59fba3d00245d61857ec2088091cd3f44b"
+      },
+      "completeness": {
+        "state": "N0_NORMAL",
+        "completeBookStatus": "UNVERIFIED",
+        "completeBook": false,
+        "partial": false
+      }
+    }
+  ],
+  "status": "PASS"
+}

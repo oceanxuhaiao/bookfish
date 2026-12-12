@@ -1,0 +1,21 @@
+{
+  "pid": 33024,
+  "processes": [
+    {
+      "ProcessId": 33024,
+      "ParentProcessId": 39548,
+      "Name": "node.exe",
+      "CommandLine": "\"C:\\Program Files\\nodejs\\node.exe\" --import file:///E:/zcdfy/Coopanion/resources/app/node_modules/tsx/dist/loader.mjs E:\\zcdfy\\Coopanion\\resources\\app\\core\\boot.ts"
+    },
+    {
+      "ProcessId": 45048,
+      "ParentProcessId": 33024,
+      "Name": "conhost.exe",
+      "CommandLine": "\\??\\C:\\Windows\\system32\\conhost.exe 0x4"
+    }
+  ],
+  "sockets": [
+    "  TCP    127.0.0.1:51931        0.0.0.0:0              LISTENING       33024",
+    "  TCP    127.0.0.1:51931        127.0.0.1:51940        ESTABLISHED     33024"
+  ]
+}

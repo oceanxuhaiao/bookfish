@@ -1,0 +1,849 @@
+{
+  "generatedFrom": {
+    "candidateWorktree": "E:/项目/桌面宠物/扩展/看书吧！大肥鱼/output/quality-review-0.68.4-worktree",
+    "baseline": "93cc64b54ee50842f42284a6362b16250124a1bd",
+    "developmentReference": "196f604522008ed7236759576be406282c053682"
+  },
+  "referenceCommits": [
+    {
+      "reference": "adadc32",
+      "full": "adadc32af02d524515a3bf5af4aa0b9e08c48fc3",
+      "date": "2026-12-03",
+      "subject": "feat: unified content-integrity verification across acquisition routes"
+    },
+    {
+      "reference": "eb73966",
+      "full": "eb739662d99f641244c05b59d863a8336c67e9e0",
+      "date": "2026-12-04",
+      "subject": "fix: close unified integrity safety, budget, scanner and partial-import gaps"
+    },
+    {
+      "reference": "40ca8d2",
+      "full": "40ca8d2abb47a7c41f69537406c20d7ab7b69b3e",
+      "date": "2026-12-04",
+      "subject": "feat: host-first cognition calls with soft budget accounting"
+    },
+    {
+      "reference": "662b5a3",
+      "full": "662b5a362d859b60741d7c2b5890383dd753ce87",
+      "date": "2026-12-04",
+      "subject": "feat: add main-session integrity review opportunity and tool"
+    },
+    {
+      "reference": "fcb6d6c",
+      "full": "fcb6d6c92a56351e230d2d0373930e11aeba5c0a",
+      "date": "2026-12-04",
+      "subject": "fix: make main-session integrity reviews recoverable and idempotent"
+    },
+    {
+      "reference": "e6bd229",
+      "full": "e6bd229a6c8f98b747c7e3cdfcc6d05d5f4a11e1",
+      "date": "2026-12-06",
+      "subject": "feat: integrate WP-4 runtime on 0.68.4 with schema 8, chapter normalization and main-session review"
+    },
+    {
+      "reference": "a433d3a",
+      "full": "a433d3a3559a97e8438753ecfe5156fdc5d1afc3",
+      "date": "2026-12-06",
+      "subject": "feat: close R2.1 identity, English chapters, tool contract and recovery"
+    },
+    {
+      "reference": "60c8df3",
+      "full": "60c8df3582f9cf45a73c099b1322ab6dfaa65578",
+      "date": "2026-12-08",
+      "subject": "feat: unify quality evidence and acquisition admission for R1.3"
+    },
+    {
+      "reference": "f91fe57",
+      "full": "f91fe57f816b0d12054df4deac86eca17da113f9",
+      "date": "2026-12-08",
+      "subject": "feat: converge R1.3.1 N0-N4 admission, whole-book proof and HTML acquisition"
+    },
+    {
+      "reference": "3c2e4ed",
+      "full": "3c2e4ed9df1733fe29ae1c280df9c53613e4489d",
+      "date": "2026-12-09",
+      "subject": "feat: multi-provider search registry, aggregation and 0.68.19 build"
+    },
+    {
+      "reference": "69326eb",
+      "full": "69326eb9f90757e9251ca7068f09d05ede6bd587",
+      "date": "2026-12-09",
+      "subject": "feat: bounded bridge queue, per-site search grants and hint/verified lead classes for 0.68.20"
+    }
+  ],
+  "files": [
+    {
+      "path": "assets/help/features.json",
+      "sha256": "27eb1d9158beaab5237d719cd75a6e30472eee8076e116f9fdc9e2194d6eb634",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "6a47c23b5fba18bd9b14a5f1bfcb3c52a2281923eaba5f7cb4d4e465a31db1c0",
+        "lastCommit": "f0da0a2",
+        "lastSubject": "chore: reconstruct BookFish 0.68.4 baseline from npm artifact and verified local patches"
+      }
+    },
+    {
+      "path": "assets/help/guides/fetch-book.md",
+      "sha256": "354a3ad9627f23db4890f83b52a71c7ed0090fbcea996db2f1cd0e1853063420",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "1f1724920d1cdf1fc4e9cf1a7c95551b0b33dd86344baa16f3fd62bf3dd67a9e",
+        "lastCommit": "f0da0a2",
+        "lastSubject": "chore: reconstruct BookFish 0.68.4 baseline from npm artifact and verified local patches"
+      }
+    },
+    {
+      "path": "assets/help/progress.json",
+      "sha256": "e58375c153806db0f6dafaac7704f089dc04799629b019c54e38ffab1c54df08",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "26775c0e460fedc2648ef683f3168ff4f5c2c991ff53a5ba84fbb8a47e169804",
+        "lastCommit": "f0da0a2",
+        "lastSubject": "chore: reconstruct BookFish 0.68.4 baseline from npm artifact and verified local patches"
+      }
+    },
+    {
+      "path": "describe.json",
+      "sha256": "3bc8887aadeabc0ee472cf929dd816c8cc41adb27b3382362c7d6b7db87afd2f",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "e0d691b78c3a237fcaa21f40d826c36727deb8c16b0a965c5d6fb39227f0cb36",
+        "lastCommit": "d81dd24",
+        "lastSubject": "fix: keep chapter references and license footers out of quality warnings"
+      }
+    },
+    {
+      "path": "lib/import-worker.mjs",
+      "sha256": "7c4899cf3641e726b3c76098e620299bc2704f54116a148727c38bdda43c260e",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "bd6f848f5f59eb4808ddf3bc77234c9bceec68f61e626dd24fc9a7733156fad2",
+        "lastCommit": "d81dd24",
+        "lastSubject": "fix: keep chapter references and license footers out of quality warnings"
+      }
+    },
+    {
+      "path": "lib/zip-worker.mjs",
+      "sha256": "e7130b26ee5749ef65316ff6fe4cf327401eb89f7721b4e5bf45d752e95ae2ab",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "d3e408f60827cf91cb9c6d941198ae517c75d6e763d6fe8ca3e926f920e9b2b2",
+        "lastCommit": "e6bd229",
+        "lastSubject": "feat: integrate WP-4 runtime on 0.68.4 with schema 8, chapter normalization and main-session review"
+      }
+    },
+    {
+      "path": "package.json",
+      "sha256": "4ca195c22267a62ac010811485fa6294b722872536c41e436dc004ebf0c517fd",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "cc8f6f28cf3104445ada8add74e3ff4e7c35d29e624acd0a814882a9ed98312e",
+        "lastCommit": "05691c1",
+        "lastSubject": "feat: automatic chapter continuation and GitHub resolver production path for 0.68.24"
+      }
+    },
+    {
+      "path": "src/ENV_PROMPT.md",
+      "sha256": "ef983b599847de9292a77c43f34b8308dd86aeaf1d92824c84b8b84a5545eebf",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "1af5c069ad153dc0a449c449b6d7b64b70263b5daf6e476dba1a5f5d3d165362",
+        "lastCommit": "b3506e0",
+        "lastSubject": "chore: freeze 0.68.15 working tree for WP-4 R1.3"
+      }
+    },
+    {
+      "path": "src/book-storage.ts",
+      "sha256": "ef86cd43a45232bf4ed7b4fc78a575635a4cd0d6c2f404517a86e20d03b42042",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "a7263444ed9f93bc965a7e407618f6b8ca83829b5735ff335f0130ee05ade1fe",
+        "lastCommit": "f0da0a2",
+        "lastSubject": "chore: reconstruct BookFish 0.68.4 baseline from npm artifact and verified local patches"
+      }
+    },
+    {
+      "path": "src/config.ts",
+      "sha256": "3baa52cfcec246d426f1f936d808d3771eb521c4cbc9f665a4b3710a55ba8b58",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "0963dcffc8f7f43f74ea276a74a7d0e675e25495da52a27d964d2f5d4ece5f96",
+        "lastCommit": "f0da0a2",
+        "lastSubject": "chore: reconstruct BookFish 0.68.4 baseline from npm artifact and verified local patches"
+      }
+    },
+    {
+      "path": "src/definition.ts",
+      "sha256": "1f1f79936b9567fc5a7d4195e4cdfa4b6db52917caccd0992d3e4b6f5f96cd37",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "81426978fa09234454dc7306086fb2389aede805131ca8960bdd2133d08af032",
+        "lastCommit": "c599e08",
+        "lastSubject": "fix: separate completeness facts and harden R1.1 acquisition"
+      }
+    },
+    {
+      "path": "src/import-batches.ts",
+      "sha256": "8f120e0a4870c4d6fcf408e61ad27572b24242cbb0de2b2b1ae80eba01e15e0a",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "825d94889731bfed5dba84932f077257aa4713e3e86440df79273b4ef7290984",
+        "lastCommit": "f0da0a2",
+        "lastSubject": "chore: reconstruct BookFish 0.68.4 baseline from npm artifact and verified local patches"
+      }
+    },
+    {
+      "path": "src/import-job.ts",
+      "sha256": "18fa790931cc02132b0341b776cd3c608073805cbf0e7e663a34871193b427d1",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "d6dc5a56c937b7ceaef8acf3ef35970c4a33c96a34d9ae7a303838eed2df2a24",
+        "lastCommit": "7781562",
+        "lastSubject": "repo: move extension source to repository root"
+      }
+    },
+    {
+      "path": "src/import-worker.ts",
+      "sha256": "075a12effa10f6aeb59b6fbc9df64db448986a71b62dc97f85cc6f91e84f20e8",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "6b96c0bb243e52223cb0210cf09324ddb21fcac62bd91615363fb1e93fe20cae",
+        "lastCommit": "590dee2",
+        "lastSubject": "release: Bookfish 0.60.0 native PDF import"
+      }
+    },
+    {
+      "path": "src/library.ts",
+      "sha256": "df7f457cd56716cb33891f279c69d95a1f3497092a780dadbdaa52cc90ddf7ae",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "b6bf93ca7f2efc020b2a02f81ec5dd41195e893f5c4debcd86609f19f9581f50",
+        "lastCommit": "3c2e4ed",
+        "lastSubject": "feat: multi-provider search registry, aggregation and 0.68.19 build"
+      }
+    },
+    {
+      "path": "src/novel-engine.ts",
+      "sha256": "5b350c52716ded5f8ff53527d64e9bbe2a100f385b8af253444edd072c8b77ce",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "60741351f575cf6f44956fe2b4a1828ce89f5ade306efa7710532ef71e1a624a",
+        "lastCommit": "7781562",
+        "lastSubject": "repo: move extension source to repository root"
+      }
+    },
+    {
+      "path": "src/novel-fetch.ts",
+      "sha256": "c804f9a71390d0ab94d7be603cba94a6af13c4b62f51612ce66d271ffab2977f",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "5d80f1bea08a6b74d2c4219f62696b34a0030981982821917f1932c724477cf2",
+        "lastCommit": "69326eb",
+        "lastSubject": "feat: bounded bridge queue, per-site search grants and hint/verified lead classes for 0.68.20"
+      }
+    },
+    {
+      "path": "src/novel-probe.ts",
+      "sha256": "ce528df5f057b3baeb8104f0601df54e843f8404bbc42aea08e4137bafcbf60a",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "a2770a95bb6022b67d689cfe0295a54f325d75d460c9b1fcd8bfc616847889f1",
+        "lastCommit": "a433d3a",
+        "lastSubject": "feat: close R2.1 identity, English chapters, tool contract and recovery"
+      }
+    },
+    {
+      "path": "src/protocol/review.md",
+      "sha256": "321e41dad4b6576ad8a482155d24911b3a06e1999e7e47ec20afcbf650e8eb9a",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "d58a27c0d2b89087e99609ffc39a88abc8ba7f72a7da2b1b0162314a3ddce4d1",
+        "lastCommit": "f0da0a2",
+        "lastSubject": "chore: reconstruct BookFish 0.68.4 baseline from npm artifact and verified local patches"
+      }
+    },
+    {
+      "path": "src/protocol/selection.md",
+      "sha256": "d700ce356f1e274ff41f61b8ef977fecf9d3c6c58dd498bfa772e3d6ac6e8267",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "596e411030603de5adcbee18ec56b4d1484fe74b412c5ccf57b2ec3c58b2af8b",
+        "lastCommit": "b3506e0",
+        "lastSubject": "chore: freeze 0.68.15 working tree for WP-4 R1.3"
+      }
+    },
+    {
+      "path": "src/selection.ts",
+      "sha256": "c9773edbc4c44ec4bdd65a92055b64b40a31600aeb99201d2180848c16540c2a",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "6e6caaa888a425a57bf5ed18226386f3a9332b119edb5f93052a55942a0aaf8b",
+        "lastCommit": "bc30aca",
+        "lastSubject": "feat: structured GitHub channel and autonomous TXT fallback for 0.68.23"
+      }
+    },
+    {
+      "path": "src/status.ts",
+      "sha256": "c71764c5148695c2a008900a0a18e8f5133d4f596914b824d6c0853d283812bb",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "061b191e9100d724db3a6e89a162ba2d52e1c532ff48f6a0326c68668e613d86",
+        "lastCommit": "f0da0a2",
+        "lastSubject": "chore: reconstruct BookFish 0.68.4 baseline from npm artifact and verified local patches"
+      }
+    },
+    {
+      "path": "src/stream-import.ts",
+      "sha256": "dc0e76ed2b302d1d6086335b86c4aade231d5c97139ca13415bed6a275f012f3",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "f041cc55cbb391ea47cc9371a83c2cc7221d074235a056689a64c5bd2ead61a1",
+        "lastCommit": "b3506e0",
+        "lastSubject": "chore: freeze 0.68.15 working tree for WP-4 R1.3"
+      }
+    },
+    {
+      "path": "src/tool-schemas.ts",
+      "sha256": "847c55000a5955a28d3444b65c84e81257fb7ed48fce33e98f9a7c5dee73656f",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "0f1400bfd2bf025e2d47455fc8f07c176270d161c7060169e118d2c96a9ef41b",
+        "lastCommit": "b3506e0",
+        "lastSubject": "chore: freeze 0.68.15 working tree for WP-4 R1.3"
+      }
+    },
+    {
+      "path": "src/transfers.ts",
+      "sha256": "62072a386998bdb8d56a0c863c4104caaef284dbe68a865f366ab158e308c2e6",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "37f7736b856e6970e543ca8ca5e9f7f0705425f50900807000ae45076d081672",
+        "lastCommit": "f0da0a2",
+        "lastSubject": "chore: reconstruct BookFish 0.68.4 baseline from npm artifact and verified local patches"
+      }
+    },
+    {
+      "path": "src/webui/client.ts",
+      "sha256": "c427bcf0012ab33f33ec38a299e4c0059b12ffc223a2b53024aa5bfb522d4385",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "387b4919d62e8034fdaab84d568df7f712f2767e01b2fff0bc3a0c9c2fa57a74",
+        "lastCommit": "a433d3a",
+        "lastSubject": "feat: close R2.1 identity, English chapters, tool contract and recovery"
+      }
+    },
+    {
+      "path": "src/webui/settings.ts",
+      "sha256": "0a143b330db28e8a9fa730dfbaeb772dc15d3465e190537b12214b2431ccb3e0",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "d88e8656301057a121961643122c3f2631998608c8d464b3db2cd30074424217",
+        "lastCommit": "f0da0a2",
+        "lastSubject": "chore: reconstruct BookFish 0.68.4 baseline from npm artifact and verified local patches"
+      }
+    },
+    {
+      "path": "src/world.ts",
+      "sha256": "fee55e2b316039f12f7ea509abd9171564f78cc0eb0d414a858673146de15750",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "6a7853f9959406a67786185d6d220109078ad04b103228a0a713d5112d8a3893",
+        "lastCommit": "bc30aca",
+        "lastSubject": "feat: structured GitHub channel and autonomous TXT fallback for 0.68.23"
+      }
+    },
+    {
+      "path": "tests/context-budget.test.ts",
+      "sha256": "961b3e62d236417f60e47e2ef673767f2760c532df63255eb89f85e2d120aee3",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "9b1a3af6bba2ef4f3406ff7f1615c833e92713effe223e41a16719a602017229",
+        "lastCommit": "5e4cd49",
+        "lastSubject": "feat(txt): acquire TXT/MD files through a browser and import them leniently"
+      }
+    },
+    {
+      "path": "tests/help-content.test.ts",
+      "sha256": "da70f3092c4feff5b2cb4d492211a6448a07e75ee47774a36505ee56f1299108",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "dff130a1ccc15dba1902f8bd051980cd006672e244171d62d822a3efbe731986",
+        "lastCommit": "a433d3a",
+        "lastSubject": "feat: close R2.1 identity, English chapters, tool contract and recovery"
+      }
+    },
+    {
+      "path": "tests/import-batch-budget.test.ts",
+      "sha256": "80c59a32fb95fefa2b94b5be1be83afb7e6f7e59ac5b0f671938cfcef5161513",
+      "devHead": {
+        "exists": false
+      }
+    },
+    {
+      "path": "tests/import-batch-run.test.ts",
+      "sha256": "c1628bcbbd69c10778517e6f52212cdd276edef290622c8f33fcbf40750097ad",
+      "devHead": {
+        "exists": false
+      }
+    },
+    {
+      "path": "tests/import-job.test.ts",
+      "sha256": "0ff1a163a5328772ecca13ad65aabe86309cd8c57d2c94d3ec420337157f64dc",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "c5c8123a8692c3564cd7af718148fe190407815610f5bb091edc3824b6a56e8b",
+        "lastCommit": "7781562",
+        "lastSubject": "repo: move extension source to repository root"
+      }
+    },
+    {
+      "path": "tests/novel-fetch.test.ts",
+      "sha256": "f7acae6aa2924429e823c8d5a96018b3cf4afcfc6f1d60370867a137260e622f",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "4707251fe7dd8b5ccc0f9f45ad195ae2c0fe16c801f902c8e4f23273a7f7941f",
+        "lastCommit": "69326eb",
+        "lastSubject": "feat: bounded bridge queue, per-site search grants and hint/verified lead classes for 0.68.20"
+      }
+    },
+    {
+      "path": "tests/novel-integrity.test.ts",
+      "sha256": "ba68dbd37e71027e1570eb600572c8d2b9d2964bdc0388cb5c9b4704b37e6ff5",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "ea97a5b0cebf1168d11dcae0d8a98e014825e6d6ca20284ac751c4152fe24ea3",
+        "lastCommit": "e29504d",
+        "lastSubject": "fix: accept issue-5 short entries and make bridge repair idempotent"
+      }
+    },
+    {
+      "path": "tests/novel-volume.test.ts",
+      "sha256": "c341f693d2b062a0c67140a4975bc8b181e676766e3cc71ea0f5fe8b69376974",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "e2223db00f3583f42ed4c42231dcd27dfec1c1f72e9c1de9068b3be9a336c05e",
+        "lastCommit": "1e5fc5a",
+        "lastSubject": "fix(novel): let a long serial survive a single repeated chapter title"
+      }
+    },
+    {
+      "path": "tests/novel-world.test.ts",
+      "sha256": "7aede13955ef2d00fc004d308678a2d08df4b31bea7de2c0d6f111c088b0e5c1",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "bf121232b8fe9a018d21673a23f1b183dc732c116066c973f53dde514bda2f36",
+        "lastCommit": "eabab47",
+        "lastSubject": "fix: accept a reason-less acquisition find"
+      }
+    },
+    {
+      "path": "tests/selection-world.test.ts",
+      "sha256": "7d8176881e4d283a819301c064821c8d9646a11a10cd8a86e6f1e8bf0756ccf4",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "985ff6f7497b91efdf19e3db320872b5c59a872a22964088e2d6e309f811093f",
+        "lastCommit": "7781562",
+        "lastSubject": "repo: move extension source to repository root"
+      }
+    },
+    {
+      "path": "tests/selection.test.ts",
+      "sha256": "01ba2e8b997e4667d67c63608dfcc89685bce12ebd417de618188620835afac4",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "b87b4f1950b41894b7cdb3b12c1aa8eb1acf5aff64a8720cae35fdd8382e0466",
+        "lastCommit": "bc30aca",
+        "lastSubject": "feat: structured GitHub channel and autonomous TXT fallback for 0.68.23"
+      }
+    },
+    {
+      "path": "tests/serial-sync.test.ts",
+      "sha256": "ecc8e3120bea101146789947c84d6bed4723cb1dbd56256cdcd4b62577995eeb",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "707e607a454daea246d638b8d9b13b483b3e95651d8922651d18ad175e5c4b9b",
+        "lastCommit": "7781562",
+        "lastSubject": "repo: move extension source to repository root"
+      }
+    },
+    {
+      "path": "tests/sources.test.ts",
+      "sha256": "ff4b228548384e1f84d93380e7bc41d882ae5a484432cac08ae57fd1ca7c6008",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "3924b287662c7def3b2c71729c44a8e617bae63bfcf6ffc3d484154ce935c41a",
+        "lastCommit": "7781562",
+        "lastSubject": "repo: move extension source to repository root"
+      }
+    },
+    {
+      "path": "tests/storage.test.ts",
+      "sha256": "7bfcfedd6f26b3e2a64caa3e05cdf9ef1f526e9950a1efe7f7f351c2620f8fab",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "3cdaa61b81ce9300c9f69c3d8c922c983ed2f9ae85c4acec232ade71926bcac7",
+        "lastCommit": "7781562",
+        "lastSubject": "repo: move extension source to repository root"
+      }
+    },
+    {
+      "path": "tests/stream-import.test.ts",
+      "sha256": "3378de539e9eef49f86a23f9cc936ab0be3bedf22b0e9a7f7831a53c6d98c933",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "86ec828296642652fa4c516dc29629e2b5ca14b2c07892e41d367688148f73d5",
+        "lastCommit": "2103ef8",
+        "lastSubject": "fix(import): 孤立坏字节不再导致整本文本导入失败"
+      }
+    },
+    {
+      "path": "tests/webui/client.test.ts",
+      "sha256": "cfd9abb97f0b2e945a251302a1f284d2abdc2f5655bf4a1a8da1016963dff9ea",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "0dbd3b1d70f8e4f1817a96dab6bef483a3cec07f4d3b6858a9db1c8b7d91321c",
+        "lastCommit": "a433d3a",
+        "lastSubject": "feat: close R2.1 identity, English chapters, tool contract and recovery"
+      }
+    },
+    {
+      "path": "tests/webui/help.test.ts",
+      "sha256": "000a06dba9feee468c3425636fdc702d902a6ebd1f3da4e1eebba12057692d78",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "4220c7b9911d93f7a6158aa250ce18a3cd502adaef88ca94b8634bb17f36f8aa",
+        "lastCommit": "a433d3a",
+        "lastSubject": "feat: close R2.1 identity, English chapters, tool contract and recovery"
+      }
+    },
+    {
+      "path": "tests/webui/settings.test.ts",
+      "sha256": "20734004e6b940ece46c873b6d54a85e048acd44cdb7665f1419095b110e20d8",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "7f6a046d06bcbae2dcc2bd96c56ecc5874e668347a8c7611fa67dd4dfd73260b",
+        "lastCommit": "a433d3a",
+        "lastSubject": "feat: close R2.1 identity, English chapters, tool contract and recovery"
+      }
+    },
+    {
+      "path": "tests/world.test.ts",
+      "sha256": "97827d61f0e4fe9cf237b02ad177790bb96dc7696fbee2e44c63dc55d1f51532",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "bd01ea660264c1ac0fad068c8ca17a972621aff2667fe086e0a97cefa46d577e",
+        "lastCommit": "c9f24b4",
+        "lastSubject": "Integrate TXT hardening with latest BookFish 0.65.1"
+      }
+    },
+    {
+      "path": "lib/webui-reading-order-29b12eae9e96.js",
+      "sha256": "29b12eae9e96e27aec4c5f272c0cca8c7b444591ac3d7fc08b684c764b4ff08b",
+      "devHead": {
+        "exists": false
+      }
+    },
+    {
+      "path": "src/chapter-heading.ts",
+      "sha256": "d8688215861dc663498c5179876be4496206e47a7a0c03494db4af976afacb5e",
+      "devHead": {
+        "exists": true,
+        "identical": true,
+        "devHeadSha256": "d8688215861dc663498c5179876be4496206e47a7a0c03494db4af976afacb5e",
+        "lastCommit": "c599e08",
+        "lastSubject": "fix: separate completeness facts and harden R1.1 acquisition"
+      }
+    },
+    {
+      "path": "src/novel-text.ts",
+      "sha256": "15359425e33f4774ca6538f10edfe7580eb3c6fedebdeb3bd6e9739ce65fb5e5",
+      "devHead": {
+        "exists": false
+      }
+    },
+    {
+      "path": "src/webui/quality.ts",
+      "sha256": "0bde38dee87ab88359aa90469309805192825870abe9fe6ed6313c9492cb915a",
+      "devHead": {
+        "exists": false
+      }
+    },
+    {
+      "path": "tests/content-integrity-remediation.test.ts",
+      "sha256": "753258fc1b1a19d96e577f5114f80d7c12fa0397ab7d412c25e9335f9d1de444",
+      "devHead": {
+        "exists": true,
+        "identical": true,
+        "devHeadSha256": "753258fc1b1a19d96e577f5114f80d7c12fa0397ab7d412c25e9335f9d1de444",
+        "lastCommit": "40ca8d2",
+        "lastSubject": "feat: host-first cognition calls with soft budget accounting"
+      }
+    },
+    {
+      "path": "tests/content-integrity.test.ts",
+      "sha256": "34d6bd9836c614dbf089c602f1fda4f3a6eb273bb2bb6fc02f5005fbfbccbca5",
+      "devHead": {
+        "exists": true,
+        "identical": true,
+        "devHeadSha256": "34d6bd9836c614dbf089c602f1fda4f3a6eb273bb2bb6fc02f5005fbfbccbca5",
+        "lastCommit": "60c8df3",
+        "lastSubject": "feat: unify quality evidence and acquisition admission for R1.3"
+      }
+    },
+    {
+      "path": "tests/content-processing.test.ts",
+      "sha256": "fbb3257b585a2d1df178d5adda73f005585009644a2a4138eaac30924201ca30",
+      "devHead": {
+        "exists": false
+      }
+    },
+    {
+      "path": "tests/fixtures/legacy-novel-integrity.ts",
+      "sha256": "477cbbf07a55e0f8343b58b8d3f06755c631911efed38aa099e19fdf37c8c53d",
+      "devHead": {
+        "exists": false
+      }
+    },
+    {
+      "path": "tests/integrity-review-queue.test.ts",
+      "sha256": "f641c4f52c1593e11c805727c2cee3cfb6c87625e1119c3d654b0cfb04e13743",
+      "devHead": {
+        "exists": true,
+        "identical": true,
+        "devHeadSha256": "f641c4f52c1593e11c805727c2cee3cfb6c87625e1119c3d654b0cfb04e13743",
+        "lastCommit": "662b5a3",
+        "lastSubject": "feat: add main-session integrity review opportunity and tool"
+      }
+    },
+    {
+      "path": "tests/integrity-review-reliability.test.ts",
+      "sha256": "bdca2def2a8ac32de0032d2bca8d865a6483a1f5d69361748ee777b253b5f8a5",
+      "devHead": {
+        "exists": true,
+        "identical": true,
+        "devHeadSha256": "bdca2def2a8ac32de0032d2bca8d865a6483a1f5d69361748ee777b253b5f8a5",
+        "lastCommit": "fcb6d6c",
+        "lastSubject": "fix: make main-session integrity reviews recoverable and idempotent"
+      }
+    },
+    {
+      "path": "tests/phase1-local-quality.test.ts",
+      "sha256": "15454f18f2c136532e1231981560d6b40712c014b96f12bcca7cc42e27257a4b",
+      "devHead": {
+        "exists": false
+      }
+    },
+    {
+      "path": "tests/phase1-novel-pipeline.test.ts",
+      "sha256": "9a373049f943691ef6d4033af3c5e52c3f983644490bf483e9f328c0955156cb",
+      "devHead": {
+        "exists": false
+      }
+    },
+    {
+      "path": "tests/webui/quality.test.ts",
+      "sha256": "a00774579cec385c7eb529d5e410d02a76714cae94e45b048cde62178d8ef821",
+      "devHead": {
+        "exists": false
+      }
+    },
+    {
+      "path": "src/content-integrity/adapters.ts",
+      "sha256": "f74ea3211367da0a49758e4a1e94b58cf90a6d67babd2f45c182a6757b5d4040",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "6778eb90fb11259d9ec7cf5960111aae8ddc97fe9257886195a5b7937f6deaea",
+        "lastCommit": "60c8df3",
+        "lastSubject": "feat: unify quality evidence and acquisition admission for R1.3"
+      }
+    },
+    {
+      "path": "src/content-integrity/adjudicate.ts",
+      "sha256": "bc6515888056c98ead0cc3bf654f820e303ac9cf1f5f8abb5e408f016d79b3f9",
+      "devHead": {
+        "exists": true,
+        "identical": true,
+        "devHeadSha256": "bc6515888056c98ead0cc3bf654f820e303ac9cf1f5f8abb5e408f016d79b3f9",
+        "lastCommit": "e6bd229",
+        "lastSubject": "feat: integrate WP-4 runtime on 0.68.4 with schema 8, chapter normalization and main-session review"
+      }
+    },
+    {
+      "path": "src/content-integrity/engine.ts",
+      "sha256": "bca9785b8ced9ccafd30b8b1f02ef4e27f28f8cdb4e14f88d574bf1c88a07a6f",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "f06a7f6b00aab3e1973fb3047e8414608f64953083e5c73a52d5a1b24f628c0b",
+        "lastCommit": "3c2e4ed",
+        "lastSubject": "feat: multi-provider search registry, aggregation and 0.68.19 build"
+      }
+    },
+    {
+      "path": "src/content-integrity/failure.ts",
+      "sha256": "efb6f0094aa7c72659b57b16d4b2505ba4846a93ac280ee580d66a8835c40d11",
+      "devHead": {
+        "exists": true,
+        "identical": true,
+        "devHeadSha256": "efb6f0094aa7c72659b57b16d4b2505ba4846a93ac280ee580d66a8835c40d11",
+        "lastCommit": "f91fe57",
+        "lastSubject": "feat: converge R1.3.1 N0-N4 admission, whole-book proof and HTML acquisition"
+      }
+    },
+    {
+      "path": "src/content-integrity/index.ts",
+      "sha256": "fc6d2f8de1cfc5d902a2a36c2df313e0d50c4fcd24a50ac7dcf87078c781267e",
+      "devHead": {
+        "exists": true,
+        "identical": true,
+        "devHeadSha256": "fc6d2f8de1cfc5d902a2a36c2df313e0d50c4fcd24a50ac7dcf87078c781267e",
+        "lastCommit": "e6bd229",
+        "lastSubject": "feat: integrate WP-4 runtime on 0.68.4 with schema 8, chapter normalization and main-session review"
+      }
+    },
+    {
+      "path": "src/content-integrity/model.ts",
+      "sha256": "0802771b0bf825887b8ec7820e9a726d7627421c3bcc3ae3cbb7e6250941ace7",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "6cab81c3518d51ac6747c43f20d28675631cde71fb555c16feb83570ef0948c9",
+        "lastCommit": "3c2e4ed",
+        "lastSubject": "feat: multi-provider search registry, aggregation and 0.68.19 build"
+      }
+    },
+    {
+      "path": "src/content-integrity/review-queue.ts",
+      "sha256": "06f70c2b432453a4993db298b75b3e1562f79070e08cfe70940643fd76f2555a",
+      "devHead": {
+        "exists": true,
+        "identical": true,
+        "devHeadSha256": "06f70c2b432453a4993db298b75b3e1562f79070e08cfe70940643fd76f2555a",
+        "lastCommit": "e6bd229",
+        "lastSubject": "feat: integrate WP-4 runtime on 0.68.4 with schema 8, chapter normalization and main-session review"
+      }
+    },
+    {
+      "path": "src/content-integrity/service.ts",
+      "sha256": "454df7aa964c6b66152006eed1b9d38f4af6e9a1974f7a68985d54e1869c4524",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "7a8e8afbb3f26abb159e753f6a55d31d4b11be5734a12bf6a8d3bddde6366be1",
+        "lastCommit": "e6bd229",
+        "lastSubject": "feat: integrate WP-4 runtime on 0.68.4 with schema 8, chapter normalization and main-session review"
+      }
+    },
+    {
+      "path": "src/content-integrity/store.ts",
+      "sha256": "9577f1d51cdd6f0d009d82ba5596aacd4b5b75888c350b7e40ac9cfe23f5cc6f",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "a7f817946135b77077a0262c7b859756dc44ec08d24b7de0a2d6c5cf113a3dc5",
+        "lastCommit": "e6bd229",
+        "lastSubject": "feat: integrate WP-4 runtime on 0.68.4 with schema 8, chapter normalization and main-session review"
+      }
+    },
+    {
+      "path": "src/content-integrity/verify.ts",
+      "sha256": "1404f832bf6776b37fa1fddc3f94d9708f1f4da61cfbabd90ca833fe1d27ce44",
+      "devHead": {
+        "exists": true,
+        "identical": false,
+        "devHeadSha256": "2de65eb2171be48d50f8c612438865cb08680d5ee1a340ff0d47888445a5277b",
+        "lastCommit": "f91fe57",
+        "lastSubject": "feat: converge R1.3.1 N0-N4 admission, whole-book proof and HTML acquisition"
+      }
+    },
+    {
+      "path": "src/content-processing/admission.ts",
+      "sha256": "66daaada776271f22afefa795da3cd9af5475e942f724a1e3feb37ac4c43bba7",
+      "devHead": {
+        "exists": false
+      }
+    },
+    {
+      "path": "src/content-processing/catalog-identity.ts",
+      "sha256": "ed12dff5941d1da5929a5eb50b58974fd6e64c7bb2d86bef52aa4cfccff21ad7",
+      "devHead": {
+        "exists": false
+      }
+    },
+    {
+      "path": "src/content-processing/index.ts",
+      "sha256": "6b215b7992b6213ba40d4f78a93dc5d4581d14cab78092f8e7108ddd6ae40b91",
+      "devHead": {
+        "exists": false
+      }
+    },
+    {
+      "path": "src/content-processing/quality.ts",
+      "sha256": "7aa83c9aed4e836aa38901aa6da9195ab63b83cb38a21fe221c224aef18316fc",
+      "devHead": {
+        "exists": false
+      }
+    },
+    {
+      "path": "src/content-processing/repair.ts",
+      "sha256": "79d785ec4e04732a20cccdab009b81f74e56c4055e58ac9636771eb731455dcc",
+      "devHead": {
+        "exists": false
+      }
+    },
+    {
+      "path": "src/content-processing/types.ts",
+      "sha256": "54607cf5f3d9a4806138a994784ada61320d522b91a8e20d0a658bf1cc88f124",
+      "devHead": {
+        "exists": false
+      }
+    }
+  ]
+}
