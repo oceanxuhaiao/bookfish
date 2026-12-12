@@ -1,0 +1,254 @@
+{
+  "runtime": "E:\\zcdfy\\Coopanion\\data-c2\\home\\companion\\data\\bookfish\\novel-engine\\versions\\bookfish-runtime-1.12.0-bf1-win32-x64",
+  "queries": [
+    "阿Q正传",
+    "狂人日记",
+    "故乡",
+    "孔乙己",
+    "社戏",
+    "药"
+  ],
+  "publicSources": 8,
+  "privateRulesExposed": false,
+  "results": [
+    {
+      "id": 8,
+      "name": "笔趣阁365",
+      "host": "www.biquge365.net",
+      "search": "PASS",
+      "catalog": "PASS",
+      "body": "PASS",
+      "quality": "PASS",
+      "shelf": "PASS",
+      "resume": "NOT_TESTED",
+      "at": "2026-12-12T13:12:03.058Z",
+      "query": "狂人日记",
+      "candidateCount": 1,
+      "searches": [
+        {
+          "query": "阿Q正传",
+          "candidateCount": 0
+        },
+        {
+          "query": "狂人日记",
+          "candidateCount": 1
+        }
+      ],
+      "catalogChapters": 74,
+      "taskState": "complete",
+      "downloadedChapters": 74,
+      "integrity": {
+        "reportId": "uci-cc90bd9e53e6dcb2-74-31f8a72267b2",
+        "state": "N2_UNCERTAIN",
+        "rulesVersion": "uci-r1.2",
+        "createdAt": "2026-12-12T13:13:16.140Z",
+        "units": 74,
+        "anomalies": 1,
+        "anomalyTypes": {
+          "truncated_tail": 1
+        },
+        "adjudicated": 0,
+        "adjudicationInvalid": 0,
+        "unexplained": 1,
+        "completeBook": false,
+        "completeBookStatus": "UNVERIFIED",
+        "tokens": {
+          "model": null,
+          "calls": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "estimated": false,
+          "exceeded": false
+        },
+        "wholeWorkScanned": true,
+        "unitsScanned": 74,
+        "reportTruncated": false,
+        "reportPath": "uci-cc90bd9e53e6dcb2-74-31f8a72267b2.json",
+        "reportSha256": "31f8a72267b2310ac2e574daf993b6987b899dc2b45e356d3ea807cfcb9bda6e"
+      },
+      "partial": false,
+      "books": [
+        {
+          "key": "2e275555572f466dbc193012cb6e30f3223a9f624ffb5116c5f5f631caac5d4f:6c5181fcca5173543f193634249cb998b646370e6f75a2c8a717260b930774a1",
+          "title": "狂人日记",
+          "confirmedChars": 0,
+          "integrity": {
+            "reportId": "uci-cc90bd9e53e6dcb2-74-31f8a72267b2",
+            "state": "N2_UNCERTAIN",
+            "rulesVersion": "uci-r1.2",
+            "createdAt": "2026-12-12T13:13:16.140Z",
+            "units": 74,
+            "anomalies": 1,
+            "anomalyTypes": {
+              "truncated_tail": 1
+            },
+            "adjudicated": 0,
+            "adjudicationInvalid": 0,
+            "unexplained": 1,
+            "completeBook": false,
+            "completeBookStatus": "UNVERIFIED",
+            "tokens": {
+              "model": null,
+              "calls": 0,
+              "inputTokens": 0,
+              "outputTokens": 0,
+              "estimated": false,
+              "exceeded": false
+            },
+            "wholeWorkScanned": true,
+            "unitsScanned": 74,
+            "reportTruncated": false,
+            "reportPath": "uci-cc90bd9e53e6dcb2-74-31f8a72267b2.json",
+            "reportSha256": "31f8a72267b2310ac2e574daf993b6987b899dc2b45e356d3ea807cfcb9bda6e"
+          },
+          "completeness": {
+            "state": "N2_UNCERTAIN",
+            "completeBookStatus": "UNVERIFIED",
+            "completeBook": false,
+            "partial": false
+          }
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "id": 11,
+      "name": "少年小说网",
+      "host": "www.snxsw.com",
+      "search": "PASS",
+      "catalog": "BLOCKED",
+      "body": "NOT_TESTED",
+      "quality": "NOT_TESTED",
+      "shelf": "NOT_TESTED",
+      "resume": "NOT_TESTED",
+      "at": "2026-12-12T13:12:39.065Z",
+      "query": "药",
+      "candidateCount": 30,
+      "searches": [
+        {
+          "query": "阿Q正传",
+          "candidateCount": 0
+        },
+        {
+          "query": "狂人日记",
+          "candidateCount": 0
+        },
+        {
+          "query": "故乡",
+          "candidateCount": 0
+        },
+        {
+          "query": "孔乙己",
+          "candidateCount": 0
+        },
+        {
+          "query": "社戏",
+          "candidateCount": 0
+        },
+        {
+          "query": "药",
+          "candidateCount": 30
+        }
+      ],
+      "catalogChapters": 0,
+      "status": "BLOCKED",
+      "reason": "Error: No catalog or real test short-book bound exceeded"
+    },
+    {
+      "id": 12,
+      "name": "新笔趣阁小说网",
+      "host": "www.xbiquge.info",
+      "search": "PASS",
+      "catalog": "PASS",
+      "body": "PASS",
+      "quality": "PASS",
+      "shelf": "PASS",
+      "resume": "NOT_TESTED",
+      "at": "2026-12-12T13:12:04.489Z",
+      "query": "阿Q正传",
+      "candidateCount": 1,
+      "searches": [
+        {
+          "query": "阿Q正传",
+          "candidateCount": 1
+        }
+      ],
+      "catalogChapters": 9,
+      "taskState": "complete",
+      "downloadedChapters": 9,
+      "integrity": {
+        "reportId": "uci-9c55250b8b62c026-8-241525efb648",
+        "state": "N3_CONFIRMED_PARTIAL",
+        "rulesVersion": "uci-r1.2",
+        "createdAt": "2026-12-12T13:12:37.485Z",
+        "units": 8,
+        "anomalies": 1,
+        "anomalyTypes": {
+          "page_marker": 1
+        },
+        "adjudicated": 0,
+        "adjudicationInvalid": 0,
+        "unexplained": 1,
+        "completeBook": false,
+        "completeBookStatus": "CONFIRMED_INCOMPLETE",
+        "tokens": {
+          "model": null,
+          "calls": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "estimated": false,
+          "exceeded": false
+        },
+        "wholeWorkScanned": true,
+        "unitsScanned": 8,
+        "reportTruncated": false,
+        "reportPath": "uci-9c55250b8b62c026-8-241525efb648.json",
+        "reportSha256": "241525efb6482eb888a2f29c2bb295499e44c5c222f91d9405a90f1445552d4c"
+      },
+      "partial": true,
+      "books": [
+        {
+          "key": "153e6864c4e28658f8722b9cfbb39b6e2a292ad51ab7e505f7801f632ee07984:dfae53e256e88eb92523f6f5e4afac6fb030ca5bd4ec197be08dc5d6a72833c4",
+          "title": "阿Q正传",
+          "confirmedChars": 0,
+          "integrity": {
+            "reportId": "uci-9c55250b8b62c026-8-241525efb648",
+            "state": "N3_CONFIRMED_PARTIAL",
+            "rulesVersion": "uci-r1.2",
+            "createdAt": "2026-12-12T13:12:37.485Z",
+            "units": 8,
+            "anomalies": 1,
+            "anomalyTypes": {
+              "page_marker": 1
+            },
+            "adjudicated": 0,
+            "adjudicationInvalid": 0,
+            "unexplained": 1,
+            "completeBook": false,
+            "completeBookStatus": "CONFIRMED_INCOMPLETE",
+            "tokens": {
+              "model": null,
+              "calls": 0,
+              "inputTokens": 0,
+              "outputTokens": 0,
+              "estimated": false,
+              "exceeded": false
+            },
+            "wholeWorkScanned": true,
+            "unitsScanned": 8,
+            "reportTruncated": false,
+            "reportPath": "uci-9c55250b8b62c026-8-241525efb648.json",
+            "reportSha256": "241525efb6482eb888a2f29c2bb295499e44c5c222f91d9405a90f1445552d4c"
+          },
+          "completeness": {
+            "state": "N3_CONFIRMED_PARTIAL",
+            "completeBookStatus": "CONFIRMED_INCOMPLETE",
+            "completeBook": false,
+            "partial": true
+          }
+        }
+      ],
+      "status": "PASS"
+    }
+  ]
+}

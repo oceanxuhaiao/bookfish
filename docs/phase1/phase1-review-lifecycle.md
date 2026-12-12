@@ -26,6 +26,7 @@
   - `onIntegrityEventsSettled` 区分 delivered/discarded，失败不会静默删除案件。
   - `bookfish_review` 的 `integrity` action：无 `reviewId` 列表；有 `reviewId` 读取；有 `payload` 提交。
 - `src/webui/quality.ts` 与书架面板：显示 N0–N4、完整性三态、审查范围、待复核/已裁定数量、报告 ID。
+  - **Phase 1.1 审计更正：** Phase 1 实际 `renderQuality()` 只展示状态、三态、范围、缺失证据和报告 ID，没有展示复核队列数量与异常证据详情。该描述不准确；Phase 1.1 已补齐并增加 UI 测试。
 
 ## 失败与超时
 

@@ -1,0 +1,9 @@
+ describe.json        |  72 ++-------------
+ src/ENV_PROMPT.md    |   1 -
+ src/config.ts        |  69 +-------------
+ src/library.ts       | 182 +++++++++++++++++++++++--------------
+ src/stream-import.ts |   6 +-
+ src/tool-schemas.ts  |   8 +-
+ src/world.ts         | 252 +++++++++++++++++++++++++++++----------------------
+ tests/world.test.ts  |  24 ++++-
+ 8 files changed, 296 insertions(+), 318 deletions(-)

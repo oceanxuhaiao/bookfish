@@ -1,0 +1,28 @@
+{
+  "pid": 42668,
+  "processes": [
+    {
+      "ProcessId": 42668,
+      "ParentProcessId": 45408,
+      "Name": "node.exe",
+      "CommandLine": "\"C:\\Program Files\\nodejs\\node.exe\" --import file:///E:/zcdfy/Coopanion/resources/app/node_modules/tsx/dist/loader.mjs E:\\zcdfy\\Coopanion\\resources\\app\\core\\boot.ts"
+    },
+    {
+      "ProcessId": 45028,
+      "ParentProcessId": 42668,
+      "Name": "conhost.exe",
+      "CommandLine": "\\??\\C:\\Windows\\system32\\conhost.exe 0x4"
+    },
+    {
+      "ProcessId": 37464,
+      "ParentProcessId": 42668,
+      "Name": "esbuild.exe",
+      "CommandLine": "E:\\zcdfy\\Coopanion\\resources\\app\\node_modules\\@esbuild\\win32-x64\\esbuild.exe --service=0.28.2 --ping"
+    }
+  ],
+  "sockets": [
+    "  TCP    127.0.0.1:54179        0.0.0.0:0              LISTENING       42668",
+    "  TCP    127.0.0.1:54179        127.0.0.1:54198        ESTABLISHED     42668",
+    "  TCP    127.0.0.1:54179        127.0.0.1:54200        ESTABLISHED     42668"
+  ]
+}

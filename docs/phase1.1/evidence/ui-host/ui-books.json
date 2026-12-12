@@ -1,0 +1,144 @@
+[
+  {
+    "title": "ui-N0.txt",
+    "integrity": {
+      "reportId": "uci-56c04770840c84c0-3-528041414fe1",
+      "state": "N0_NORMAL",
+      "rulesVersion": "uci-r1.2",
+      "createdAt": "2026-12-12T13:20:24.394Z",
+      "units": 3,
+      "anomalies": 0,
+      "anomalyTypes": {},
+      "adjudicated": 0,
+      "adjudicationInvalid": 0,
+      "unexplained": 0,
+      "completeBook": false,
+      "completeBookStatus": "UNVERIFIED",
+      "tokens": {
+        "model": "host.main_session",
+        "calls": 0,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "estimated": false,
+        "exceeded": false,
+        "usageAvailable": false,
+        "modelRoute": "host.main_session",
+        "usageScope": "UNKNOWN",
+        "usageSource": "unavailable",
+        "note": "main_session_usage_not_exposed"
+      },
+      "wholeWorkScanned": true,
+      "unitsScanned": 3,
+      "reportTruncated": false,
+      "reportPath": "uci-56c04770840c84c0-3-528041414fe1.json",
+      "reportSha256": "528041414fe136bf963b59521c0ba364c1db80a649401951939c6deba5fea610",
+      "reviewPending": 0,
+      "reviewApplied": 0,
+      "reviewManual": 0,
+      "reviewTotal": 0
+    },
+    "completeness": {
+      "state": "N0_NORMAL",
+      "completeBookStatus": "UNVERIFIED",
+      "completeBook": false,
+      "partial": false
+    }
+  },
+  {
+    "title": "ui-N2.txt",
+    "integrity": {
+      "reportId": "uci-3335386c6448b281-3-1cd590772271",
+      "state": "N2_UNCERTAIN",
+      "rulesVersion": "uci-r1.2",
+      "createdAt": "2026-12-12T13:20:24.956Z",
+      "units": 3,
+      "anomalies": 2,
+      "anomalyTypes": {
+        "duplicate_chapter_number": 1,
+        "missing_chapter_number": 1
+      },
+      "adjudicated": 0,
+      "adjudicationInvalid": 0,
+      "unexplained": 2,
+      "completeBook": false,
+      "completeBookStatus": "UNVERIFIED",
+      "tokens": {
+        "model": "host.main_session",
+        "calls": 0,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "estimated": false,
+        "exceeded": false,
+        "usageAvailable": false,
+        "modelRoute": "host.main_session",
+        "usageScope": "UNKNOWN",
+        "usageSource": "unavailable",
+        "note": "main_session_usage_not_exposed"
+      },
+      "wholeWorkScanned": true,
+      "unitsScanned": 3,
+      "reportTruncated": false,
+      "reportPath": "uci-3335386c6448b281-3-1cd590772271.json",
+      "reportSha256": "1cd590772271710298a2037e0725e53029ef5eed998e79f0d899d83442fc6829",
+      "reviewPending": 2,
+      "reviewApplied": 0,
+      "reviewManual": 0,
+      "reviewTotal": 2,
+      "reviewStatus": "pending",
+      "reviewUpdatedAt": "2026-12-12T13:20:24.959Z"
+    },
+    "completeness": {
+      "state": "N2_UNCERTAIN",
+      "completeBookStatus": "UNVERIFIED",
+      "completeBook": false,
+      "partial": false
+    }
+  },
+  {
+    "title": "ui-N3.txt",
+    "integrity": {
+      "reportId": "uci-d1596bc870d3a684-3-979fec2b39db",
+      "state": "N3_CONFIRMED_PARTIAL",
+      "rulesVersion": "uci-r1.2",
+      "createdAt": "2026-12-12T13:20:25.465Z",
+      "units": 3,
+      "anomalies": 1,
+      "anomalyTypes": {
+        "duplicate_body": 1
+      },
+      "adjudicated": 0,
+      "adjudicationInvalid": 0,
+      "unexplained": 1,
+      "completeBook": false,
+      "completeBookStatus": "CONFIRMED_INCOMPLETE",
+      "tokens": {
+        "model": "host.main_session",
+        "calls": 0,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "estimated": false,
+        "exceeded": false,
+        "usageAvailable": false,
+        "modelRoute": "host.main_session",
+        "usageScope": "UNKNOWN",
+        "usageSource": "unavailable",
+        "note": "main_session_usage_not_exposed"
+      },
+      "wholeWorkScanned": true,
+      "unitsScanned": 3,
+      "reportTruncated": false,
+      "reportPath": "uci-d1596bc870d3a684-3-979fec2b39db.json",
+      "reportSha256": "979fec2b39dbf01f750feb301db015892ad1dcf19854d20a0228dafad67309d5",
+      "reviewPending": 0,
+      "reviewApplied": 0,
+      "reviewManual": 0,
+      "reviewTotal": 0
+    },
+    "completeness": {
+      "state": "N3_CONFIRMED_PARTIAL",
+      "completeBookStatus": "CONFIRMED_INCOMPLETE",
+      "completeBook": false,
+      "partial": true
+    }
+  }
+]

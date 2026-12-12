@@ -1,0 +1,73 @@
+Phase 1.1 isolated Coopanion WebUI — actual browser observation
+URL: http://127.0.0.1:64496/#/provider/world%3Abookfish/shelf
+Browser: Workspace Browser (real page, not jsdom)
+
+Shelf:
+ui-N3.txt 测试夹具 本地导入 未开始
+ui-N2.txt 测试夹具 本地导入 未开始
+ui-N0.txt 测试夹具 本地导入 未开始
+
+N3 detail after expanding "内容质量与完整性":
+内容质量与完整性 · N3_CONFIRMED_PARTIAL
+N3_CONFIRMED_PARTIAL · 已确认存在内容缺陷，按可读残本处理
+完整性
+结论：已确认不完整
+审查范围：本次提供的全部正文；已扫描单元 3
+目录验证：未验证
+正文一一覆盖：未验证
+版本一致：未验证
+独立来源完整对照：未验证
+目录指纹匹配：未验证
+声明总数匹配：未验证
+无未解释冲突：未验证
+缺少证据：no_catalog、body_coverage_not_verified、version_consistency_not_proven、catalog_fingerprint_not_matched、declared_total_not_verified、no_external_crosscheck
+异常与复核
+异常总数：1；已裁定：0；无效裁定：0；未解释：1
+分类：章节正文重复×1
+复核队列：待处理 0；已应用 0；需人工 0；状态 unknown
+查看异常与证据
+来源与报告
+来源：manual_import · local_worker
+身份：未提供独立身份确认。
+审查时间：2026-12-12T13:20:25.465Z；规则版本：uci-r1.2
+报告 ID：uci-d1596bc870d3a684-3-979fec2b39db
+质量审查不代表已经阅读，不改变阅读进度。
+
+N2 detail after expanding "内容质量与完整性":
+内容质量与完整性 · N2_UNCERTAIN
+N2_UNCERTAIN · 存在疑似异常，等待复核
+完整性
+结论：尚未证实
+审查范围：本次提供的全部正文；已扫描单元 3
+目录验证：未验证
+正文一一覆盖：未验证
+版本一致：未验证
+独立来源完整对照：未验证
+目录指纹匹配：未验证
+声明总数匹配：未验证
+无未解释冲突：未验证
+缺少证据：no_catalog、body_coverage_not_verified、version_consistency_not_proven、catalog_fingerprint_not_matched、declared_total_not_verified、no_external_crosscheck
+异常与复核
+异常总数：2；已裁定：0；无效裁定：0；未解释：2
+分类：章节编号重复×1；疑似缺章×1
+复核队列：待处理 2；已应用 0；需人工 0；状态 pending；更新 2026-12-12T13:20:24.959Z
+查看异常与证据
+来源与报告
+来源：manual_import · local_worker
+身份：未提供独立身份确认。
+审查时间：2026-12-12T13:20:24.956Z；规则版本：uci-r1.2
+报告 ID：uci-3335386c6448b281-3-1cd590772271
+
+N2 expanded anomaly evidence:
+查看异常与证据
+章节编号重复 · suspected · unexplained
+第1章在同一卷出现多次
+ev1 · title · structural · 第一章 初见
+ev2 · title · structural · 第一章 另一版
+疑似缺章 · suspected · unexplained
+卷 __unresolved 缺少编号 2（共 1 个）；前后章节已附上，不能仅凭编号跳号认定正文缺失
+ev3 · sequence · structural · missing=2
+ev4 · title · structural · 第一章 另一版
+ev5 · title · structural · 第三章 归途
+
+Note: N0 and N3 books were imported; N0 completeness remains UNVERIFIED. N2 review counts came from the real persisted queue. No full book text was rendered in the quality panel.

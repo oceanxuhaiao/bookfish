@@ -1,0 +1,5338 @@
+{
+  "generatedAt": "2026-12-12T13:29:04.015Z",
+  "methodology": "Actual esbuild bundle metafiles, matching production package externalization; AST type-only references listed separately. Ordinary WebUI/DOM use is permitted. External npm/node dependencies are enumerated, not falsely claimed to be bundled.",
+  "verdict": "PASS",
+  "closures": [
+    {
+      "name": "main",
+      "entry": "src/index.ts",
+      "verdict": "PASS",
+      "runtimeInputs": [
+        {
+          "file": "src/biquge.ts",
+          "bytes": 9830,
+          "sha256": "b4bb8f47a121055c0167e0b198634c31893a35d92499f841f7b102f7bade5312"
+        },
+        {
+          "file": "src/book-storage.ts",
+          "bytes": 20457,
+          "sha256": "ef86cd43a45232bf4ed7b4fc78a575635a4cd0d6c2f404517a86e20d03b42042"
+        },
+        {
+          "file": "src/books.ts",
+          "bytes": 4580,
+          "sha256": "ae1d873b77eec30874cea526f84cfff471575c7de8021b4e374cc3f4bddbe6b1"
+        },
+        {
+          "file": "src/chapter-heading.ts",
+          "bytes": 8751,
+          "sha256": "e9f566110a70f214db4a5680a3b1655f1fe0902e77eb3274289dcea2633a9c2c"
+        },
+        {
+          "file": "src/config.ts",
+          "bytes": 19235,
+          "sha256": "3baa52cfcec246d426f1f936d808d3771eb521c4cbc9f665a4b3710a55ba8b58"
+        },
+        {
+          "file": "src/content-integrity/adapters.ts",
+          "bytes": 12189,
+          "sha256": "16d879a38e00809a28efe19d448693c2a85b0e19cd35e0c5592e71cbc679e16e"
+        },
+        {
+          "file": "src/content-integrity/adjudicate.ts",
+          "bytes": 21282,
+          "sha256": "80e8c60b639a4a315af471296cbd3e878cfc30ab096a8c1fff8c28c3410d37fa"
+        },
+        {
+          "file": "src/content-integrity/engine.ts",
+          "bytes": 55769,
+          "sha256": "7cb36873f99ba6a8a5d8a1d827254ea3d2ae6f9501beb82f2c431e19a0158a6a"
+        },
+        {
+          "file": "src/content-integrity/failure.ts",
+          "bytes": 2214,
+          "sha256": "7468771bf500d3ed7e50af4a5d7dce47e94bfc2243a98683519da71ab495bf0a"
+        },
+        {
+          "file": "src/content-integrity/model.ts",
+          "bytes": 19169,
+          "sha256": "09273ba06fe3c6c92462fcc111da56cdc4c163be2844b081622c340735bd033c"
+        },
+        {
+          "file": "src/content-integrity/review-queue.ts",
+          "bytes": 27519,
+          "sha256": "41c253b2b292cee47fba07a28ce28578c01ee6993cb79c1248f7ce950eaf3948"
+        },
+        {
+          "file": "src/content-integrity/service.ts",
+          "bytes": 5432,
+          "sha256": "fd4fdbcdcaa89df56f923f4f1d1c024ea9edd255a7f3766566ebce4f75c8cf18"
+        },
+        {
+          "file": "src/content-integrity/store.ts",
+          "bytes": 2869,
+          "sha256": "e9afece65eacadcd2c8cdf17fcf1aa2675d2691179aa66a73f0e10963b4cfda1"
+        },
+        {
+          "file": "src/content-integrity/verify.ts",
+          "bytes": 20472,
+          "sha256": "ad402a2adfe6e4589e6d88cbf68521395af7207111af2478460335afbf124032"
+        },
+        {
+          "file": "src/content-processing/admission.ts",
+          "bytes": 4125,
+          "sha256": "a50746b6f7765894ac1d6c3d34a72eda8f722cacab75648c49e6307354d9b086"
+        },
+        {
+          "file": "src/content-processing/catalog-identity.ts",
+          "bytes": 35031,
+          "sha256": "ed12dff5941d1da5929a5eb50b58974fd6e64c7bb2d86bef52aa4cfccff21ad7"
+        },
+        {
+          "file": "src/content-processing/index.ts",
+          "bytes": 1419,
+          "sha256": "ca79c354999fcb27399759927160c693d7e06405bda693ed6c3aa6c81ac38aba"
+        },
+        {
+          "file": "src/content-processing/quality.ts",
+          "bytes": 14403,
+          "sha256": "7aa83c9aed4e836aa38901aa6da9195ab63b83cb38a21fe221c224aef18316fc"
+        },
+        {
+          "file": "src/content-processing/repair.ts",
+          "bytes": 11433,
+          "sha256": "79d785ec4e04732a20cccdab009b81f74e56c4055e58ac9636771eb731455dcc"
+        },
+        {
+          "file": "src/definition.ts",
+          "bytes": 6262,
+          "sha256": "1f1f79936b9567fc5a7d4195e4cdfa4b6db52917caccd0992d3e4b6f5f96cd37"
+        },
+        {
+          "file": "src/discussions.ts",
+          "bytes": 6857,
+          "sha256": "1f36964e08914d0476d17008bedb8952546bb1cc2b1549a35890a1965f62ca5b"
+        },
+        {
+          "file": "src/help-center.ts",
+          "bytes": 8654,
+          "sha256": "1687824b062cbe8f76ff798f89d80b1532a04b5885e828667a481d7b1e63507a"
+        },
+        {
+          "file": "src/help-content.ts",
+          "bytes": 19538,
+          "sha256": "506985afec726cf77f43652fc9d7d84c391c743e4fa4d69e6d40159ed0c02f10"
+        },
+        {
+          "file": "src/help-online.ts",
+          "bytes": 310,
+          "sha256": "086f969080c257c8566a7c7d69a9d510f7a6ba862881b3efd05258252e1355bc"
+        },
+        {
+          "file": "src/help-store.ts",
+          "bytes": 10854,
+          "sha256": "2aad361fbfc5a28dbd05db1ceac07b52b28fb53e7bd4392603cddcee53773b5f"
+        },
+        {
+          "file": "src/history.ts",
+          "bytes": 21826,
+          "sha256": "f68e5134fed0a77334a257fe5d092bbc9851f9567467297ed65a4b7455f1e233"
+        },
+        {
+          "file": "src/import-batch.ts",
+          "bytes": 43185,
+          "sha256": "9e4b34c10e1e36209951bb5f749ba826033a1d8f4359a65358e5e8ba1fc22b33"
+        },
+        {
+          "file": "src/import-batches.ts",
+          "bytes": 77703,
+          "sha256": "8f120e0a4870c4d6fcf408e61ad27572b24242cbb0de2b2b1ae80eba01e15e0a"
+        },
+        {
+          "file": "src/import-job.ts",
+          "bytes": 4603,
+          "sha256": "18fa790931cc02132b0341b776cd3c608073805cbf0e7e663a34871193b427d1"
+        },
+        {
+          "file": "src/import-metadata.ts",
+          "bytes": 1103,
+          "sha256": "3e976b986d05b3715d1a91eff1176050e83a3f3ee42ff3adaa190bdc11358b26"
+        },
+        {
+          "file": "src/index.ts",
+          "bytes": 152,
+          "sha256": "5fd94263e3175223d1980882690fd02e955aa17e82a1f24d936ba019e0cce882"
+        },
+        {
+          "file": "src/journal-browse.ts",
+          "bytes": 8763,
+          "sha256": "8e84ffb9703dbf66de13cc4817369186d6120a5d94dcf59ab9ea0719260ae30d"
+        },
+        {
+          "file": "src/journal.ts",
+          "bytes": 13691,
+          "sha256": "758b061c5a8d896f1c5bcda15507eec8f8f33cd1f81ce5a4b489654aa563e910"
+        },
+        {
+          "file": "src/library.ts",
+          "bytes": 150990,
+          "sha256": "a43ce3517e1d7b9a6ce2de419b61ece24b3b04fa6427fcafaa910db4bde11f46"
+        },
+        {
+          "file": "src/novel-engine.ts",
+          "bytes": 19217,
+          "sha256": "367a1cfc6a23b62ba6551760a02515beac9f81d6421f1b4218fe4f7ed595d99b"
+        },
+        {
+          "file": "src/novel-fetch.ts",
+          "bytes": 57419,
+          "sha256": "45487df6c2e46b9a279e2f3437b29658f4c10365346f2575dcd0a34d710757dc"
+        },
+        {
+          "file": "src/novel-match.ts",
+          "bytes": 4386,
+          "sha256": "83fc7bb44863d5948b9acafa721e6be2be9f7432a0b6dda7abeabca0d449926c"
+        },
+        {
+          "file": "src/novel-probe.ts",
+          "bytes": 8628,
+          "sha256": "ce528df5f057b3baeb8104f0601df54e843f8404bbc42aea08e4137bafcbf60a"
+        },
+        {
+          "file": "src/novel-runtime/archive.ts",
+          "bytes": 4757,
+          "sha256": "1f3d104ce7d678cb5f3f667e18c0cf6405c9fb10c16063dd32ee4d6aa556bca4"
+        },
+        {
+          "file": "src/novel-runtime/builtin-manifest.ts",
+          "bytes": 58556,
+          "sha256": "0aa4f0d1ce8c6ac23da4a0dc429c12d6f25856239f60921682c8f47683c953a5"
+        },
+        {
+          "file": "src/novel-runtime/download.ts",
+          "bytes": 8650,
+          "sha256": "0c356c698e3c2982f51b1309e04de02b059a24a5eea3a07986e3a1d170acc779"
+        },
+        {
+          "file": "src/novel-runtime/manager.ts",
+          "bytes": 43652,
+          "sha256": "74eb763bd33b25919a60682357545bdf614612bc1f5402fc236ff98efa243dc7"
+        },
+        {
+          "file": "src/novel-runtime/manifest.ts",
+          "bytes": 8635,
+          "sha256": "093531b23b65702a25c958915b3053116fdb3176c0c6534f576b0099c482116c"
+        },
+        {
+          "file": "src/novel-runtime/probe.ts",
+          "bytes": 8959,
+          "sha256": "2b1e4e4133e0141c797fc25df5ab4c4af82bc8495e6ffee26a4fb78a0484d2f6"
+        },
+        {
+          "file": "src/novel-runtime/storage.ts",
+          "bytes": 3106,
+          "sha256": "90821cbfead4924d6a01a6a38106c61f5bab4dbe9cacb57ef16d2ebed82657a3"
+        },
+        {
+          "file": "src/novel-runtime/types.ts",
+          "bytes": 4797,
+          "sha256": "4e8ebeaeacf5881f1ff533b062a16c7d6c364809c84d91792d4c5c28c70be3b3"
+        },
+        {
+          "file": "src/novel-runtime/update.ts",
+          "bytes": 4189,
+          "sha256": "833bc4fcb13b61eb29cc02c42b6e95bde555101861574efd654a96a80f474642"
+        },
+        {
+          "file": "src/novel-runtime/upload.ts",
+          "bytes": 4854,
+          "sha256": "c0cd61126e2c986c1ad64dade40631a6f010191a6f99e9e1400cd98151e66539"
+        },
+        {
+          "file": "src/novel-sources.ts",
+          "bytes": 2842,
+          "sha256": "c558b6ff5b5bcd9af09ef0e59a2c8dab0ee58305051806f601c1ff52aca1f72c"
+        },
+        {
+          "file": "src/novel-text.ts",
+          "bytes": 4927,
+          "sha256": "c4333e5cc09fe49d168d692ac03dde78ece478740b0803e17e7b80b75e6a477e"
+        },
+        {
+          "file": "src/paged-book.ts",
+          "bytes": 18568,
+          "sha256": "9e758761030de6b8b998953b10e6e742786a3cb3407d312495bef9dac36a4841"
+        },
+        {
+          "file": "src/plan-coordinator.ts",
+          "bytes": 3457,
+          "sha256": "5d8ce5376b5e475638a58f80d9ccb8c85b793ec6bcdd199e9031a6d466e0c5b4"
+        },
+        {
+          "file": "src/process-identity.ts",
+          "bytes": 2904,
+          "sha256": "7062901d1c843539ed378ed840128eb2e09ecf5f2a6fc592bc0588d4cfb8c07c"
+        },
+        {
+          "file": "src/protocols.ts",
+          "bytes": 673,
+          "sha256": "3ccd37dec14801b92e1b78b5f643cc845edd839f52c7bf6aca19e6268280b82e"
+        },
+        {
+          "file": "src/reading-plan.ts",
+          "bytes": 28878,
+          "sha256": "251d44348b4c04c2ebc77030b7419ff1987546afc30658f44ae5a4ab81ece54b"
+        },
+        {
+          "file": "src/remote-books.ts",
+          "bytes": 12735,
+          "sha256": "b6358bb3b8bf317b8b279e4dd08e66419d9b700bca35ccc26c4904b16fdf247d"
+        },
+        {
+          "file": "src/retrieval.ts",
+          "bytes": 16768,
+          "sha256": "9e476f410e01f1cc7a783d8051b6a2e84cd71d65e1b5a48fb6c9526810209a85"
+        },
+        {
+          "file": "src/review-flow.ts",
+          "bytes": 3669,
+          "sha256": "16a1e2bb085de1ba6449decb2a28e532269080f262ef4314e59e9979eeeeb472"
+        },
+        {
+          "file": "src/reviews.ts",
+          "bytes": 27678,
+          "sha256": "a71aaf2ce0931a74a3f01276b2d21b543d1249ce105809ac7dbcec30b131488e"
+        },
+        {
+          "file": "src/routine.ts",
+          "bytes": 1469,
+          "sha256": "10b42242daa06dd2c1ae62b6497659388edc6679c378008af732f346112b28cf"
+        },
+        {
+          "file": "src/scheduler.ts",
+          "bytes": 36664,
+          "sha256": "fcc5210ef67333d5878d490ba8325390f2c524790f9e40944007da73df4c0345"
+        },
+        {
+          "file": "src/selection-types.ts",
+          "bytes": 13546,
+          "sha256": "917d8a75db55959998e139e3d0817bb6296350b134a9dbfa180be6cb687ed803"
+        },
+        {
+          "file": "src/selection.ts",
+          "bytes": 52515,
+          "sha256": "c9773edbc4c44ec4bdd65a92055b64b40a31600aeb99201d2180848c16540c2a"
+        },
+        {
+          "file": "src/serial-adapter.ts",
+          "bytes": 2840,
+          "sha256": "d0431af42fa093124a651da3d2211b2e9f88ebe21472f92feebfa238851aa4fd"
+        },
+        {
+          "file": "src/serial-scheduler.ts",
+          "bytes": 2446,
+          "sha256": "8302d99d95051d60d51660662dd7db2297147e4af515af9ba7383d09dbc482fc"
+        },
+        {
+          "file": "src/serial-sync.ts",
+          "bytes": 20078,
+          "sha256": "407677966a7bd25c105849fb9c594188ff25d6578b697cc704386637f9c4daaf"
+        },
+        {
+          "file": "src/serial-types.ts",
+          "bytes": 14610,
+          "sha256": "ad90f4cf877a687963d3f55356ac27abbbdff132315b8881301b0bc56e77a1ef"
+        },
+        {
+          "file": "src/sharing.ts",
+          "bytes": 18334,
+          "sha256": "95ffc3a232a77a078ec3b1fe94115a5bcd04a44a2d5b17b9dd83b0164ee5951b"
+        },
+        {
+          "file": "src/source-http.ts",
+          "bytes": 8316,
+          "sha256": "532020c2d7a3b0ebbb885a7f2c81d17020bf3dca8b33b97b8ba083090302dbbf"
+        },
+        {
+          "file": "src/source-types.ts",
+          "bytes": 1576,
+          "sha256": "69bd4ef9caec83fd3b7f487b430f2da2a58c4a518da8b023d0827657f03e75f7"
+        },
+        {
+          "file": "src/sources.ts",
+          "bytes": 7587,
+          "sha256": "4df1b0987af8f150a6c3db4ed79a065d4e0ae2a102c243bff7c0a21ca6db27a2"
+        },
+        {
+          "file": "src/story/core.ts",
+          "bytes": 40487,
+          "sha256": "654b381019b17b1d5f505bb8715d3dd3cb34a549b4a722e3f0c396fd478b33b1"
+        },
+        {
+          "file": "src/story/store.ts",
+          "bytes": 45526,
+          "sha256": "7889718bb005dc34a08757a9035663da236432f78f155a784e610f09b35f3cf2"
+        },
+        {
+          "file": "src/stream-import.ts",
+          "bytes": 19371,
+          "sha256": "dc0e76ed2b302d1d6086335b86c4aade231d5c97139ca13415bed6a275f012f3"
+        },
+        {
+          "file": "src/stream-index.ts",
+          "bytes": 2675,
+          "sha256": "03963cf7e0ca55eb57071e7c47920683e8a6a1cdac714491cc044a58d49c495d"
+        },
+        {
+          "file": "src/text-store.ts",
+          "bytes": 1859,
+          "sha256": "d4169447f8c2f7814d25c51970e0a1958783253b25f6393881327b31a2c10213"
+        },
+        {
+          "file": "src/tool-schemas.ts",
+          "bytes": 10223,
+          "sha256": "847c55000a5955a28d3444b65c84e81257fb7ed48fce33e98f9a7c5dee73656f"
+        },
+        {
+          "file": "src/transfers.ts",
+          "bytes": 7775,
+          "sha256": "62072a386998bdb8d56a0c863c4104caaef284dbe68a865f366ab158e308c2e6"
+        },
+        {
+          "file": "src/version.ts",
+          "bytes": 687,
+          "sha256": "4318d5db9a5c332fa1063a68e61388dac47f331dfc7045ca889d9bbe6a35d148"
+        },
+        {
+          "file": "src/voice/chunk.ts",
+          "bytes": 1892,
+          "sha256": "4337c1d530867584d6cb119014ed65c1c5fc2277bea8576c0a88e7259b5d295c"
+        },
+        {
+          "file": "src/voice/coordinator.ts",
+          "bytes": 35624,
+          "sha256": "e5dbb8f9c51ef022e21a71c1920b32fd43a65f8c103a286012a6538bf2cc3d29"
+        },
+        {
+          "file": "src/voice/enable-guard.ts",
+          "bytes": 1333,
+          "sha256": "946fe4fdc1ba9039b791735b7300ef1521c800aa034b6d23cce857072c869125"
+        },
+        {
+          "file": "src/voice/errors.ts",
+          "bytes": 1348,
+          "sha256": "25932f139f2b76c44ff1940bccfb55b0e095564879cde885e1e3b99e2c4131c7"
+        },
+        {
+          "file": "src/voice/player.ts",
+          "bytes": 5491,
+          "sha256": "ddab41ee8b9b916939c9a6599795ad52f336c76aa4947a0c2353203e0e5b5357"
+        },
+        {
+          "file": "src/voice/secret-store.ts",
+          "bytes": 1448,
+          "sha256": "b5d321d336945662433c95d19e6bd4a4a40f59cdfdefdd3164ef5ca5d7409dee"
+        },
+        {
+          "file": "src/voice/tts.ts",
+          "bytes": 8922,
+          "sha256": "d8862f54bfda26a06fb46da8c94a663b63c63ab0abd54fa0d79a053bf82f35f5"
+        },
+        {
+          "file": "src/voice/turn-priority.ts",
+          "bytes": 610,
+          "sha256": "e262a0fba13d5b0c143dde2de40027cb0cb7afcdb9b37046d5ff4e8a6967491a"
+        },
+        {
+          "file": "src/webui/announcements.ts",
+          "bytes": 6712,
+          "sha256": "35a016abb6b120fdd54545046218b5bd6a6f20ce92a4ffe2dfbd2a4028cd7cc6"
+        },
+        {
+          "file": "src/world.ts",
+          "bytes": 78670,
+          "sha256": "d87ed25780fd0ef3e4aa7f054e8c5a7598046ffffa0917b931d2361b5f54ba00"
+        },
+        {
+          "file": "src/writer-lock.ts",
+          "bytes": 6784,
+          "sha256": "18c8410c14797b9271c9e501245e7288922ad7332476effa246409554d1e34d5"
+        }
+      ],
+      "typeOnlyReferences": [
+        {
+          "from": "src/book-storage.ts",
+          "to": "./books.ts"
+        },
+        {
+          "from": "src/book-storage.ts",
+          "to": "./library.ts"
+        },
+        {
+          "from": "src/books.ts",
+          "to": "./source-types.ts"
+        },
+        {
+          "from": "src/config.ts",
+          "to": "cortico/core/types.ts"
+        },
+        {
+          "from": "src/content-integrity/adapters.ts",
+          "to": "../content-processing/types.ts"
+        },
+        {
+          "from": "src/content-integrity/adapters.ts",
+          "to": "./model.ts"
+        },
+        {
+          "from": "src/content-integrity/adjudicate.ts",
+          "to": "./model.ts"
+        },
+        {
+          "from": "src/content-integrity/failure.ts",
+          "to": "./model.ts"
+        },
+        {
+          "from": "src/content-integrity/store.ts",
+          "to": "./model.ts"
+        },
+        {
+          "from": "src/content-integrity/verify.ts",
+          "to": "./model.ts"
+        },
+        {
+          "from": "src/content-processing/index.ts",
+          "to": "../content-integrity/adapters.ts"
+        },
+        {
+          "from": "src/content-processing/quality.ts",
+          "to": "./types.ts"
+        },
+        {
+          "from": "src/content-processing/repair.ts",
+          "to": "./types.ts"
+        },
+        {
+          "from": "src/history.ts",
+          "to": "node:sqlite"
+        },
+        {
+          "from": "src/history.ts",
+          "to": "./library.ts"
+        },
+        {
+          "from": "src/history.ts",
+          "to": "./journal.ts"
+        },
+        {
+          "from": "src/import-batches.ts",
+          "to": "./library.ts"
+        },
+        {
+          "from": "src/journal-browse.ts",
+          "to": "./journal.ts"
+        },
+        {
+          "from": "src/journal-browse.ts",
+          "to": "./library.ts"
+        },
+        {
+          "from": "src/journal.ts",
+          "to": "./library.ts"
+        },
+        {
+          "from": "src/library.ts",
+          "to": "./stream-import.ts"
+        },
+        {
+          "from": "src/library.ts",
+          "to": "./content-integrity/model.ts"
+        },
+        {
+          "from": "src/novel-engine.ts",
+          "to": "./novel-text.ts"
+        },
+        {
+          "from": "src/novel-engine.ts",
+          "to": "./novel-match.ts"
+        },
+        {
+          "from": "src/novel-fetch.ts",
+          "to": "./library.ts"
+        },
+        {
+          "from": "src/novel-fetch.ts",
+          "to": "./content-integrity/model.ts"
+        },
+        {
+          "from": "src/novel-fetch.ts",
+          "to": "./novel-engine.ts"
+        },
+        {
+          "from": "src/novel-fetch.ts",
+          "to": "./novel-probe.ts"
+        },
+        {
+          "from": "src/novel-fetch.ts",
+          "to": "./novel-runtime/types.ts"
+        },
+        {
+          "from": "src/novel-probe.ts",
+          "to": "./novel-sources.ts"
+        },
+        {
+          "from": "src/novel-runtime/archive.ts",
+          "to": "./types.ts"
+        },
+        {
+          "from": "src/novel-runtime/builtin-manifest.ts",
+          "to": "./types.ts"
+        },
+        {
+          "from": "src/novel-runtime/manager.ts",
+          "to": "./types.ts"
+        },
+        {
+          "from": "src/novel-runtime/manager.ts",
+          "to": "../novel-fetch.ts"
+        },
+        {
+          "from": "src/novel-runtime/manifest.ts",
+          "to": "./types.ts"
+        },
+        {
+          "from": "src/novel-runtime/probe.ts",
+          "to": "node:http"
+        },
+        {
+          "from": "src/novel-runtime/probe.ts",
+          "to": "./types.ts"
+        },
+        {
+          "from": "src/novel-runtime/storage.ts",
+          "to": "./types.ts"
+        },
+        {
+          "from": "src/novel-runtime/update.ts",
+          "to": "./types.ts"
+        },
+        {
+          "from": "src/paged-book.ts",
+          "to": "./books.ts"
+        },
+        {
+          "from": "src/paged-book.ts",
+          "to": "./source-types.ts"
+        },
+        {
+          "from": "src/plan-coordinator.ts",
+          "to": "./library.ts"
+        },
+        {
+          "from": "src/retrieval.ts",
+          "to": "./library.ts"
+        },
+        {
+          "from": "src/review-flow.ts",
+          "to": "cortico/core/types.ts"
+        },
+        {
+          "from": "src/review-flow.ts",
+          "to": "./config.ts"
+        },
+        {
+          "from": "src/review-flow.ts",
+          "to": "./library.ts"
+        },
+        {
+          "from": "src/reviews.ts",
+          "to": "./library.ts"
+        },
+        {
+          "from": "src/routine.ts",
+          "to": "./config.ts"
+        },
+        {
+          "from": "src/scheduler.ts",
+          "to": "cortico/core/types.ts"
+        },
+        {
+          "from": "src/scheduler.ts",
+          "to": "./library.ts"
+        },
+        {
+          "from": "src/selection.ts",
+          "to": "cortico/core/types.ts"
+        },
+        {
+          "from": "src/selection.ts",
+          "to": "./config.ts"
+        },
+        {
+          "from": "src/selection.ts",
+          "to": "./library.ts"
+        },
+        {
+          "from": "src/selection.ts",
+          "to": "./scheduler.ts"
+        },
+        {
+          "from": "src/selection.ts",
+          "to": "./novel-fetch.ts"
+        },
+        {
+          "from": "src/serial-scheduler.ts",
+          "to": "./library.ts"
+        },
+        {
+          "from": "src/serial-scheduler.ts",
+          "to": "./serial-sync.ts"
+        },
+        {
+          "from": "src/serial-sync.ts",
+          "to": "./library.ts"
+        },
+        {
+          "from": "src/sharing.ts",
+          "to": "cortico/core/types.ts"
+        },
+        {
+          "from": "src/sharing.ts",
+          "to": "./library.ts"
+        },
+        {
+          "from": "src/source-types.ts",
+          "to": "./serial-types.ts"
+        },
+        {
+          "from": "src/sources.ts",
+          "to": "./library.ts"
+        },
+        {
+          "from": "src/story/store.ts",
+          "to": "node:sqlite"
+        },
+        {
+          "from": "src/stream-import.ts",
+          "to": "./content-processing/types.ts"
+        },
+        {
+          "from": "src/stream-index.ts",
+          "to": "./books.ts"
+        },
+        {
+          "from": "src/tool-schemas.ts",
+          "to": "cortico/core/types.ts"
+        },
+        {
+          "from": "src/transfers.ts",
+          "to": "./library.ts"
+        },
+        {
+          "from": "src/voice/coordinator.ts",
+          "to": "./types.ts"
+        },
+        {
+          "from": "src/world.ts",
+          "to": "./content-integrity/model.ts"
+        },
+        {
+          "from": "src/world.ts",
+          "to": "./content-integrity/service.ts"
+        },
+        {
+          "from": "src/world.ts",
+          "to": "cortico/core/language.ts"
+        },
+        {
+          "from": "src/world.ts",
+          "to": "cortico/core/types.ts"
+        },
+        {
+          "from": "src/world.ts",
+          "to": "./status.ts"
+        },
+        {
+          "from": "src/world.ts",
+          "to": "./voice/types.ts"
+        },
+        {
+          "from": "src/writer-lock.ts",
+          "to": "node:sqlite"
+        }
+      ],
+      "externalImports": [
+        "cheerio",
+        "cortico/core/util.ts",
+        "cortico/world.ts",
+        "ipaddr.js",
+        "node:child_process",
+        "node:crypto",
+        "node:dns/promises",
+        "node:fs",
+        "node:http",
+        "node:https",
+        "node:module",
+        "node:net",
+        "node:path",
+        "node:process",
+        "node:url",
+        "node:util",
+        "node:worker_threads",
+        "node:zlib"
+      ],
+      "violations": [],
+      "metafile": {
+        "inputs": {
+          "src/config.ts": {
+            "bytes": 19235,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/history.ts": {
+            "bytes": 21826,
+            "imports": [
+              {
+                "path": "node:module",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              }
+            ],
+            "format": "esm"
+          },
+          "src/stream-index.ts": {
+            "bytes": 2675,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/books.ts": {
+            "bytes": 4580,
+            "imports": [
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              }
+            ],
+            "format": "esm"
+          },
+          "src/source-types.ts": {
+            "bytes": 1576,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/source-http.ts": {
+            "bytes": 8316,
+            "imports": [
+              {
+                "path": "node:dns/promises",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:https",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:http",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:net",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:zlib",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "ipaddr.js",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/source-types.ts",
+                "kind": "import-statement",
+                "original": "./source-types.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/biquge.ts": {
+            "bytes": 9830,
+            "imports": [
+              {
+                "path": "cheerio",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/books.ts",
+                "kind": "import-statement",
+                "original": "./books.ts"
+              },
+              {
+                "path": "src/source-http.ts",
+                "kind": "import-statement",
+                "original": "./source-http.ts"
+              },
+              {
+                "path": "src/source-types.ts",
+                "kind": "import-statement",
+                "original": "./source-types.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/serial-types.ts": {
+            "bytes": 14610,
+            "imports": [
+              {
+                "path": "src/books.ts",
+                "kind": "import-statement",
+                "original": "./books.ts"
+              },
+              {
+                "path": "src/source-types.ts",
+                "kind": "import-statement",
+                "original": "./source-types.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/remote-books.ts": {
+            "bytes": 12735,
+            "imports": [
+              {
+                "path": "src/books.ts",
+                "kind": "import-statement",
+                "original": "./books.ts"
+              },
+              {
+                "path": "src/biquge.ts",
+                "kind": "import-statement",
+                "original": "./biquge.ts"
+              },
+              {
+                "path": "src/source-http.ts",
+                "kind": "import-statement",
+                "original": "./source-http.ts"
+              },
+              {
+                "path": "src/source-types.ts",
+                "kind": "import-statement",
+                "original": "./source-types.ts"
+              },
+              {
+                "path": "src/serial-types.ts",
+                "kind": "import-statement",
+                "original": "./serial-types.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/paged-book.ts": {
+            "bytes": 18568,
+            "imports": [
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:zlib",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/stream-index.ts",
+                "kind": "import-statement",
+                "original": "./stream-index.ts"
+              },
+              {
+                "path": "src/remote-books.ts",
+                "kind": "import-statement",
+                "original": "./remote-books.ts"
+              },
+              {
+                "path": "src/biquge.ts",
+                "kind": "import-statement",
+                "original": "./biquge.ts"
+              },
+              {
+                "path": "src/serial-types.ts",
+                "kind": "import-statement",
+                "original": "./serial-types.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/journal.ts": {
+            "bytes": 13691,
+            "imports": [
+              {
+                "path": "src/history.ts",
+                "kind": "import-statement",
+                "original": "./history.ts"
+              },
+              {
+                "path": "src/paged-book.ts",
+                "kind": "import-statement",
+                "original": "./paged-book.ts"
+              },
+              {
+                "path": "src/books.ts",
+                "kind": "import-statement",
+                "original": "./books.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/protocols.ts": {
+            "bytes": 673,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/reviews.ts": {
+            "bytes": 27678,
+            "imports": [
+              {
+                "path": "src/history.ts",
+                "kind": "import-statement",
+                "original": "./history.ts"
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/books.ts",
+                "kind": "import-statement",
+                "original": "./books.ts"
+              },
+              {
+                "path": "src/journal.ts",
+                "kind": "import-statement",
+                "original": "./journal.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/tool-schemas.ts": {
+            "bytes": 10223,
+            "imports": [
+              {
+                "path": "src/journal.ts",
+                "kind": "import-statement",
+                "original": "./journal.ts"
+              },
+              {
+                "path": "src/protocols.ts",
+                "kind": "import-statement",
+                "original": "./protocols.ts"
+              },
+              {
+                "path": "src/reviews.ts",
+                "kind": "import-statement",
+                "original": "./reviews.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/content-integrity/verify.ts": {
+            "bytes": 20472,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/content-integrity/adjudicate.ts": {
+            "bytes": 21282,
+            "imports": [
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/content-integrity/verify.ts",
+                "kind": "import-statement",
+                "original": "./verify.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/content-processing/catalog-identity.ts": {
+            "bytes": 35031,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/chapter-heading.ts": {
+            "bytes": 8751,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/content-integrity/model.ts": {
+            "bytes": 19169,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/content-integrity/engine.ts": {
+            "bytes": 55769,
+            "imports": [
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/content-processing/catalog-identity.ts",
+                "kind": "import-statement",
+                "original": "../content-processing/catalog-identity.ts"
+              },
+              {
+                "path": "src/chapter-heading.ts",
+                "kind": "import-statement",
+                "original": "../chapter-heading.ts"
+              },
+              {
+                "path": "../novel-text.ts",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/content-integrity/model.ts",
+                "kind": "import-statement",
+                "original": "./model.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/content-integrity/adapters.ts": {
+            "bytes": 12189,
+            "imports": [
+              {
+                "path": "src/content-integrity/engine.ts",
+                "kind": "import-statement",
+                "original": "./engine.ts"
+              },
+              {
+                "path": "src/content-integrity/verify.ts",
+                "kind": "import-statement",
+                "original": "./verify.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/content-integrity/store.ts": {
+            "bytes": 2869,
+            "imports": [
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              }
+            ],
+            "format": "esm"
+          },
+          "src/content-integrity/service.ts": {
+            "bytes": 5432,
+            "imports": [
+              {
+                "path": "src/content-integrity/adjudicate.ts",
+                "kind": "import-statement",
+                "original": "./adjudicate.ts"
+              },
+              {
+                "path": "src/content-integrity/adapters.ts",
+                "kind": "import-statement",
+                "original": "./adapters.ts"
+              },
+              {
+                "path": "src/content-integrity/store.ts",
+                "kind": "import-statement",
+                "original": "./store.ts"
+              },
+              {
+                "path": "src/content-integrity/verify.ts",
+                "kind": "import-statement",
+                "original": "./verify.ts"
+              },
+              {
+                "path": "src/content-integrity/model.ts",
+                "kind": "import-statement",
+                "original": "./model.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/content-integrity/review-queue.ts": {
+            "bytes": 27519,
+            "imports": [
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/content-integrity/verify.ts",
+                "kind": "import-statement",
+                "original": "./verify.ts"
+              },
+              {
+                "path": "src/content-integrity/adjudicate.ts",
+                "kind": "import-statement",
+                "original": "./adjudicate.ts"
+              },
+              {
+                "path": "src/content-integrity/model.ts",
+                "kind": "import-statement",
+                "original": "./model.ts"
+              },
+              {
+                "path": "src/content-integrity/store.ts",
+                "kind": "import-statement",
+                "original": "./store.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/import-metadata.ts": {
+            "bytes": 1103,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/import-job.ts": {
+            "bytes": 4603,
+            "imports": [
+              {
+                "path": "node:worker_threads",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/paged-book.ts",
+                "kind": "import-statement",
+                "original": "./paged-book.ts"
+              },
+              {
+                "path": "node:url",
+                "kind": "import-statement",
+                "external": true
+              }
+            ],
+            "format": "esm"
+          },
+          "src/novel-runtime/manifest.ts": {
+            "bytes": 8635,
+            "imports": [
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              }
+            ],
+            "format": "esm"
+          },
+          "src/novel-runtime/archive.ts": {
+            "bytes": 4757,
+            "imports": [
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:worker_threads",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/novel-runtime/manifest.ts",
+                "kind": "import-statement",
+                "original": "./manifest.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/reading-plan.ts": {
+            "bytes": 28878,
+            "imports": [
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              }
+            ],
+            "format": "esm"
+          },
+          "src/import-batch.ts": {
+            "bytes": 43185,
+            "imports": [
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/reading-plan.ts",
+                "kind": "import-statement",
+                "original": "./reading-plan.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/import-batches.ts": {
+            "bytes": 77703,
+            "imports": [
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/import-job.ts",
+                "kind": "import-statement",
+                "original": "./import-job.ts"
+              },
+              {
+                "path": "src/import-metadata.ts",
+                "kind": "import-statement",
+                "original": "./import-metadata.ts"
+              },
+              {
+                "path": "src/books.ts",
+                "kind": "import-statement",
+                "original": "./books.ts"
+              },
+              {
+                "path": "src/novel-runtime/archive.ts",
+                "kind": "import-statement",
+                "original": "./novel-runtime/archive.ts"
+              },
+              {
+                "path": "src/import-batch.ts",
+                "kind": "import-statement",
+                "original": "./import-batch.ts"
+              },
+              {
+                "path": "src/import-batch.ts",
+                "kind": "import-statement",
+                "original": "./import-batch.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/transfers.ts": {
+            "bytes": 7775,
+            "imports": [
+              {
+                "path": "src/import-metadata.ts",
+                "kind": "import-statement",
+                "original": "./import-metadata.ts"
+              },
+              {
+                "path": "src/import-job.ts",
+                "kind": "import-statement",
+                "original": "./import-job.ts"
+              },
+              {
+                "path": "src/import-batches.ts",
+                "kind": "import-statement",
+                "original": "./import-batches.ts"
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/books.ts",
+                "kind": "import-statement",
+                "original": "./books.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/discussions.ts": {
+            "bytes": 6857,
+            "imports": [
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/books.ts",
+                "kind": "import-statement",
+                "original": "./books.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/routine.ts": {
+            "bytes": 1469,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/scheduler.ts": {
+            "bytes": 36664,
+            "imports": [
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/config.ts",
+                "kind": "import-statement",
+                "original": "./config.ts"
+              },
+              {
+                "path": "src/routine.ts",
+                "kind": "import-statement",
+                "original": "./routine.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/sharing.ts": {
+            "bytes": 18334,
+            "imports": [
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/books.ts",
+                "kind": "import-statement",
+                "original": "./books.ts"
+              },
+              {
+                "path": "src/config.ts",
+                "kind": "import-statement",
+                "original": "./config.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/review-flow.ts": {
+            "bytes": 3669,
+            "imports": [
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/reviews.ts",
+                "kind": "import-statement",
+                "original": "./reviews.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/process-identity.ts": {
+            "bytes": 2904,
+            "imports": [
+              {
+                "path": "node:child_process",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              }
+            ],
+            "format": "esm"
+          },
+          "src/writer-lock.ts": {
+            "bytes": 6784,
+            "imports": [
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:module",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/process-identity.ts",
+                "kind": "import-statement",
+                "original": "./process-identity.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/journal-browse.ts": {
+            "bytes": 8763,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/novel-match.ts": {
+            "bytes": 4386,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/content-processing/quality.ts": {
+            "bytes": 14403,
+            "imports": [
+              {
+                "path": "src/novel-match.ts",
+                "kind": "import-statement",
+                "original": "../novel-match.ts"
+              },
+              {
+                "path": "src/chapter-heading.ts",
+                "kind": "import-statement",
+                "original": "../chapter-heading.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/content-processing/repair.ts": {
+            "bytes": 11433,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/stream-import.ts": {
+            "bytes": 19371,
+            "imports": [
+              {
+                "path": "src/content-processing/quality.ts",
+                "kind": "import-statement",
+                "original": "./content-processing/quality.ts"
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:util",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/books.ts",
+                "kind": "import-statement",
+                "original": "./books.ts"
+              },
+              {
+                "path": "src/stream-index.ts",
+                "kind": "import-statement",
+                "original": "./stream-index.ts"
+              },
+              {
+                "path": "src/paged-book.ts",
+                "kind": "import-statement",
+                "original": "./paged-book.ts"
+              },
+              {
+                "path": "src/content-processing/repair.ts",
+                "kind": "import-statement",
+                "original": "./content-processing/repair.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/text-store.ts": {
+            "bytes": 1859,
+            "imports": [
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              }
+            ],
+            "format": "esm"
+          },
+          "src/book-storage.ts": {
+            "bytes": 20457,
+            "imports": [
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:zlib",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/stream-import.ts",
+                "kind": "import-statement",
+                "original": "./stream-import.ts"
+              },
+              {
+                "path": "src/paged-book.ts",
+                "kind": "import-statement",
+                "original": "./paged-book.ts"
+              },
+              {
+                "path": "src/text-store.ts",
+                "kind": "import-statement",
+                "original": "./text-store.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/content-processing/admission.ts": {
+            "bytes": 4125,
+            "imports": [
+              {
+                "path": "src/content-integrity/model.ts",
+                "kind": "import-statement",
+                "original": "../content-integrity/model.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/content-processing/index.ts": {
+            "bytes": 1419,
+            "imports": [
+              {
+                "path": "src/content-integrity/service.ts",
+                "kind": "import-statement",
+                "original": "../content-integrity/service.ts"
+              },
+              {
+                "path": "src/content-processing/admission.ts",
+                "kind": "import-statement",
+                "original": "./admission.ts"
+              },
+              {
+                "path": "src/content-processing/admission.ts",
+                "kind": "import-statement",
+                "original": "./admission.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/content-integrity/failure.ts": {
+            "bytes": 2214,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/retrieval.ts": {
+            "bytes": 16768,
+            "imports": [
+              {
+                "path": "src/history.ts",
+                "kind": "import-statement",
+                "original": "./history.ts"
+              },
+              {
+                "path": "src/books.ts",
+                "kind": "import-statement",
+                "original": "./books.ts"
+              },
+              {
+                "path": "src/journal.ts",
+                "kind": "import-statement",
+                "original": "./journal.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/selection-types.ts": {
+            "bytes": 13546,
+            "imports": [
+              {
+                "path": "src/novel-match.ts",
+                "kind": "import-statement",
+                "original": "./novel-match.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/plan-coordinator.ts": {
+            "bytes": 3457,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/story/core.ts": {
+            "bytes": 40487,
+            "imports": [
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              }
+            ],
+            "format": "esm"
+          },
+          "src/story/store.ts": {
+            "bytes": 45526,
+            "imports": [
+              {
+                "path": "node:module",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/story/core.ts",
+                "kind": "import-statement",
+                "original": "./core.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/library.ts": {
+            "bytes": 150990,
+            "imports": [
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/writer-lock.ts",
+                "kind": "import-statement",
+                "original": "./writer-lock.ts"
+              },
+              {
+                "path": "src/history.ts",
+                "kind": "import-statement",
+                "original": "./history.ts"
+              },
+              {
+                "path": "src/journal-browse.ts",
+                "kind": "import-statement",
+                "original": "./journal-browse.ts"
+              },
+              {
+                "path": "src/book-storage.ts",
+                "kind": "import-statement",
+                "original": "./book-storage.ts"
+              },
+              {
+                "path": "src/paged-book.ts",
+                "kind": "import-statement",
+                "original": "./paged-book.ts"
+              },
+              {
+                "path": "src/books.ts",
+                "kind": "import-statement",
+                "original": "./books.ts"
+              },
+              {
+                "path": "src/stream-import.ts",
+                "kind": "import-statement",
+                "original": "./stream-import.ts"
+              },
+              {
+                "path": "src/paged-book.ts",
+                "kind": "import-statement",
+                "original": "./paged-book.ts"
+              },
+              {
+                "path": "src/content-processing/index.ts",
+                "kind": "import-statement",
+                "original": "./content-processing/index.ts"
+              },
+              {
+                "path": "./content-integrity/service.ts",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/content-integrity/store.ts",
+                "kind": "import-statement",
+                "original": "./content-integrity/store.ts"
+              },
+              {
+                "path": "src/content-integrity/model.ts",
+                "kind": "import-statement",
+                "original": "./content-integrity/model.ts"
+              },
+              {
+                "path": "src/content-integrity/adapters.ts",
+                "kind": "import-statement",
+                "original": "./content-integrity/adapters.ts"
+              },
+              {
+                "path": "src/content-integrity/failure.ts",
+                "kind": "import-statement",
+                "original": "./content-integrity/failure.ts"
+              },
+              {
+                "path": "src/retrieval.ts",
+                "kind": "import-statement",
+                "original": "./retrieval.ts"
+              },
+              {
+                "path": "src/reviews.ts",
+                "kind": "import-statement",
+                "original": "./reviews.ts"
+              },
+              {
+                "path": "src/journal.ts",
+                "kind": "import-statement",
+                "original": "./journal.ts"
+              },
+              {
+                "path": "src/remote-books.ts",
+                "kind": "import-statement",
+                "original": "./remote-books.ts"
+              },
+              {
+                "path": "src/source-types.ts",
+                "kind": "import-statement",
+                "original": "./source-types.ts"
+              },
+              {
+                "path": "src/serial-types.ts",
+                "kind": "import-statement",
+                "original": "./serial-types.ts"
+              },
+              {
+                "path": "src/selection-types.ts",
+                "kind": "import-statement",
+                "original": "./selection-types.ts"
+              },
+              {
+                "path": "src/reading-plan.ts",
+                "kind": "import-statement",
+                "original": "./reading-plan.ts"
+              },
+              {
+                "path": "src/reading-plan.ts",
+                "kind": "import-statement",
+                "original": "./reading-plan.ts"
+              },
+              {
+                "path": "src/plan-coordinator.ts",
+                "kind": "import-statement",
+                "original": "./plan-coordinator.ts"
+              },
+              {
+                "path": "src/import-batch.ts",
+                "kind": "import-statement",
+                "original": "./import-batch.ts"
+              },
+              {
+                "path": "src/story/store.ts",
+                "kind": "import-statement",
+                "original": "./story/store.ts"
+              },
+              {
+                "path": "src/story/core.ts",
+                "kind": "import-statement",
+                "original": "./story/core.ts"
+              },
+              {
+                "path": "src/story/core.ts",
+                "kind": "import-statement",
+                "original": "./story/core.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/sources.ts": {
+            "bytes": 7587,
+            "imports": [
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/biquge.ts",
+                "kind": "import-statement",
+                "original": "./biquge.ts"
+              },
+              {
+                "path": "src/source-http.ts",
+                "kind": "import-statement",
+                "original": "./source-http.ts"
+              },
+              {
+                "path": "src/source-types.ts",
+                "kind": "import-statement",
+                "original": "./source-types.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/novel-engine.ts": {
+            "bytes": 19217,
+            "imports": [
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:child_process",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:url",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "./novel-text.ts",
+                "kind": "import-statement",
+                "external": true
+              }
+            ],
+            "format": "esm"
+          },
+          "src/novel-sources.ts": {
+            "bytes": 2842,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/novel-text.ts": {
+            "bytes": 4927,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/novel-fetch.ts": {
+            "bytes": 57419,
+            "imports": [
+              {
+                "path": "src/content-processing/index.ts",
+                "kind": "import-statement",
+                "original": "./content-processing/index.ts"
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/novel-match.ts",
+                "kind": "import-statement",
+                "original": "./novel-match.ts"
+              },
+              {
+                "path": "src/novel-sources.ts",
+                "kind": "import-statement",
+                "original": "./novel-sources.ts"
+              },
+              {
+                "path": "src/novel-text.ts",
+                "kind": "import-statement",
+                "original": "./novel-text.ts"
+              },
+              {
+                "path": "node:crypto",
+                "kind": "dynamic-import",
+                "external": true
+              }
+            ],
+            "format": "esm"
+          },
+          "src/novel-probe.ts": {
+            "bytes": 8628,
+            "imports": [
+              {
+                "path": "cheerio",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/source-http.ts",
+                "kind": "import-statement",
+                "original": "./source-http.ts"
+              },
+              {
+                "path": "src/novel-text.ts",
+                "kind": "import-statement",
+                "original": "./novel-text.ts"
+              },
+              {
+                "path": "src/source-types.ts",
+                "kind": "import-statement",
+                "original": "./source-types.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/serial-adapter.ts": {
+            "bytes": 2840,
+            "imports": [
+              {
+                "path": "src/biquge.ts",
+                "kind": "import-statement",
+                "original": "./biquge.ts"
+              },
+              {
+                "path": "src/source-http.ts",
+                "kind": "import-statement",
+                "original": "./source-http.ts"
+              },
+              {
+                "path": "src/source-types.ts",
+                "kind": "import-statement",
+                "original": "./source-types.ts"
+              },
+              {
+                "path": "src/serial-types.ts",
+                "kind": "import-statement",
+                "original": "./serial-types.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/serial-sync.ts": {
+            "bytes": 20078,
+            "imports": [
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/source-types.ts",
+                "kind": "import-statement",
+                "original": "./source-types.ts"
+              },
+              {
+                "path": "src/serial-adapter.ts",
+                "kind": "import-statement",
+                "original": "./serial-adapter.ts"
+              },
+              {
+                "path": "src/serial-types.ts",
+                "kind": "import-statement",
+                "original": "./serial-types.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/serial-scheduler.ts": {
+            "bytes": 2446,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/novel-runtime/probe.ts": {
+            "bytes": 8959,
+            "imports": [
+              {
+                "path": "node:child_process",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:https",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              }
+            ],
+            "format": "esm"
+          },
+          "src/novel-runtime/download.ts": {
+            "bytes": 8650,
+            "imports": [
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:https",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:http",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:dns/promises",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:net",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              }
+            ],
+            "format": "esm"
+          },
+          "src/novel-runtime/storage.ts": {
+            "bytes": 3106,
+            "imports": [
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              }
+            ],
+            "format": "esm"
+          },
+          "src/novel-runtime/upload.ts": {
+            "bytes": 4854,
+            "imports": [
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              }
+            ],
+            "format": "esm"
+          },
+          "src/novel-runtime/types.ts": {
+            "bytes": 4797,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/novel-runtime/update.ts": {
+            "bytes": 4189,
+            "imports": [
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:https",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:http",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/novel-runtime/download.ts",
+                "kind": "import-statement",
+                "original": "./download.ts"
+              },
+              {
+                "path": "src/novel-runtime/manifest.ts",
+                "kind": "import-statement",
+                "original": "./manifest.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/novel-runtime/manager.ts": {
+            "bytes": 43652,
+            "imports": [
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/novel-runtime/probe.ts",
+                "kind": "import-statement",
+                "original": "./probe.ts"
+              },
+              {
+                "path": "src/novel-runtime/archive.ts",
+                "kind": "import-statement",
+                "original": "./archive.ts"
+              },
+              {
+                "path": "src/novel-runtime/download.ts",
+                "kind": "import-statement",
+                "original": "./download.ts"
+              },
+              {
+                "path": "src/novel-runtime/manifest.ts",
+                "kind": "import-statement",
+                "original": "./manifest.ts"
+              },
+              {
+                "path": "src/novel-runtime/storage.ts",
+                "kind": "import-statement",
+                "original": "./storage.ts"
+              },
+              {
+                "path": "src/novel-runtime/upload.ts",
+                "kind": "import-statement",
+                "original": "./upload.ts"
+              },
+              {
+                "path": "src/novel-runtime/types.ts",
+                "kind": "import-statement",
+                "original": "./types.ts"
+              },
+              {
+                "path": "src/novel-engine.ts",
+                "kind": "import-statement",
+                "original": "../novel-engine.ts"
+              },
+              {
+                "path": "src/novel-runtime/probe.ts",
+                "kind": "dynamic-import",
+                "original": "./probe.ts"
+              },
+              {
+                "path": "src/novel-sources.ts",
+                "kind": "dynamic-import",
+                "original": "../novel-sources.ts"
+              },
+              {
+                "path": "src/novel-runtime/update.ts",
+                "kind": "dynamic-import",
+                "original": "./update.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/novel-runtime/builtin-manifest.ts": {
+            "bytes": 58556,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/selection.ts": {
+            "bytes": 52515,
+            "imports": [
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "cortico/core/util.ts",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/novel-match.ts",
+                "kind": "import-statement",
+                "original": "./novel-match.ts"
+              },
+              {
+                "path": "src/selection-types.ts",
+                "kind": "import-statement",
+                "original": "./selection-types.ts"
+              },
+              {
+                "path": "src/reading-plan.ts",
+                "kind": "import-statement",
+                "original": "./reading-plan.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/help-content.ts": {
+            "bytes": 19538,
+            "imports": [
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:url",
+                "kind": "import-statement",
+                "external": true
+              }
+            ],
+            "format": "esm"
+          },
+          "src/help-store.ts": {
+            "bytes": 10854,
+            "imports": [
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/help-content.ts",
+                "kind": "import-statement",
+                "original": "./help-content.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/help-center.ts": {
+            "bytes": 8654,
+            "imports": [
+              {
+                "path": "src/help-content.ts",
+                "kind": "import-statement",
+                "original": "./help-content.ts"
+              },
+              {
+                "path": "src/help-store.ts",
+                "kind": "import-statement",
+                "original": "./help-store.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/webui/announcements.ts": {
+            "bytes": 6712,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/help-online.ts": {
+            "bytes": 310,
+            "imports": [
+              {
+                "path": "src/webui/announcements.ts",
+                "kind": "import-statement",
+                "original": "./webui/announcements.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/version.ts": {
+            "bytes": 687,
+            "imports": [
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:url",
+                "kind": "import-statement",
+                "external": true
+              }
+            ],
+            "format": "esm"
+          },
+          "src/voice/chunk.ts": {
+            "bytes": 1892,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/voice/errors.ts": {
+            "bytes": 1348,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/voice/tts.ts": {
+            "bytes": 8922,
+            "imports": [
+              {
+                "path": "src/voice/errors.ts",
+                "kind": "import-statement",
+                "original": "./errors.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/voice/player.ts": {
+            "bytes": 5491,
+            "imports": [
+              {
+                "path": "node:child_process",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:process",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/voice/errors.ts",
+                "kind": "import-statement",
+                "original": "./errors.ts"
+              },
+              {
+                "path": "src/voice/tts.ts",
+                "kind": "import-statement",
+                "original": "./tts.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/voice/coordinator.ts": {
+            "bytes": 35624,
+            "imports": [
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/voice/chunk.ts",
+                "kind": "import-statement",
+                "original": "./chunk.ts"
+              },
+              {
+                "path": "src/voice/errors.ts",
+                "kind": "import-statement",
+                "original": "./errors.ts"
+              },
+              {
+                "path": "src/voice/player.ts",
+                "kind": "import-statement",
+                "original": "./player.ts"
+              },
+              {
+                "path": "src/voice/tts.ts",
+                "kind": "import-statement",
+                "original": "./tts.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/voice/secret-store.ts": {
+            "bytes": 1448,
+            "imports": [
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              }
+            ],
+            "format": "esm"
+          },
+          "src/voice/enable-guard.ts": {
+            "bytes": 1333,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/voice/turn-priority.ts": {
+            "bytes": 610,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/world.ts": {
+            "bytes": 78670,
+            "imports": [
+              {
+                "path": "src/content-integrity/service.ts",
+                "kind": "import-statement",
+                "original": "./content-integrity/service.ts"
+              },
+              {
+                "path": "src/content-integrity/review-queue.ts",
+                "kind": "import-statement",
+                "original": "./content-integrity/review-queue.ts"
+              },
+              {
+                "path": "src/content-integrity/verify.ts",
+                "kind": "import-statement",
+                "original": "./content-integrity/verify.ts"
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/transfers.ts",
+                "kind": "import-statement",
+                "original": "./transfers.ts"
+              },
+              {
+                "path": "src/discussions.ts",
+                "kind": "import-statement",
+                "original": "./discussions.ts"
+              },
+              {
+                "path": "node:url",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "cortico/core/util.ts",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/config.ts",
+                "kind": "import-statement",
+                "original": "./config.ts"
+              },
+              {
+                "path": "src/scheduler.ts",
+                "kind": "import-statement",
+                "original": "./scheduler.ts"
+              },
+              {
+                "path": "src/sharing.ts",
+                "kind": "import-statement",
+                "original": "./sharing.ts"
+              },
+              {
+                "path": "src/review-flow.ts",
+                "kind": "import-statement",
+                "original": "./review-flow.ts"
+              },
+              {
+                "path": "src/library.ts",
+                "kind": "import-statement",
+                "original": "./library.ts"
+              },
+              {
+                "path": "src/sources.ts",
+                "kind": "import-statement",
+                "original": "./sources.ts"
+              },
+              {
+                "path": "src/books.ts",
+                "kind": "import-statement",
+                "original": "./books.ts"
+              },
+              {
+                "path": "src/source-types.ts",
+                "kind": "import-statement",
+                "original": "./source-types.ts"
+              },
+              {
+                "path": "src/novel-engine.ts",
+                "kind": "import-statement",
+                "original": "./novel-engine.ts"
+              },
+              {
+                "path": "src/novel-fetch.ts",
+                "kind": "import-statement",
+                "original": "./novel-fetch.ts"
+              },
+              {
+                "path": "src/novel-probe.ts",
+                "kind": "import-statement",
+                "original": "./novel-probe.ts"
+              },
+              {
+                "path": "src/serial-sync.ts",
+                "kind": "import-statement",
+                "original": "./serial-sync.ts"
+              },
+              {
+                "path": "src/serial-scheduler.ts",
+                "kind": "import-statement",
+                "original": "./serial-scheduler.ts"
+              },
+              {
+                "path": "src/novel-runtime/manager.ts",
+                "kind": "import-statement",
+                "original": "./novel-runtime/manager.ts"
+              },
+              {
+                "path": "src/novel-runtime/builtin-manifest.ts",
+                "kind": "import-statement",
+                "original": "./novel-runtime/builtin-manifest.ts"
+              },
+              {
+                "path": "src/selection.ts",
+                "kind": "import-statement",
+                "original": "./selection.ts"
+              },
+              {
+                "path": "src/tool-schemas.ts",
+                "kind": "import-statement",
+                "original": "./tool-schemas.ts"
+              },
+              {
+                "path": "src/protocols.ts",
+                "kind": "import-statement",
+                "original": "./protocols.ts"
+              },
+              {
+                "path": "src/text-store.ts",
+                "kind": "import-statement",
+                "original": "./text-store.ts"
+              },
+              {
+                "path": "src/help-center.ts",
+                "kind": "import-statement",
+                "original": "./help-center.ts"
+              },
+              {
+                "path": "src/help-online.ts",
+                "kind": "import-statement",
+                "original": "./help-online.ts"
+              },
+              {
+                "path": "src/version.ts",
+                "kind": "import-statement",
+                "original": "./version.ts"
+              },
+              {
+                "path": "src/voice/coordinator.ts",
+                "kind": "import-statement",
+                "original": "./voice/coordinator.ts"
+              },
+              {
+                "path": "src/voice/secret-store.ts",
+                "kind": "import-statement",
+                "original": "./voice/secret-store.ts"
+              },
+              {
+                "path": "src/voice/enable-guard.ts",
+                "kind": "import-statement",
+                "original": "./voice/enable-guard.ts"
+              },
+              {
+                "path": "src/voice/turn-priority.ts",
+                "kind": "import-statement",
+                "original": "./voice/turn-priority.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/definition.ts": {
+            "bytes": 6262,
+            "imports": [
+              {
+                "path": "cortico/world.ts",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/config.ts",
+                "kind": "import-statement",
+                "original": "./config.ts"
+              },
+              {
+                "path": "src/tool-schemas.ts",
+                "kind": "import-statement",
+                "original": "./tool-schemas.ts"
+              },
+              {
+                "path": "src/world.ts",
+                "kind": "import-statement",
+                "original": "./world.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/index.ts": {
+            "bytes": 152,
+            "imports": [
+              {
+                "path": "src/definition.ts",
+                "kind": "import-statement",
+                "original": "./definition.ts"
+              }
+            ],
+            "format": "esm"
+          }
+        },
+        "outputs": {
+          ".phase1-audit-output.mjs": {
+            "imports": [
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:child_process",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:https",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:https",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:http",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:dns/promises",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:net",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:https",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:http",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "cortico/world.ts",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:module",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:zlib",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "cheerio",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:dns/promises",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:https",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:http",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:net",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:zlib",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "ipaddr.js",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:worker_threads",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:url",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:worker_threads",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:url",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "cortico/core/util.ts",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:module",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:child_process",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:zlib",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:util",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:module",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:child_process",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:url",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "dynamic-import",
+                "external": true
+              },
+              {
+                "path": "cheerio",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "cortico/core/util.ts",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:url",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:url",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:child_process",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:process",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              }
+            ],
+            "exports": [
+              "BOOKFISH",
+              "default"
+            ],
+            "entryPoint": "src/index.ts",
+            "inputs": {
+              "src/novel-runtime/manifest.ts": {
+                "bytesInOutput": 7003
+              },
+              "src/novel-sources.ts": {
+                "bytesInOutput": 2180
+              },
+              "src/novel-runtime/probe.ts": {
+                "bytesInOutput": 8494
+              },
+              "src/novel-runtime/download.ts": {
+                "bytesInOutput": 8453
+              },
+              "src/novel-runtime/update.ts": {
+                "bytesInOutput": 3981
+              },
+              "src/definition.ts": {
+                "bytesInOutput": 7944
+              },
+              "src/config.ts": {
+                "bytesInOutput": 20388
+              },
+              "src/history.ts": {
+                "bytesInOutput": 22332
+              },
+              "src/paged-book.ts": {
+                "bytesInOutput": 18924
+              },
+              "src/stream-index.ts": {
+                "bytesInOutput": 3362
+              },
+              "src/books.ts": {
+                "bytesInOutput": 3520
+              },
+              "src/biquge.ts": {
+                "bytesInOutput": 9090
+              },
+              "src/source-http.ts": {
+                "bytesInOutput": 7307
+              },
+              "src/source-types.ts": {
+                "bytesInOutput": 159
+              },
+              "src/serial-types.ts": {
+                "bytesInOutput": 9622
+              },
+              "src/remote-books.ts": {
+                "bytesInOutput": 11500
+              },
+              "src/journal.ts": {
+                "bytesInOutput": 11725
+              },
+              "src/protocols.ts": {
+                "bytesInOutput": 130
+              },
+              "src/reviews.ts": {
+                "bytesInOutput": 22075
+              },
+              "src/tool-schemas.ts": {
+                "bytesInOutput": 9746
+              },
+              "src/content-integrity/adjudicate.ts": {
+                "bytesInOutput": 17191
+              },
+              "src/content-integrity/verify.ts": {
+                "bytesInOutput": 17130
+              },
+              "src/content-integrity/engine.ts": {
+                "bytesInOutput": 46163
+              },
+              "src/content-processing/catalog-identity.ts": {
+                "bytesInOutput": 9057
+              },
+              "src/chapter-heading.ts": {
+                "bytesInOutput": 6238
+              },
+              "src/content-integrity/model.ts": {
+                "bytesInOutput": 2888
+              },
+              "src/content-integrity/adapters.ts": {
+                "bytesInOutput": 8340
+              },
+              "src/content-integrity/store.ts": {
+                "bytesInOutput": 2145
+              },
+              "src/content-integrity/service.ts": {
+                "bytesInOutput": 2462
+              },
+              "src/content-integrity/review-queue.ts": {
+                "bytesInOutput": 20270
+              },
+              "src/world.ts": {
+                "bytesInOutput": 73946
+              },
+              "src/import-metadata.ts": {
+                "bytesInOutput": 1175
+              },
+              "src/import-job.ts": {
+                "bytesInOutput": 4729
+              },
+              "src/import-batches.ts": {
+                "bytesInOutput": 60495
+              },
+              "src/novel-runtime/archive.ts": {
+                "bytesInOutput": 3990
+              },
+              "src/import-batch.ts": {
+                "bytesInOutput": 25276
+              },
+              "src/reading-plan.ts": {
+                "bytesInOutput": 18979
+              },
+              "src/transfers.ts": {
+                "bytesInOutput": 8039
+              },
+              "src/discussions.ts": {
+                "bytesInOutput": 5045
+              },
+              "src/scheduler.ts": {
+                "bytesInOutput": 35602
+              },
+              "src/routine.ts": {
+                "bytesInOutput": 1525
+              },
+              "src/sharing.ts": {
+                "bytesInOutput": 18046
+              },
+              "src/review-flow.ts": {
+                "bytesInOutput": 3381
+              },
+              "src/library.ts": {
+                "bytesInOutput": 138838
+              },
+              "src/writer-lock.ts": {
+                "bytesInOutput": 7293
+              },
+              "src/process-identity.ts": {
+                "bytesInOutput": 2637
+              },
+              "src/journal-browse.ts": {
+                "bytesInOutput": 5426
+              },
+              "src/book-storage.ts": {
+                "bytesInOutput": 21047
+              },
+              "src/novel-match.ts": {
+                "bytesInOutput": 1050
+              },
+              "src/content-processing/quality.ts": {
+                "bytesInOutput": 3003
+              },
+              "src/stream-import.ts": {
+                "bytesInOutput": 16899
+              },
+              "src/content-processing/repair.ts": {
+                "bytesInOutput": 11831
+              },
+              "src/text-store.ts": {
+                "bytesInOutput": 1268
+              },
+              "src/content-processing/admission.ts": {
+                "bytesInOutput": 1675
+              },
+              "src/content-processing/index.ts": {
+                "bytesInOutput": 539
+              },
+              "src/content-integrity/failure.ts": {
+                "bytesInOutput": 607
+              },
+              "src/retrieval.ts": {
+                "bytesInOutput": 15898
+              },
+              "src/selection-types.ts": {
+                "bytesInOutput": 9427
+              },
+              "src/plan-coordinator.ts": {
+                "bytesInOutput": 1871
+              },
+              "src/story/store.ts": {
+                "bytesInOutput": 39380
+              },
+              "src/story/core.ts": {
+                "bytesInOutput": 17530
+              },
+              "src/sources.ts": {
+                "bytesInOutput": 6138
+              },
+              "src/novel-engine.ts": {
+                "bytesInOutput": 15577
+              },
+              "src/novel-fetch.ts": {
+                "bytesInOutput": 42343
+              },
+              "src/novel-text.ts": {
+                "bytesInOutput": 2254
+              },
+              "src/novel-probe.ts": {
+                "bytesInOutput": 6366
+              },
+              "src/serial-sync.ts": {
+                "bytesInOutput": 18966
+              },
+              "src/serial-adapter.ts": {
+                "bytesInOutput": 2079
+              },
+              "src/serial-scheduler.ts": {
+                "bytesInOutput": 1912
+              },
+              "src/novel-runtime/manager.ts": {
+                "bytesInOutput": 40129
+              },
+              "src/novel-runtime/storage.ts": {
+                "bytesInOutput": 1790
+              },
+              "src/novel-runtime/upload.ts": {
+                "bytesInOutput": 4697
+              },
+              "src/novel-runtime/types.ts": {
+                "bytesInOutput": 61
+              },
+              "src/novel-runtime/builtin-manifest.ts": {
+                "bytesInOutput": 56734
+              },
+              "src/selection.ts": {
+                "bytesInOutput": 49396
+              },
+              "src/help-content.ts": {
+                "bytesInOutput": 13996
+              },
+              "src/help-store.ts": {
+                "bytesInOutput": 8934
+              },
+              "src/help-center.ts": {
+                "bytesInOutput": 6139
+              },
+              "src/webui/announcements.ts": {
+                "bytesInOutput": 5328
+              },
+              "src/help-online.ts": {
+                "bytesInOutput": 88
+              },
+              "src/version.ts": {
+                "bytesInOutput": 582
+              },
+              "src/voice/coordinator.ts": {
+                "bytesInOutput": 30004
+              },
+              "src/voice/chunk.ts": {
+                "bytesInOutput": 1372
+              },
+              "src/voice/errors.ts": {
+                "bytesInOutput": 875
+              },
+              "src/voice/player.ts": {
+                "bytesInOutput": 3996
+              },
+              "src/voice/tts.ts": {
+                "bytesInOutput": 7470
+              },
+              "src/voice/secret-store.ts": {
+                "bytesInOutput": 1225
+              },
+              "src/voice/enable-guard.ts": {
+                "bytesInOutput": 1333
+              },
+              "src/voice/turn-priority.ts": {
+                "bytesInOutput": 124
+              },
+              "src/index.ts": {
+                "bytesInOutput": 30
+              }
+            },
+            "bytes": 1209585
+          }
+        }
+      }
+    },
+    {
+      "name": "webui",
+      "entry": "src/webui/client.ts",
+      "verdict": "PASS",
+      "runtimeInputs": [
+        {
+          "file": "src/config.ts",
+          "bytes": 19235,
+          "sha256": "3baa52cfcec246d426f1f936d808d3771eb521c4cbc9f665a4b3710a55ba8b58"
+        },
+        {
+          "file": "src/import-errors.ts",
+          "bytes": 938,
+          "sha256": "41de5b41f44ffd6e99ab396bf043557da433af54fc47df59271971e9308d803c"
+        },
+        {
+          "file": "src/novel-match.ts",
+          "bytes": 4386,
+          "sha256": "83fc7bb44863d5948b9acafa721e6be2be9f7432a0b6dda7abeabca0d449926c"
+        },
+        {
+          "file": "src/webui/announcements.ts",
+          "bytes": 6712,
+          "sha256": "35a016abb6b120fdd54545046218b5bd6a6f20ce92a4ffe2dfbd2a4028cd7cc6"
+        },
+        {
+          "file": "src/webui/batch-import.ts",
+          "bytes": 37272,
+          "sha256": "7345c23ea384b4748860fb91ac79276cd9729422e20da56bdca19eee467fd804"
+        },
+        {
+          "file": "src/webui/client.ts",
+          "bytes": 105133,
+          "sha256": "c427bcf0012ab33f33ec38a299e4c0059b12ffc223a2b53024aa5bfb522d4385"
+        },
+        {
+          "file": "src/webui/cover.ts",
+          "bytes": 1799,
+          "sha256": "eccffb6e0bf3584a4662914f7b34c31d239ddc2e4ba483bfc1578b0e16c202fc"
+        },
+        {
+          "file": "src/webui/footprint.ts",
+          "bytes": 24939,
+          "sha256": "e6e8264199973737271f86c025e6b0213922e6a46b6976c8f3013f4edca0be40"
+        },
+        {
+          "file": "src/webui/help.ts",
+          "bytes": 45577,
+          "sha256": "260db25b1635a3ffd8f5d4116972bc5478dae2287635ae975ad9658cbaee7e71"
+        },
+        {
+          "file": "src/webui/legacy.ts",
+          "bytes": 44136,
+          "sha256": "e4f2556fa64a0b0a983c6439edd7877fb1df3649ca53295712f0839a66b1fd0a"
+        },
+        {
+          "file": "src/webui/mood.ts",
+          "bytes": 1171,
+          "sha256": "ba583c658334435861a3296f38e89f9235e1dd0105b665b40c5f93802ae03e6e"
+        },
+        {
+          "file": "src/webui/plan.ts",
+          "bytes": 27954,
+          "sha256": "f2b20596c03ce1ee20caec1b2a99b346bf960d1c57c9775fda6d20e3930d6e7d"
+        },
+        {
+          "file": "src/webui/qq-group.ts",
+          "bytes": 69824,
+          "sha256": "d92b0ee7672fdaf7820fe86b7bf0e7613f6e01a9d286f2cf4d00b034bcf7448a"
+        },
+        {
+          "file": "src/webui/quality.ts",
+          "bytes": 12160,
+          "sha256": "ee215bbc2ebc3d6de6834ecbe9bebec4f92eb7960dbb26d37d991a04d816922b"
+        },
+        {
+          "file": "src/webui/reader.ts",
+          "bytes": 4125,
+          "sha256": "cff1beeb01a3af35cc38d3b27ac9a54bcba45473ee1ac618c6d2f4e1593a0d22"
+        },
+        {
+          "file": "src/webui/runtime.ts",
+          "bytes": 23216,
+          "sha256": "a0d2e527722af50cf7865282ace5572ee7b48f88a52fb03c465e26bd1ecc17ea"
+        },
+        {
+          "file": "src/webui/settings.ts",
+          "bytes": 22106,
+          "sha256": "0a143b330db28e8a9fa730dfbaeb772dc15d3465e190537b12214b2431ccb3e0"
+        },
+        {
+          "file": "src/webui/sha256.ts",
+          "bytes": 5029,
+          "sha256": "39d9efb09af5d175c4e998d09aaa471eeaf663e25c9534ee3e15f3115de5eff6"
+        },
+        {
+          "file": "src/webui/style.ts",
+          "bytes": 21008,
+          "sha256": "42ad3b96da413e12d3dd03c55f4029493ca57da349a06fd94cfe67a3e355b4fa"
+        },
+        {
+          "file": "src/webui/voice.ts",
+          "bytes": 15722,
+          "sha256": "7de4594f0746656ff714a46578597575fd18ef6bb38cc7aeffc13425a8d7ebb2"
+        }
+      ],
+      "typeOnlyReferences": [
+        {
+          "from": "src/config.ts",
+          "to": "cortico/core/types.ts"
+        },
+        {
+          "from": "src/webui/batch-import.ts",
+          "to": "cortico/web/shared/client-panel.ts"
+        },
+        {
+          "from": "src/webui/batch-import.ts",
+          "to": "./batch-types.ts"
+        },
+        {
+          "from": "src/webui/client.ts",
+          "to": "cortico/web/shared/client-panel.ts"
+        },
+        {
+          "from": "src/webui/client.ts",
+          "to": "../status.ts"
+        },
+        {
+          "from": "src/webui/client.ts",
+          "to": "../library.ts"
+        },
+        {
+          "from": "src/webui/client.ts",
+          "to": "../novel-fetch.ts"
+        },
+        {
+          "from": "src/webui/client.ts",
+          "to": "../help-store.ts"
+        },
+        {
+          "from": "src/webui/footprint.ts",
+          "to": "cortico/web/shared/client-panel.ts"
+        },
+        {
+          "from": "src/webui/footprint.ts",
+          "to": "../library.ts"
+        },
+        {
+          "from": "src/webui/footprint.ts",
+          "to": "../journal-browse.ts"
+        },
+        {
+          "from": "src/webui/help.ts",
+          "to": "cortico/web/shared/client-panel.ts"
+        },
+        {
+          "from": "src/webui/help.ts",
+          "to": "../help-center.ts"
+        },
+        {
+          "from": "src/webui/help.ts",
+          "to": "../help-store.ts"
+        },
+        {
+          "from": "src/webui/legacy.ts",
+          "to": "cortico/web/shared/client-panel.ts"
+        },
+        {
+          "from": "src/webui/legacy.ts",
+          "to": "../status.ts"
+        },
+        {
+          "from": "src/webui/legacy.ts",
+          "to": "../library.ts"
+        },
+        {
+          "from": "src/webui/plan.ts",
+          "to": "../status.ts"
+        },
+        {
+          "from": "src/webui/quality.ts",
+          "to": "../content-integrity/model.ts"
+        },
+        {
+          "from": "src/webui/reader.ts",
+          "to": "cortico/web/shared/client-panel.ts"
+        },
+        {
+          "from": "src/webui/reader.ts",
+          "to": "../library.ts"
+        },
+        {
+          "from": "src/webui/runtime.ts",
+          "to": "cortico/web/shared/client-panel.ts"
+        },
+        {
+          "from": "src/webui/runtime.ts",
+          "to": "../novel-runtime/types.ts"
+        },
+        {
+          "from": "src/webui/settings.ts",
+          "to": "cortico/web/shared/client-panel.ts"
+        },
+        {
+          "from": "src/webui/voice.ts",
+          "to": "cortico/web/shared/client-panel.ts"
+        }
+      ],
+      "externalImports": [],
+      "violations": [],
+      "metafile": {
+        "inputs": {
+          "src/webui/quality.ts": {
+            "bytes": 12160,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/config.ts": {
+            "bytes": 19235,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/webui/style.ts": {
+            "bytes": 21008,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/webui/runtime.ts": {
+            "bytes": 23216,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/webui/announcements.ts": {
+            "bytes": 6712,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/webui/help.ts": {
+            "bytes": 45577,
+            "imports": [
+              {
+                "path": "src/webui/announcements.ts",
+                "kind": "import-statement",
+                "original": "./announcements.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/webui/voice.ts": {
+            "bytes": 15722,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/webui/settings.ts": {
+            "bytes": 22106,
+            "imports": [
+              {
+                "path": "src/config.ts",
+                "kind": "import-statement",
+                "original": "../config.ts"
+              },
+              {
+                "path": "src/webui/style.ts",
+                "kind": "import-statement",
+                "original": "./style.ts"
+              },
+              {
+                "path": "src/webui/runtime.ts",
+                "kind": "import-statement",
+                "original": "./runtime.ts"
+              },
+              {
+                "path": "src/webui/help.ts",
+                "kind": "import-statement",
+                "original": "./help.ts"
+              },
+              {
+                "path": "src/webui/voice.ts",
+                "kind": "import-statement",
+                "original": "./voice.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/webui/mood.ts": {
+            "bytes": 1171,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/import-errors.ts": {
+            "bytes": 938,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/webui/legacy.ts": {
+            "bytes": 44136,
+            "imports": [
+              {
+                "path": "src/webui/mood.ts",
+                "kind": "import-statement",
+                "original": "./mood.ts"
+              },
+              {
+                "path": "src/import-errors.ts",
+                "kind": "import-statement",
+                "original": "../import-errors.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/webui/reader.ts": {
+            "bytes": 4125,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/webui/cover.ts": {
+            "bytes": 1799,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/novel-match.ts": {
+            "bytes": 4386,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/webui/qq-group.ts": {
+            "bytes": 69824,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/webui/footprint.ts": {
+            "bytes": 24939,
+            "imports": [
+              {
+                "path": "src/webui/mood.ts",
+                "kind": "import-statement",
+                "original": "./mood.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/webui/plan.ts": {
+            "bytes": 27954,
+            "imports": [
+              {
+                "path": "src/webui/cover.ts",
+                "kind": "import-statement",
+                "original": "./cover.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/webui/sha256.ts": {
+            "bytes": 5029,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/webui/batch-import.ts": {
+            "bytes": 37272,
+            "imports": [
+              {
+                "path": "src/webui/sha256.ts",
+                "kind": "import-statement",
+                "original": "./sha256.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/webui/client.ts": {
+            "bytes": 105133,
+            "imports": [
+              {
+                "path": "src/webui/quality.ts",
+                "kind": "import-statement",
+                "original": "./quality.ts"
+              },
+              {
+                "path": "src/webui/settings.ts",
+                "kind": "import-statement",
+                "original": "./settings.ts"
+              },
+              {
+                "path": "src/webui/legacy.ts",
+                "kind": "import-statement",
+                "original": "./legacy.ts"
+              },
+              {
+                "path": "src/webui/style.ts",
+                "kind": "import-statement",
+                "original": "./style.ts"
+              },
+              {
+                "path": "src/webui/mood.ts",
+                "kind": "import-statement",
+                "original": "./mood.ts"
+              },
+              {
+                "path": "src/webui/reader.ts",
+                "kind": "import-statement",
+                "original": "./reader.ts"
+              },
+              {
+                "path": "src/webui/runtime.ts",
+                "kind": "import-statement",
+                "original": "./runtime.ts"
+              },
+              {
+                "path": "src/webui/cover.ts",
+                "kind": "import-statement",
+                "original": "./cover.ts"
+              },
+              {
+                "path": "src/novel-match.ts",
+                "kind": "import-statement",
+                "original": "../novel-match.ts"
+              },
+              {
+                "path": "src/webui/qq-group.ts",
+                "kind": "import-statement",
+                "original": "./qq-group.ts"
+              },
+              {
+                "path": "src/webui/help.ts",
+                "kind": "import-statement",
+                "original": "./help.ts"
+              },
+              {
+                "path": "src/webui/footprint.ts",
+                "kind": "import-statement",
+                "original": "./footprint.ts"
+              },
+              {
+                "path": "src/webui/plan.ts",
+                "kind": "import-statement",
+                "original": "./plan.ts"
+              },
+              {
+                "path": "src/webui/batch-import.ts",
+                "kind": "import-statement",
+                "original": "./batch-import.ts"
+              }
+            ],
+            "format": "esm"
+          }
+        },
+        "outputs": {
+          ".phase1-audit-output.mjs": {
+            "imports": [],
+            "exports": [
+              "default"
+            ],
+            "entryPoint": "src/webui/client.ts",
+            "inputs": {
+              "src/webui/quality.ts": {
+                "bytesInOutput": 12997
+              },
+              "src/config.ts": {
+                "bytesInOutput": 1449
+              },
+              "src/webui/style.ts": {
+                "bytesInOutput": 20947
+              },
+              "src/webui/runtime.ts": {
+                "bytesInOutput": 24055
+              },
+              "src/webui/announcements.ts": {
+                "bytesInOutput": 5313
+              },
+              "src/webui/help.ts": {
+                "bytesInOutput": 44386
+              },
+              "src/webui/voice.ts": {
+                "bytesInOutput": 9730
+              },
+              "src/webui/settings.ts": {
+                "bytesInOutput": 26763
+              },
+              "src/webui/mood.ts": {
+                "bytesInOutput": 1066
+              },
+              "src/import-errors.ts": {
+                "bytesInOutput": 711
+              },
+              "src/webui/legacy.ts": {
+                "bytesInOutput": 52730
+              },
+              "src/webui/reader.ts": {
+                "bytesInOutput": 4635
+              },
+              "src/webui/cover.ts": {
+                "bytesInOutput": 769
+              },
+              "src/novel-match.ts": {
+                "bytesInOutput": 830
+              },
+              "src/webui/qq-group.ts": {
+                "bytesInOutput": 69716
+              },
+              "src/webui/footprint.ts": {
+                "bytesInOutput": 22351
+              },
+              "src/webui/plan.ts": {
+                "bytesInOutput": 28923
+              },
+              "src/webui/sha256.ts": {
+                "bytesInOutput": 4117
+              },
+              "src/webui/batch-import.ts": {
+                "bytesInOutput": 35155
+              },
+              "src/webui/client.ts": {
+                "bytesInOutput": 125459
+              }
+            },
+            "bytes": 492628
+          }
+        }
+      }
+    },
+    {
+      "name": "import-worker",
+      "entry": "src/import-worker.ts",
+      "verdict": "PASS",
+      "runtimeInputs": [
+        {
+          "file": "src/biquge.ts",
+          "bytes": 9830,
+          "sha256": "b4bb8f47a121055c0167e0b198634c31893a35d92499f841f7b102f7bade5312"
+        },
+        {
+          "file": "src/books.ts",
+          "bytes": 4580,
+          "sha256": "ae1d873b77eec30874cea526f84cfff471575c7de8021b4e374cc3f4bddbe6b1"
+        },
+        {
+          "file": "src/chapter-heading.ts",
+          "bytes": 8751,
+          "sha256": "e9f566110a70f214db4a5680a3b1655f1fe0902e77eb3274289dcea2633a9c2c"
+        },
+        {
+          "file": "src/content-processing/quality.ts",
+          "bytes": 14403,
+          "sha256": "7aa83c9aed4e836aa38901aa6da9195ab63b83cb38a21fe221c224aef18316fc"
+        },
+        {
+          "file": "src/content-processing/repair.ts",
+          "bytes": 11433,
+          "sha256": "79d785ec4e04732a20cccdab009b81f74e56c4055e58ac9636771eb731455dcc"
+        },
+        {
+          "file": "src/epub.ts",
+          "bytes": 11259,
+          "sha256": "d2e0dc3ffaba7cd710affae1f546e347dfafa3398d0cec7045f4ca3df8bff71b"
+        },
+        {
+          "file": "src/import-metadata.ts",
+          "bytes": 1103,
+          "sha256": "3e976b986d05b3715d1a91eff1176050e83a3f3ee42ff3adaa190bdc11358b26"
+        },
+        {
+          "file": "src/import-worker.ts",
+          "bytes": 3007,
+          "sha256": "075a12effa10f6aeb59b6fbc9df64db448986a71b62dc97f85cc6f91e84f20e8"
+        },
+        {
+          "file": "src/novel-match.ts",
+          "bytes": 4386,
+          "sha256": "83fc7bb44863d5948b9acafa721e6be2be9f7432a0b6dda7abeabca0d449926c"
+        },
+        {
+          "file": "src/paged-book.ts",
+          "bytes": 18568,
+          "sha256": "9e758761030de6b8b998953b10e6e742786a3cb3407d312495bef9dac36a4841"
+        },
+        {
+          "file": "src/pdf.ts",
+          "bytes": 6801,
+          "sha256": "989b57328788fca03a6dc3fc1147c1347a3fa556ccae40635b0a985b62b4b820"
+        },
+        {
+          "file": "src/remote-books.ts",
+          "bytes": 12735,
+          "sha256": "b6358bb3b8bf317b8b279e4dd08e66419d9b700bca35ccc26c4904b16fdf247d"
+        },
+        {
+          "file": "src/serial-types.ts",
+          "bytes": 14610,
+          "sha256": "ad90f4cf877a687963d3f55356ac27abbbdff132315b8881301b0bc56e77a1ef"
+        },
+        {
+          "file": "src/source-http.ts",
+          "bytes": 8316,
+          "sha256": "532020c2d7a3b0ebbb885a7f2c81d17020bf3dca8b33b97b8ba083090302dbbf"
+        },
+        {
+          "file": "src/source-types.ts",
+          "bytes": 1576,
+          "sha256": "69bd4ef9caec83fd3b7f487b430f2da2a58c4a518da8b023d0827657f03e75f7"
+        },
+        {
+          "file": "src/stream-import.ts",
+          "bytes": 19371,
+          "sha256": "dc0e76ed2b302d1d6086335b86c4aade231d5c97139ca13415bed6a275f012f3"
+        },
+        {
+          "file": "src/stream-index.ts",
+          "bytes": 2675,
+          "sha256": "03963cf7e0ca55eb57071e7c47920683e8a6a1cdac714491cc044a58d49c495d"
+        }
+      ],
+      "typeOnlyReferences": [
+        {
+          "from": "src/books.ts",
+          "to": "./source-types.ts"
+        },
+        {
+          "from": "src/content-processing/quality.ts",
+          "to": "./types.ts"
+        },
+        {
+          "from": "src/content-processing/repair.ts",
+          "to": "./types.ts"
+        },
+        {
+          "from": "src/paged-book.ts",
+          "to": "./books.ts"
+        },
+        {
+          "from": "src/paged-book.ts",
+          "to": "./source-types.ts"
+        },
+        {
+          "from": "src/source-types.ts",
+          "to": "./serial-types.ts"
+        },
+        {
+          "from": "src/stream-import.ts",
+          "to": "./content-processing/types.ts"
+        },
+        {
+          "from": "src/stream-index.ts",
+          "to": "./books.ts"
+        }
+      ],
+      "externalImports": [
+        "cheerio",
+        "ipaddr.js",
+        "node:crypto",
+        "node:fs",
+        "node:path",
+        "node:util",
+        "node:worker_threads",
+        "node:zlib",
+        "unpdf"
+      ],
+      "violations": [],
+      "metafile": {
+        "inputs": {
+          "src/import-metadata.ts": {
+            "bytes": 1103,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/epub.ts": {
+            "bytes": 11259,
+            "imports": [
+              {
+                "path": "node:zlib",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "cheerio",
+                "kind": "import-statement",
+                "external": true
+              }
+            ],
+            "format": "esm"
+          },
+          "src/pdf.ts": {
+            "bytes": 6801,
+            "imports": [
+              {
+                "path": "unpdf",
+                "kind": "import-statement",
+                "external": true
+              }
+            ],
+            "format": "esm"
+          },
+          "src/novel-match.ts": {
+            "bytes": 4386,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/chapter-heading.ts": {
+            "bytes": 8751,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/content-processing/quality.ts": {
+            "bytes": 14403,
+            "imports": [
+              {
+                "path": "src/novel-match.ts",
+                "kind": "import-statement",
+                "original": "../novel-match.ts"
+              },
+              {
+                "path": "src/chapter-heading.ts",
+                "kind": "import-statement",
+                "original": "../chapter-heading.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/books.ts": {
+            "bytes": 4580,
+            "imports": [
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              }
+            ],
+            "format": "esm"
+          },
+          "src/stream-index.ts": {
+            "bytes": 2675,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/source-types.ts": {
+            "bytes": 1576,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/source-http.ts": {
+            "bytes": 8316,
+            "imports": [
+              {
+                "path": "node:dns/promises",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:https",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:http",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:net",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:zlib",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "ipaddr.js",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/source-types.ts",
+                "kind": "import-statement",
+                "original": "./source-types.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/biquge.ts": {
+            "bytes": 9830,
+            "imports": [
+              {
+                "path": "cheerio",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/books.ts",
+                "kind": "import-statement",
+                "original": "./books.ts"
+              },
+              {
+                "path": "src/source-http.ts",
+                "kind": "import-statement",
+                "original": "./source-http.ts"
+              },
+              {
+                "path": "src/source-types.ts",
+                "kind": "import-statement",
+                "original": "./source-types.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/serial-types.ts": {
+            "bytes": 14610,
+            "imports": [
+              {
+                "path": "src/books.ts",
+                "kind": "import-statement",
+                "original": "./books.ts"
+              },
+              {
+                "path": "src/source-types.ts",
+                "kind": "import-statement",
+                "original": "./source-types.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/remote-books.ts": {
+            "bytes": 12735,
+            "imports": [
+              {
+                "path": "src/books.ts",
+                "kind": "import-statement",
+                "original": "./books.ts"
+              },
+              {
+                "path": "src/biquge.ts",
+                "kind": "import-statement",
+                "original": "./biquge.ts"
+              },
+              {
+                "path": "src/source-http.ts",
+                "kind": "import-statement",
+                "original": "./source-http.ts"
+              },
+              {
+                "path": "src/source-types.ts",
+                "kind": "import-statement",
+                "original": "./source-types.ts"
+              },
+              {
+                "path": "src/serial-types.ts",
+                "kind": "import-statement",
+                "original": "./serial-types.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/paged-book.ts": {
+            "bytes": 18568,
+            "imports": [
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:zlib",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/stream-index.ts",
+                "kind": "import-statement",
+                "original": "./stream-index.ts"
+              },
+              {
+                "path": "src/remote-books.ts",
+                "kind": "import-statement",
+                "original": "./remote-books.ts"
+              },
+              {
+                "path": "src/biquge.ts",
+                "kind": "import-statement",
+                "original": "./biquge.ts"
+              },
+              {
+                "path": "src/serial-types.ts",
+                "kind": "import-statement",
+                "original": "./serial-types.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/content-processing/repair.ts": {
+            "bytes": 11433,
+            "imports": [],
+            "format": "esm"
+          },
+          "src/stream-import.ts": {
+            "bytes": 19371,
+            "imports": [
+              {
+                "path": "src/content-processing/quality.ts",
+                "kind": "import-statement",
+                "original": "./content-processing/quality.ts"
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:util",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/books.ts",
+                "kind": "import-statement",
+                "original": "./books.ts"
+              },
+              {
+                "path": "src/stream-index.ts",
+                "kind": "import-statement",
+                "original": "./stream-index.ts"
+              },
+              {
+                "path": "src/paged-book.ts",
+                "kind": "import-statement",
+                "original": "./paged-book.ts"
+              },
+              {
+                "path": "src/content-processing/repair.ts",
+                "kind": "import-statement",
+                "original": "./content-processing/repair.ts"
+              }
+            ],
+            "format": "esm"
+          },
+          "src/import-worker.ts": {
+            "bytes": 3007,
+            "imports": [
+              {
+                "path": "src/import-metadata.ts",
+                "kind": "import-statement",
+                "original": "./import-metadata.ts"
+              },
+              {
+                "path": "src/epub.ts",
+                "kind": "import-statement",
+                "original": "./epub.ts"
+              },
+              {
+                "path": "src/pdf.ts",
+                "kind": "import-statement",
+                "original": "./pdf.ts"
+              },
+              {
+                "path": "node:worker_threads",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "src/stream-import.ts",
+                "kind": "import-statement",
+                "original": "./stream-import.ts"
+              },
+              {
+                "path": "src/paged-book.ts",
+                "kind": "import-statement",
+                "original": "./paged-book.ts"
+              }
+            ],
+            "format": "esm"
+          }
+        },
+        "outputs": {
+          ".phase1-audit-output.mjs": {
+            "imports": [
+              {
+                "path": "node:zlib",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "cheerio",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "unpdf",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:worker_threads",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:util",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:zlib",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "cheerio",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "ipaddr.js",
+                "kind": "import-statement",
+                "external": true
+              }
+            ],
+            "exports": [],
+            "entryPoint": "src/import-worker.ts",
+            "inputs": {
+              "src/import-metadata.ts": {
+                "bytesInOutput": 1181
+              },
+              "src/epub.ts": {
+                "bytesInOutput": 9461
+              },
+              "src/pdf.ts": {
+                "bytesInOutput": 4233
+              },
+              "src/import-worker.ts": {
+                "bytesInOutput": 2917
+              },
+              "src/chapter-heading.ts": {
+                "bytesInOutput": 1224
+              },
+              "src/stream-import.ts": {
+                "bytesInOutput": 4537
+              },
+              "src/books.ts": {
+                "bytesInOutput": 3503
+              },
+              "src/stream-index.ts": {
+                "bytesInOutput": 3363
+              },
+              "src/paged-book.ts": {
+                "bytesInOutput": 13351
+              },
+              "src/biquge.ts": {
+                "bytesInOutput": 573
+              },
+              "src/source-http.ts": {
+                "bytesInOutput": 512
+              },
+              "src/source-types.ts": {
+                "bytesInOutput": 159
+              },
+              "src/serial-types.ts": {
+                "bytesInOutput": 6246
+              },
+              "src/remote-books.ts": {
+                "bytesInOutput": 11482
+              },
+              "src/content-processing/repair.ts": {
+                "bytesInOutput": 11831
+              }
+            },
+            "bytes": 75033
+          }
+        }
+      }
+    },
+    {
+      "name": "zip-worker",
+      "entry": "src/novel-runtime/zip-worker.ts",
+      "verdict": "PASS",
+      "runtimeInputs": [
+        {
+          "file": "node_modules/buffer-crc32/index.js",
+          "bytes": 4517,
+          "sha256": "f673ad9729984769996849030def1cb0b8da721d492a3b9beedfe36dbc6be117"
+        },
+        {
+          "file": "node_modules/pend/index.js",
+          "bytes": 1101,
+          "sha256": "4b991290680d9027dd786493c6e816900355956d88afb6ae4d97b5ac5a3ee0f5"
+        },
+        {
+          "file": "node_modules/yauzl/fd-slicer.js",
+          "bytes": 8677,
+          "sha256": "42b53d24f4c6d74a1ffbf317594ca9ce230c891b190f613ea5e31c161cb13098"
+        },
+        {
+          "file": "node_modules/yauzl/index.js",
+          "bytes": 38649,
+          "sha256": "8dd5da1439d4bb9ace328518fa68b9ea29fe62c295a644e487bfcdaf96c195cc"
+        },
+        {
+          "file": "src/novel-runtime/zip-worker.ts",
+          "bytes": 7046,
+          "sha256": "f86398a34e04b6aabf8eefcadd97156ac4ef65fb57b3fb1e4539cb4adbdac1c2"
+        }
+      ],
+      "typeOnlyReferences": [
+        {
+          "from": "src/novel-runtime/zip-worker.ts",
+          "to": "./types.ts"
+        }
+      ],
+      "externalImports": [
+        "buffer",
+        "events",
+        "fs",
+        "node:crypto",
+        "node:fs",
+        "node:path",
+        "node:worker_threads",
+        "stream",
+        "util",
+        "zlib"
+      ],
+      "violations": [],
+      "metafile": {
+        "inputs": {
+          "node_modules/pend/index.js": {
+            "bytes": 1101,
+            "imports": [],
+            "format": "cjs"
+          },
+          "node_modules/yauzl/fd-slicer.js": {
+            "bytes": 8677,
+            "imports": [
+              {
+                "path": "fs",
+                "kind": "require-call",
+                "external": true
+              },
+              {
+                "path": "util",
+                "kind": "require-call",
+                "external": true
+              },
+              {
+                "path": "stream",
+                "kind": "require-call",
+                "external": true
+              },
+              {
+                "path": "node_modules/pend/index.js",
+                "kind": "require-call",
+                "original": "pend"
+              },
+              {
+                "path": "events",
+                "kind": "require-call",
+                "external": true
+              }
+            ],
+            "format": "cjs"
+          },
+          "node_modules/buffer-crc32/index.js": {
+            "bytes": 4517,
+            "imports": [
+              {
+                "path": "buffer",
+                "kind": "require-call",
+                "external": true
+              }
+            ],
+            "format": "cjs"
+          },
+          "node_modules/yauzl/index.js": {
+            "bytes": 38649,
+            "imports": [
+              {
+                "path": "fs",
+                "kind": "require-call",
+                "external": true
+              },
+              {
+                "path": "zlib",
+                "kind": "require-call",
+                "external": true
+              },
+              {
+                "path": "node_modules/yauzl/fd-slicer.js",
+                "kind": "require-call",
+                "original": "./fd-slicer"
+              },
+              {
+                "path": "node_modules/buffer-crc32/index.js",
+                "kind": "require-call",
+                "original": "buffer-crc32"
+              },
+              {
+                "path": "util",
+                "kind": "require-call",
+                "external": true
+              },
+              {
+                "path": "events",
+                "kind": "require-call",
+                "external": true
+              },
+              {
+                "path": "stream",
+                "kind": "require-call",
+                "external": true
+              },
+              {
+                "path": "stream",
+                "kind": "require-call",
+                "external": true
+              },
+              {
+                "path": "stream",
+                "kind": "require-call",
+                "external": true
+              }
+            ],
+            "format": "cjs"
+          },
+          "src/novel-runtime/zip-worker.ts": {
+            "bytes": 7046,
+            "imports": [
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:worker_threads",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node_modules/yauzl/index.js",
+                "kind": "import-statement",
+                "original": "yauzl"
+              }
+            ],
+            "format": "esm"
+          }
+        },
+        "outputs": {
+          ".phase1-audit-output.mjs": {
+            "imports": [
+              {
+                "path": "fs",
+                "kind": "require-call",
+                "external": true
+              },
+              {
+                "path": "util",
+                "kind": "require-call",
+                "external": true
+              },
+              {
+                "path": "stream",
+                "kind": "require-call",
+                "external": true
+              },
+              {
+                "path": "events",
+                "kind": "require-call",
+                "external": true
+              },
+              {
+                "path": "buffer",
+                "kind": "require-call",
+                "external": true
+              },
+              {
+                "path": "fs",
+                "kind": "require-call",
+                "external": true
+              },
+              {
+                "path": "zlib",
+                "kind": "require-call",
+                "external": true
+              },
+              {
+                "path": "util",
+                "kind": "require-call",
+                "external": true
+              },
+              {
+                "path": "events",
+                "kind": "require-call",
+                "external": true
+              },
+              {
+                "path": "stream",
+                "kind": "require-call",
+                "external": true
+              },
+              {
+                "path": "stream",
+                "kind": "require-call",
+                "external": true
+              },
+              {
+                "path": "stream",
+                "kind": "require-call",
+                "external": true
+              },
+              {
+                "path": "node:crypto",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:fs",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:path",
+                "kind": "import-statement",
+                "external": true
+              },
+              {
+                "path": "node:worker_threads",
+                "kind": "import-statement",
+                "external": true
+              }
+            ],
+            "exports": [],
+            "entryPoint": "src/novel-runtime/zip-worker.ts",
+            "inputs": {
+              "node_modules/pend/index.js": {
+                "bytesInOutput": 1381
+              },
+              "node_modules/yauzl/fd-slicer.js": {
+                "bytesInOutput": 9159
+              },
+              "node_modules/buffer-crc32/index.js": {
+                "bytesInOutput": 6130
+              },
+              "node_modules/yauzl/index.js": {
+                "bytesInOutput": 32928
+              },
+              "src/novel-runtime/zip-worker.ts": {
+                "bytesInOutput": 7160
+              }
+            },
+            "bytes": 58670
+          }
+        }
+      }
+    }
+  ]
+}

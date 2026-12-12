@@ -1,0 +1,43 @@
+{
+  "id": 11,
+  "name": "少年小说网",
+  "host": "www.snxsw.com",
+  "search": "PASS",
+  "catalog": "BLOCKED",
+  "body": "NOT_TESTED",
+  "quality": "NOT_TESTED",
+  "shelf": "NOT_TESTED",
+  "resume": "NOT_TESTED",
+  "at": "2026-12-12T13:12:39.065Z",
+  "query": "药",
+  "candidateCount": 30,
+  "searches": [
+    {
+      "query": "阿Q正传",
+      "candidateCount": 0
+    },
+    {
+      "query": "狂人日记",
+      "candidateCount": 0
+    },
+    {
+      "query": "故乡",
+      "candidateCount": 0
+    },
+    {
+      "query": "孔乙己",
+      "candidateCount": 0
+    },
+    {
+      "query": "社戏",
+      "candidateCount": 0
+    },
+    {
+      "query": "药",
+      "candidateCount": 30
+    }
+  ],
+  "catalogChapters": 0,
+  "status": "BLOCKED",
+  "reason": "Error: No catalog or real test short-book bound exceeded"
+}

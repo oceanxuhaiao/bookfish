@@ -1,0 +1,96 @@
+{
+  "id": 12,
+  "name": "新笔趣阁小说网",
+  "host": "www.xbiquge.info",
+  "search": "PASS",
+  "catalog": "PASS",
+  "body": "PASS",
+  "quality": "PASS",
+  "shelf": "PASS",
+  "resume": "NOT_TESTED",
+  "at": "2026-12-12T13:12:04.489Z",
+  "query": "阿Q正传",
+  "candidateCount": 1,
+  "searches": [
+    {
+      "query": "阿Q正传",
+      "candidateCount": 1
+    }
+  ],
+  "catalogChapters": 9,
+  "taskState": "complete",
+  "downloadedChapters": 9,
+  "integrity": {
+    "reportId": "uci-9c55250b8b62c026-8-241525efb648",
+    "state": "N3_CONFIRMED_PARTIAL",
+    "rulesVersion": "uci-r1.2",
+    "createdAt": "2026-12-12T13:12:37.485Z",
+    "units": 8,
+    "anomalies": 1,
+    "anomalyTypes": {
+      "page_marker": 1
+    },
+    "adjudicated": 0,
+    "adjudicationInvalid": 0,
+    "unexplained": 1,
+    "completeBook": false,
+    "completeBookStatus": "CONFIRMED_INCOMPLETE",
+    "tokens": {
+      "model": null,
+      "calls": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "estimated": false,
+      "exceeded": false
+    },
+    "wholeWorkScanned": true,
+    "unitsScanned": 8,
+    "reportTruncated": false,
+    "reportPath": "uci-9c55250b8b62c026-8-241525efb648.json",
+    "reportSha256": "241525efb6482eb888a2f29c2bb295499e44c5c222f91d9405a90f1445552d4c"
+  },
+  "partial": true,
+  "books": [
+    {
+      "key": "153e6864c4e28658f8722b9cfbb39b6e2a292ad51ab7e505f7801f632ee07984:dfae53e256e88eb92523f6f5e4afac6fb030ca5bd4ec197be08dc5d6a72833c4",
+      "title": "阿Q正传",
+      "confirmedChars": 0,
+      "integrity": {
+        "reportId": "uci-9c55250b8b62c026-8-241525efb648",
+        "state": "N3_CONFIRMED_PARTIAL",
+        "rulesVersion": "uci-r1.2",
+        "createdAt": "2026-12-12T13:12:37.485Z",
+        "units": 8,
+        "anomalies": 1,
+        "anomalyTypes": {
+          "page_marker": 1
+        },
+        "adjudicated": 0,
+        "adjudicationInvalid": 0,
+        "unexplained": 1,
+        "completeBook": false,
+        "completeBookStatus": "CONFIRMED_INCOMPLETE",
+        "tokens": {
+          "model": null,
+          "calls": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "estimated": false,
+          "exceeded": false
+        },
+        "wholeWorkScanned": true,
+        "unitsScanned": 8,
+        "reportTruncated": false,
+        "reportPath": "uci-9c55250b8b62c026-8-241525efb648.json",
+        "reportSha256": "241525efb6482eb888a2f29c2bb295499e44c5c222f91d9405a90f1445552d4c"
+      },
+      "completeness": {
+        "state": "N3_CONFIRMED_PARTIAL",
+        "completeBookStatus": "CONFIRMED_INCOMPLETE",
+        "completeBook": false,
+        "partial": true
+      }
+    }
+  ],
+  "status": "PASS"
+}

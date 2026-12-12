@@ -36,7 +36,7 @@
       "memory"
     ],
     "describe": "describe.json",
-    "webUiClient": "lib/webui-reading-order-29b12eae9e96.js"
+    "webUiClient": "lib/webui-reading-order-1c94a18fc100.js"
   },
   "files": [
     "assets",
@@ -46,7 +46,7 @@
     "src/novel-bridge",
     "lib/import-worker.mjs",
     "lib/zip-worker.mjs",
-    "lib/webui-reading-order-29b12eae9e96.js",
+    "lib/webui-reading-order-1c94a18fc100.js",
     "README.md",
     "CHANGELOG.md",
     "LICENSE",

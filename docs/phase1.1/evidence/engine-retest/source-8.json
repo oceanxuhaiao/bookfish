@@ -1,0 +1,100 @@
+{
+  "id": 8,
+  "name": "笔趣阁365",
+  "host": "www.biquge365.net",
+  "search": "PASS",
+  "catalog": "PASS",
+  "body": "PASS",
+  "quality": "PASS",
+  "shelf": "PASS",
+  "resume": "NOT_TESTED",
+  "at": "2026-12-12T13:12:03.058Z",
+  "query": "狂人日记",
+  "candidateCount": 1,
+  "searches": [
+    {
+      "query": "阿Q正传",
+      "candidateCount": 0
+    },
+    {
+      "query": "狂人日记",
+      "candidateCount": 1
+    }
+  ],
+  "catalogChapters": 74,
+  "taskState": "complete",
+  "downloadedChapters": 74,
+  "integrity": {
+    "reportId": "uci-cc90bd9e53e6dcb2-74-31f8a72267b2",
+    "state": "N2_UNCERTAIN",
+    "rulesVersion": "uci-r1.2",
+    "createdAt": "2026-12-12T13:13:16.140Z",
+    "units": 74,
+    "anomalies": 1,
+    "anomalyTypes": {
+      "truncated_tail": 1
+    },
+    "adjudicated": 0,
+    "adjudicationInvalid": 0,
+    "unexplained": 1,
+    "completeBook": false,
+    "completeBookStatus": "UNVERIFIED",
+    "tokens": {
+      "model": null,
+      "calls": 0,
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "estimated": false,
+      "exceeded": false
+    },
+    "wholeWorkScanned": true,
+    "unitsScanned": 74,
+    "reportTruncated": false,
+    "reportPath": "uci-cc90bd9e53e6dcb2-74-31f8a72267b2.json",
+    "reportSha256": "31f8a72267b2310ac2e574daf993b6987b899dc2b45e356d3ea807cfcb9bda6e"
+  },
+  "partial": false,
+  "books": [
+    {
+      "key": "2e275555572f466dbc193012cb6e30f3223a9f624ffb5116c5f5f631caac5d4f:6c5181fcca5173543f193634249cb998b646370e6f75a2c8a717260b930774a1",
+      "title": "狂人日记",
+      "confirmedChars": 0,
+      "integrity": {
+        "reportId": "uci-cc90bd9e53e6dcb2-74-31f8a72267b2",
+        "state": "N2_UNCERTAIN",
+        "rulesVersion": "uci-r1.2",
+        "createdAt": "2026-12-12T13:13:16.140Z",
+        "units": 74,
+        "anomalies": 1,
+        "anomalyTypes": {
+          "truncated_tail": 1
+        },
+        "adjudicated": 0,
+        "adjudicationInvalid": 0,
+        "unexplained": 1,
+        "completeBook": false,
+        "completeBookStatus": "UNVERIFIED",
+        "tokens": {
+          "model": null,
+          "calls": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "estimated": false,
+          "exceeded": false
+        },
+        "wholeWorkScanned": true,
+        "unitsScanned": 74,
+        "reportTruncated": false,
+        "reportPath": "uci-cc90bd9e53e6dcb2-74-31f8a72267b2.json",
+        "reportSha256": "31f8a72267b2310ac2e574daf993b6987b899dc2b45e356d3ea807cfcb9bda6e"
+      },
+      "completeness": {
+        "state": "N2_UNCERTAIN",
+        "completeBookStatus": "UNVERIFIED",
+        "completeBook": false,
+        "partial": false
+      }
+    }
+  ],
+  "status": "PASS"
+}

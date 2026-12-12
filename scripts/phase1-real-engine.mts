@@ -9,10 +9,14 @@ const results:any[]=[];let index=0;
 const queries=(process.env.PHASE1_ENGINE_TITLES??'阿Q正传,狂人日记,故乡,孔乙己,社戏,药').split(',').map(value=>value.trim()).filter(Boolean);
 const sourceFilter=new Set((process.env.PHASE1_ENGINE_SOURCE_IDS??'').split(',').map(value=>Number(value.trim())).filter(Number.isSafeInteger));
 const sources=sourceFilter.size?NOVEL_SOURCES.filter(source=>sourceFilter.has(source.id)):NOVEL_SOURCES;
+// Use the production download deadline; the outer bound only protects the test runner.
+const downloadTimeoutMs=Number(process.env.PHASE1_ENGINE_TIMEOUT_MS??30*60_000);
+const taskBoundMs=Number(process.env.PHASE1_ENGINE_TASK_BOUND_MS??15*60_000);
+const tocTimeoutMs=Number(process.env.PHASE1_ENGINE_TOC_TIMEOUT_MS??120_000);
 async function run(source:typeof NOVEL_SOURCES[number]) {
  const work=join(evidence,'sandbox',String(source.id)); const engine=new NovelEngine({engineDir:runtime,workDir:join(work,'engine')});
  const library=new Library({dataDir:join(work,'data')});library.open();
- const manager=new NovelFetches(engine,(file,metadata,facts)=>library.importFile(metadata,file,facts),{workDir:join(work,'manager'),pageProbe:null,processFile:(metadata,file,facts)=>library.processFile(metadata,file,facts),downloadTimeoutMs:90000});
+ const manager=new NovelFetches(engine,(file,metadata,facts)=>library.importFile(metadata,file,facts),{workDir:join(work,'manager'),pageProbe:null,processFile:(metadata,file,facts)=>library.processFile(metadata,file,facts),downloadTimeoutMs});
  const row:any={id:source.id,name:source.name,host:source.host,search:'NOT_TESTED',catalog:'NOT_TESTED',body:'NOT_TESTED',quality:'NOT_TESTED',shelf:'NOT_TESTED',resume:'NOT_TESTED',at:new Date().toISOString()};
  try {
   if(!engine.availability().available)throw Error('Runtime unavailable: '+JSON.stringify(engine.availability()));
@@ -26,9 +30,9 @@ async function run(source:typeof NOVEL_SOURCES[number]) {
   }
   row.searches=searches;row.search=searches.some(item=>item.candidateCount>0)?'PASS':'BLOCKED';
   if(!candidate)throw Error('External source returned no matching candidate for '+queries.join('/'));
-  const catalog=await engine.toc(candidate.url,{timeoutMs:20000});row.catalog=catalog.length?'PASS':'BLOCKED';row.catalogChapters=catalog.length;
+  const catalog=await engine.toc(candidate.url,{timeoutMs:tocTimeoutMs});row.catalog=catalog.length?'PASS':'BLOCKED';row.catalogChapters=catalog.length;
   if(!catalog.length||catalog.length>80)throw Error('No catalog or real test short-book bound exceeded');
-  const started=manager.start(candidate);let task=manager.get(started.id);const until=Date.now()+115000;
+  const started=manager.start(candidate);let task=manager.get(started.id);const until=Date.now()+taskBoundMs;
   while(!['complete','failed','cancelled'].includes(task.state)&&Date.now()<until){await new Promise(ok=>setTimeout(ok,250));task=manager.get(started.id);}
   if(!['complete','failed','cancelled'].includes(task.state)){manager.cancel(task.id);throw Error('Bounded real source test timeout');}
   row.taskState=task.state;row.downloadedChapters=task.downloadedChapters;row.body=task.downloadedChapters?'PASS':'BLOCKED';row.quality=task.integrity?'PASS':'NOT_TESTED';row.integrity=task.integrity;row.shelf=task.bookKey?'PASS':'BLOCKED';row.partial=task.partial;row.reason=task.error;
