@@ -2,7 +2,8 @@
 
 ## 环境
 
-- 最终候选：`cortico-world-bookfish-0.68.4-phase1.1-candidate.tgz`（SHA-256 `b55a5bc5...`）。
+- 最终候选：`cortico-world-bookfish-0.68.4-phase1.1-candidate.tgz`（SHA-256 `c712a4c9...`）。
+- 宿主验收执行后，最终包只更新了 `src/protocol/selection.md` 的模型文案，使“单任务内有界换源”与运行时一致；没有运行时逻辑、工具或配置变化。
 - 隔离 Coopanion Core：独立 `CORTICO_HOME`、独立扩展目录、`CORTICO_START_PAUSED=1`；短 ASCII 沙箱路径避免 Java 长路径问题。
 - Provider：复用已有隔离 DeepSeek 配置，只复制配置，不输出密钥。
 - 运行时：官方 1.12.0 运行时（Java 21 / so-novel 1.12.0 / 13 规则）。

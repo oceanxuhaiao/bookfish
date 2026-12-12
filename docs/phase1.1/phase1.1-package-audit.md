@@ -5,7 +5,7 @@
 - 包名：`cortico-world-bookfish`
 - 内部版本：`0.68.4`（Phase 1.1 未发布候选，不是 npm 上的原始 0.68.4）
 - 文件：`docs/phase1.1/evidence/cortico-world-bookfish-0.68.4-phase1.1-candidate.tgz`
-- SHA-256：`b55a5bc599e5e4fbbd1a3f2aa4574cb8ce42c5138504aab1563975230e0fbb96`
+- SHA-256：`c712a4c9a70b67b97eeb43b481cc26e05ae806f96f9aebf18a23b03f23ce8120`
 - 文件数：165；package 1.9 MB；unpacked 3.9 MB
 - 文件清单：`evidence/npm-pack-files.txt`
 - 构建日志：`evidence/build-webui.log`、`evidence/npm-pack-final.log`
