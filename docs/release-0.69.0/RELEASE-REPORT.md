@@ -28,7 +28,8 @@ GitHub Release：<https://github.com/oceanxuhaiao/bookfish/releases/tag/v0.69.0>
 - 最终发布提交：131 个测试文件 / 1376 项通过，双端类型检查 0 错误。
 - `check:help`、`check:ssm`（用户明确批准 8 个共享文件）、官方 `check:extension` 均通过。
 - npm 包下载复算与候选 SHA-256 完全一致。
-- 真实 WebUI 已观察质量面板；最终候选隔离宿主 27 项 PASS。
+- 真实 WebUI 已观察质量面板；0.69.0 最终候选隔离宿主 27 项 PASS、0 FAIL（`docs/release-0.69.0/host-acceptance/results.json`）。
+- 真实宿主已安装 0.69.0 并确认 World 加载；WebUI 指向 `0.69.0/webui-reading-order-1c94a18fc100.js`。
 - 生产超时复测：笔趣阁365 与新笔趣阁成功，少年小说网保持 BLOCKED。
 - 浏览器零服务、Java Bridge 和主会话复核保持通过。
 

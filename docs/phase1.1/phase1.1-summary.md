@@ -2,9 +2,9 @@
 
 ## 结论
 
-**IMPLEMENTATION_PASS / RELEASE_GATE_PENDING**
+**GO（0.69.0 已发布）**
 
-代码整改和真实宿主验证已完成；正式发布门禁尚未关闭，因为 SSM 8 个共享文件仍等待负责人书面确认。不能把它写成正式发布 GO。
+代码整改、真实宿主验证、SSM 审批和 npm/GitHub/市场发布均已完成。
 
 ## 完成情况
 
@@ -60,36 +60,26 @@
 
 ## 发布门禁
 
-`check:ssm`：blocked=0 / review=8。需要负责人确认：
+用户已明确批准 8 个共享文件（`describe.json`、`src/ENV_PROMPT.md`、`src/config.ts`、`src/library.ts`、`src/stream-import.ts`、`src/tool-schemas.ts`、`src/world.ts`、`tests/world.test.ts`）用于 0.69.0 发布。`check:ssm --accept-review` 退出码 0；官方 `check:extension`、`check:help`、类型检查和全量测试均通过。详见 `phase1.1-ssm-approval.md` 和 `docs/release-0.69.0/`。
 
-- `describe.json`
-- `src/ENV_PROMPT.md`
-- `src/config.ts`
-- `src/library.ts`
-- `src/stream-import.ts`
-- `src/tool-schemas.ts`
-- `src/world.ts`
-- `tests/world.test.ts`
+## 正式发布
 
-没有执行 `--accept-review`，没有伪造审批。详见 `phase1.1-ssm-approval.md`。
-
-## 候选
-
-- 最终候选：`docs/phase1.1/evidence/cortico-world-bookfish-0.68.4-phase1.1-candidate.tgz`
-- SHA-256：见 `evidence/candidate-sha256.txt`（README/CHANGELOG 更新后会重新打包）。
-- 未执行 npm publish、GitHub push、main 合并、正式环境安装。
+- 版本：`0.69.0`
+- npm：`cortico-world-bookfish@0.69.0`，latest
+- GitHub：`v0.69.0` tag + Release + tgz/SHA256SUMS/RELEASE-NOTES
+- 扩展市场：包索引 `version=0.69.0`；同步 issue #1363
+- 候选/下载 SHA-256：`91ada9bdccbc3bbf365eb37e78a0cf56f5417c27f89e1b82cee2031e07f54977`
+- 发布证据：`docs/release-0.69.0/`、`evidence/release-0.69.0/`
 
 ## 未关闭/限制
 
-1. SSM 负责人确认（发布门禁）。
-2. 少年小说网外部 BLOCKED。
-3. 扫描 PDF 无 OCR（既有边界）。
-4. 宿主 UI 的 UNKNOWN/VERIFIED_COMPLETE 由受控 DOM 测试覆盖，未在宿主中伪造真实完整书。
-5. 主会话 Token 用量仍不可观测，报告保持 UNKNOWN。
+1. 少年小说网外部 BLOCKED。
+2. 扫描 PDF 无 OCR（既有边界）。
+3. 宿主 UI 的 UNKNOWN/VERIFIED_COMPLETE 由受控 DOM 测试覆盖，未在宿主中伪造真实完整书。
+4. 主会话 Token 用量仍不可观测，报告保持 UNKNOWN。
 
 ## 下一步
 
-1. 由 SSM 负责人审核 8 个共享文件并给出明确确认。
-2. 确认后按审批流程重新运行 `check:ssm` 并保存日志。
-3. 重新打包最终候选、更新 SHA-256、完成正式发布审核。
-4. 正式版本号、CHANGELOG、announcements.json、在线动态同步后再发布。
+1. 观察 npm/市场安装后的真实用户反馈。
+2. 少年小说网恢复可用时再复测。
+3. 保持 announcements.json 与后续版本同步。

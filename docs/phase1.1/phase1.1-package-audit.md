@@ -1,5 +1,7 @@
 # Phase 1.1 候选包审计
 
+> 本文件记录发布前的 0.68.4 内部候选；正式发布版本为 0.69.0，最终包与哈希见 `docs/release-0.69.0/RELEASE-REPORT.md`。
+
 ## 候选
 
 - 包名：`cortico-world-bookfish`

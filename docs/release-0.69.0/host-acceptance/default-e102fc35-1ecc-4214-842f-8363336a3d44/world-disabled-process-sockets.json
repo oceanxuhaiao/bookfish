@@ -1,0 +1,22 @@
+{
+  "pid": 42924,
+  "processes": [
+    {
+      "ProcessId": 42924,
+      "ParentProcessId": 41608,
+      "Name": "node.exe",
+      "CommandLine": "\"C:\\Program Files\\nodejs\\node.exe\" --import file:///E:/zcdfy/Coopanion/resources/app/node_modules/tsx/dist/loader.mjs E:\\zcdfy\\Coopanion\\resources\\app\\core\\boot.ts"
+    },
+    {
+      "ProcessId": 40012,
+      "ParentProcessId": 42924,
+      "Name": "conhost.exe",
+      "CommandLine": "\\??\\C:\\Windows\\system32\\conhost.exe 0x4"
+    }
+  ],
+  "sockets": [
+    "  TCP    127.0.0.1:61460        0.0.0.0:0              LISTENING       42924",
+    "  TCP    127.0.0.1:61460        127.0.0.1:61466        ESTABLISHED     42924",
+    "  TCP    127.0.0.1:61460        127.0.0.1:61469        ESTABLISHED     42924"
+  ]
+}

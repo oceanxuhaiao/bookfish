@@ -1,0 +1,275 @@
+{
+  "candidate": "E:\\zcdfy\\bf069-candidate",
+  "records": [
+    {
+      "mode": "default",
+      "step": "installed-Core-ready",
+      "status": "PASS",
+      "details": {
+        "pid": 24036,
+        "port": 61405
+      }
+    },
+    {
+      "mode": "default",
+      "step": "mounted-zero-browser-snapshot",
+      "status": "PASS",
+      "details": {
+        "processCount": 3,
+        "sockets": 3,
+        "limitation": "point-in-time OS snapshot; combine with dependency/source proof for short-lived tasks"
+      }
+    },
+    {
+      "mode": "default",
+      "step": "NovelEngine-Java-Bridge-real-host",
+      "status": "PASS",
+      "details": {
+        "runtimeId": "bookfish-runtime-1.12.0-bf1-win32-x64",
+        "health": {
+          "state": "ok",
+          "checkedAt": "2026-12-12T16:41:12.940Z",
+          "bridgeProtocol": 1,
+          "javaMajor": 21,
+          "soNovelVersion": "1.12.0",
+          "rulesSha256": "9ffaf5324138a7f62cf567175ef8a8d26af3037d42ee5bb772093a201625e92e",
+          "message": "Java 21.0.8 · 引擎 1.12.0 · 13 个书源"
+        }
+      }
+    },
+    {
+      "mode": "default",
+      "step": "idle-zero-browser-snapshot",
+      "status": "PASS",
+      "details": {
+        "processCount": 3,
+        "sockets": 3,
+        "limitation": "point-in-time OS snapshot; combine with dependency/source proof for short-lived tasks"
+      }
+    },
+    {
+      "mode": "default",
+      "step": "actual-upload-worker-report-no-read-progress",
+      "status": "PASS",
+      "details": {
+        "state": "N0_NORMAL",
+        "reportId": "uci-e4d2c43ddf6fd9e8-1-1cfb451bb7eb"
+      }
+    },
+    {
+      "mode": "default",
+      "step": "N4-normal-shelf-rejection",
+      "status": "PASS",
+      "details": {
+        "evidenceFile": "E:\\zcdfy\\bf-phase1-069-host\\default-e102fc35-1ecc-4214-842f-8363336a3d44\\home\\companion\\data\\bookfish\\content-integrity\\uci-e6304a473c65ecd0-0-c2bc22f884d9.json"
+      }
+    },
+    {
+      "mode": "default",
+      "step": "real-main-session-integrity-review",
+      "status": "PASS",
+      "details": {
+        "adjudicated": 1,
+        "state": "N2_UNCERTAIN",
+        "reportId": "uci-40a263ab702ba6ff-2-c5eac9e487bc"
+      }
+    },
+    {
+      "mode": "default",
+      "step": "config-change-zero-browser-snapshot",
+      "status": "PASS",
+      "details": {
+        "processCount": 3,
+        "sockets": 3,
+        "limitation": "point-in-time OS snapshot; combine with dependency/source proof for short-lived tasks"
+      }
+    },
+    {
+      "mode": "default",
+      "step": "world-restarted-zero-browser-snapshot",
+      "status": "PASS",
+      "details": {
+        "processCount": 3,
+        "sockets": 3,
+        "limitation": "point-in-time OS snapshot; combine with dependency/source proof for short-lived tasks"
+      }
+    },
+    {
+      "mode": "default",
+      "step": "installed-Core-ready",
+      "status": "PASS",
+      "details": {
+        "pid": 42924,
+        "port": 61460
+      }
+    },
+    {
+      "mode": "default",
+      "step": "core-restarted-zero-browser-snapshot",
+      "status": "PASS",
+      "details": {
+        "processCount": 2,
+        "sockets": 2,
+        "limitation": "point-in-time OS snapshot; combine with dependency/source proof for short-lived tasks"
+      }
+    },
+    {
+      "mode": "default",
+      "step": "world-disabled-zero-browser-snapshot",
+      "status": "PASS",
+      "details": {
+        "processCount": 2,
+        "sockets": 3,
+        "limitation": "point-in-time OS snapshot; combine with dependency/source proof for short-lived tasks"
+      }
+    },
+    {
+      "mode": "default",
+      "step": "world-reenabled-zero-browser-snapshot",
+      "status": "PASS",
+      "details": {
+        "processCount": 2,
+        "sockets": 3,
+        "limitation": "point-in-time OS snapshot; combine with dependency/source proof for short-lived tasks"
+      }
+    },
+    {
+      "mode": "default",
+      "step": "scenario",
+      "status": "PASS",
+      "details": {
+        "work": "E:\\zcdfy\\bf-phase1-069-host\\default-e102fc35-1ecc-4214-842f-8363336a3d44"
+      }
+    },
+    {
+      "mode": "legacy-browser-true",
+      "step": "installed-Core-ready",
+      "status": "PASS",
+      "details": {
+        "pid": 43384,
+        "port": 61494
+      }
+    },
+    {
+      "mode": "legacy-browser-true",
+      "step": "mounted-zero-browser-snapshot",
+      "status": "PASS",
+      "details": {
+        "processCount": 2,
+        "sockets": 3,
+        "limitation": "point-in-time OS snapshot; combine with dependency/source proof for short-lived tasks"
+      }
+    },
+    {
+      "mode": "legacy-browser-true",
+      "step": "NovelEngine-Java-Bridge-real-host",
+      "status": "PASS",
+      "details": {
+        "runtimeId": "bookfish-runtime-1.12.0-bf1-win32-x64",
+        "health": {
+          "state": "ok",
+          "checkedAt": "2026-12-12T16:41:39.304Z",
+          "bridgeProtocol": 1,
+          "javaMajor": 21,
+          "soNovelVersion": "1.12.0",
+          "rulesSha256": "9ffaf5324138a7f62cf567175ef8a8d26af3037d42ee5bb772093a201625e92e",
+          "message": "Java 21.0.8 · 引擎 1.12.0 · 13 个书源"
+        }
+      }
+    },
+    {
+      "mode": "legacy-browser-true",
+      "step": "idle-zero-browser-snapshot",
+      "status": "PASS",
+      "details": {
+        "processCount": 2,
+        "sockets": 3,
+        "limitation": "point-in-time OS snapshot; combine with dependency/source proof for short-lived tasks"
+      }
+    },
+    {
+      "mode": "legacy-browser-true",
+      "step": "actual-upload-worker-report-no-read-progress",
+      "status": "PASS",
+      "details": {
+        "state": "N0_NORMAL",
+        "reportId": "uci-e4d2c43ddf6fd9e8-1-7c32df303b05"
+      }
+    },
+    {
+      "mode": "legacy-browser-true",
+      "step": "N4-normal-shelf-rejection",
+      "status": "PASS",
+      "details": {
+        "evidenceFile": "E:\\zcdfy\\bf-phase1-069-host\\legacy-browser-true-879fc023-3718-4b9c-ac6d-f20cb3cddad7\\home\\companion\\data\\bookfish\\content-integrity\\uci-e6304a473c65ecd0-0-7ae4dce29a26.json"
+      }
+    },
+    {
+      "mode": "legacy-browser-true",
+      "step": "config-change-zero-browser-snapshot",
+      "status": "PASS",
+      "details": {
+        "processCount": 2,
+        "sockets": 3,
+        "limitation": "point-in-time OS snapshot; combine with dependency/source proof for short-lived tasks"
+      }
+    },
+    {
+      "mode": "legacy-browser-true",
+      "step": "world-restarted-zero-browser-snapshot",
+      "status": "PASS",
+      "details": {
+        "processCount": 2,
+        "sockets": 3,
+        "limitation": "point-in-time OS snapshot; combine with dependency/source proof for short-lived tasks"
+      }
+    },
+    {
+      "mode": "legacy-browser-true",
+      "step": "installed-Core-ready",
+      "status": "PASS",
+      "details": {
+        "pid": 26932,
+        "port": 61520
+      }
+    },
+    {
+      "mode": "legacy-browser-true",
+      "step": "core-restarted-zero-browser-snapshot",
+      "status": "PASS",
+      "details": {
+        "processCount": 2,
+        "sockets": 2,
+        "limitation": "point-in-time OS snapshot; combine with dependency/source proof for short-lived tasks"
+      }
+    },
+    {
+      "mode": "legacy-browser-true",
+      "step": "world-disabled-zero-browser-snapshot",
+      "status": "PASS",
+      "details": {
+        "processCount": 2,
+        "sockets": 3,
+        "limitation": "point-in-time OS snapshot; combine with dependency/source proof for short-lived tasks"
+      }
+    },
+    {
+      "mode": "legacy-browser-true",
+      "step": "world-reenabled-zero-browser-snapshot",
+      "status": "PASS",
+      "details": {
+        "processCount": 2,
+        "sockets": 3,
+        "limitation": "point-in-time OS snapshot; combine with dependency/source proof for short-lived tasks"
+      }
+    },
+    {
+      "mode": "legacy-browser-true",
+      "step": "scenario",
+      "status": "PASS",
+      "details": {
+        "work": "E:\\zcdfy\\bf-phase1-069-host\\legacy-browser-true-879fc023-3718-4b9c-ac6d-f20cb3cddad7"
+      }
+    }
+  ]
+}

@@ -2,13 +2,20 @@
 
 ## 当前状态
 
-`npm run check:ssm`：
+**APPROVED（2026-12-13）**
+
+用户明确批准了 Phase 1.1 的 8 个共享文件用于 0.69.0 发布。审批原文：
+
+> 批准这 8 个文件
+
+`npm run check:ssm -- --accept-review "已获得用户明确同意：批准 Phase 1.1 的 8 个共享文件用于 0.69.0 发布"` 退出码为 0：
 
 ```text
 blocked=0 review=8
+已登记 review 放行理由：已获得用户明确同意：批准 Phase 1.1 的 8 个共享文件用于 0.69.0 发布
 ```
 
-8 个文件需要 SSM 负责人书面确认。Phase 1.1 **没有**执行 `--accept-review`，没有修改审批记录，也没有把 review 写成通过。
+日志：`docs/release-0.69.0/check-ssm.log`。没有伪造审批；批准来自用户在发布前对 8 个文件的明确选择。
 
 日志：`evidence/check-ssm.log`；完整 diff：`evidence/shared-files-diff.patch`；diffstat：`evidence/shared-files-diffstat.txt`。
 
@@ -51,4 +58,4 @@ blocked=0 review=8
 ## 结论
 
 代码整改：完成。
-审批：**RELEASE_GATE_PENDING**。在取得负责人明确确认前，Phase 1.1 不能宣称正式发布门禁关闭。
+审批：**APPROVED**。用户已明确批准 8 个共享文件用于 0.69.0 发布，`check:ssm` 已按审批理由通过；发布门禁关闭。

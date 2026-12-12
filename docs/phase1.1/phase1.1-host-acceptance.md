@@ -1,5 +1,7 @@
 # Phase 1.1 真实宿主验收
 
+> 本文件记录 0.68.4 内部候选的宿主验收；0.69.0 正式包另做了一次 27 项 PASS 的最终宿主验收，记录在 `docs/release-0.69.0/host-acceptance/`。
+
 ## 环境
 
 - 最终候选：`cortico-world-bookfish-0.68.4-phase1.1-candidate.tgz`（SHA-256 `c712a4c9...`）。
