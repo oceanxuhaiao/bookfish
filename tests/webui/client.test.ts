@@ -67,16 +67,6 @@ describe('library panel with real World data plane', () => {
     expect(novelSpy).toHaveBeenCalledTimes(1);
     expect(librarySpy).toHaveBeenCalledTimes(2);
   });
-  it('renders acquisition source identity from persisted Book metadata instead of the wanted title',async()=>{
-    persist({txtAcquisitionEnabled:true,allowNetwork:true});const acq=(world as any).txtAcquisition;
-    acq.resolve=async()=>['93.184.216.34'];acq.fetchImpl=async()=>new Response('她把信放进抽屉，听海风吹过窗口。'.repeat(80));
-    const result=await acq.importFile({url:'https://books.example/'+encodeURIComponent('《另一部》作者：另一作者.txt'),title:'海风',author:'小鱼',origin:'manual'});
-    const invoke=world.webUi!().invoke!;const data:any=await invoke('status','get',[]);const book=data.books.find((b:any)=>b.key===result.bookKey);
-    expect(book.title).toBe('另一部');expect(book.author).toBe('另一作者');const {root}=await mount();
-    root.querySelector('.bf')!.dispatchEvent(new CustomEvent('bookfish-book',{bubbles:true,detail:{key:book.key}}));await settle();
-    expect(root.textContent).toContain('另一部');expect(root.textContent).toContain('另一作者');expect(root.querySelector('.book-detail h2')?.textContent ?? root.textContent).not.toContain('海风');
-    expect(book.confirmedChars).toBe(0);
-  });
   it('opens unconfirmed local text with a directory without changing pet selection or progress',async()=>{
     const invoke=world.webUi!().invoke!;const imported:any=await invoke('status','import',[{filename:'reader.md',title:'用户阅读样本',base64:Buffer.from('# 第一章 海边\n'+'风吹过海面。\n'.repeat(1800)+'\n# 第二章 回家\n小鱼回来了。').toString('base64')}]);
     const before=await invoke('status','get',[]);const {root}=await mount();root.querySelector('.bf')!.dispatchEvent(new CustomEvent('bookfish-book',{bubbles:true,detail:{key:imported.book.key}}));await settle();action(root,'阅读正文').click();await settle();
@@ -122,9 +112,9 @@ describe('library panel with real World data plane', () => {
     const inputs = novel.querySelectorAll<HTMLInputElement>('form input[type=text]');
     inputs[0]!.value = '海边的信'; inputs[1]!.value = '小鱼';
     novel.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
-    await vi.waitFor(() => { expect(novel.textContent).toContain('目录校验通过'); }, { timeout: 5000 });
-    expect(novel.textContent).toContain('找到 1 个通过校验的候选');
-    expect(novel.textContent).toContain('另有 1 个版本未通过校验或不匹配，已隐藏。');
+    await vi.waitFor(() => { expect(novel.textContent).toContain('目录记录'); }, { timeout: 5000 });
+    expect(novel.textContent).toContain('找到 1 个候选版本');
+    expect(novel.textContent).toContain('另有 1 个版本来源不可用或身份不匹配，已隐藏。');
     expect(novel.querySelectorAll('.novel-candidate')).toHaveLength(1);
   });
   it('reports no successful search results when every searched version fails validation', async () => {
@@ -141,7 +131,7 @@ describe('library panel with real World data plane', () => {
     const inputs = novel.querySelectorAll<HTMLInputElement>('form input[type=text]');
     inputs[0]!.value = '海边的信'; inputs[1]!.value = '小鱼';
     novel.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
-    await vi.waitFor(() => { expect(novel.textContent).toContain('搜到的 2 个版本都没有通过目录校验'); }, { timeout: 5000 });
+    await vi.waitFor(() => { expect(novel.textContent).toContain('搜到的 2 个版本未通过来源或身份核验'); }, { timeout: 5000 });
     expect(novel.textContent).toContain('无成功搜索结果');
     expect(novel.querySelectorAll('.novel-candidate')).toHaveLength(0);
   });
@@ -427,6 +417,18 @@ it('lets the panel declare a later chapter as the reading start without marking 
  // Never a model tool: imported text must not be able to talk the pet into skipping.
  expect(world.tools().map(tool=>tool.name)).not.toContain('bookfish_set_start');
  expect(world.tools().map(tool=>tool.name)).not.toContain('bookfish_chapters');
+});
+
+
+
+it('requires an explicit manual partial import from the autonomous task card',async()=>{
+ const fetches=(world as unknown as {novelFetches:NovelFetches}).novelFetches;
+ const task:any={id:'partial-ui',percent:50,title:'残本测试',author:'测试',state:'failed',source:{id:8,name:'测试书源'},downloadedChapters:2,issueCount:0,issues:[],warningCount:0,warnings:[],requiresPartialConfirmation:true,partial:true,integrity:{reportId:'report-partial',state:'N3_CONFIRMED_PARTIAL',completeBookStatus:'CONFIRMED_INCOMPLETE',wholeWorkScanned:true,units:2}};
+ vi.spyOn(fetches,'status').mockReturnValue({available:true,engineDir:'',engineVersion:'test',pageProbe:false,activeId:null,sources:[8],tasks:[task],resumable:[]});
+ const imported=vi.spyOn(fetches,'importPartial').mockReturnValue({...task,requiresPartialConfirmation:false});
+ const {root}=await mount('shelf');expect(imported).not.toHaveBeenCalled();expect(root.textContent).toContain('确认不会自动排入阅读计划');
+ action(root,'确认按残本入架').click();await vi.waitFor(()=>expect(imported).toHaveBeenCalledWith('partial-ui'));
+ expect((await world.webUi!().invoke!('shelf','get',[]) as any).selection.queue).toHaveLength(0);
 });
 
 

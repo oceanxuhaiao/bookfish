@@ -11,7 +11,7 @@ import { digest } from '../src/books.ts';
 import { serialCatalogHash, type SerialRecord } from '../src/serial-types.ts';
 import type { CachedChapter, ChapterLink, SourceCatalog } from '../src/source-types.ts';
 import { randomUUID } from 'node:crypto';
-import { assessNovelDownload, type CatalogChapter, type DownloadChapterFile, type NovelIntegrityIssue } from '../src/novel-integrity.ts';
+import { assessNovelDownload, type CatalogChapter, type DownloadChapterFile, type NovelIntegrityIssue } from './fixtures/legacy-novel-integrity.ts';
 import type { NovelDownloadResult, NovelEngineAvailability } from '../src/novel-engine.ts';
 import type { NovelSearchCandidate } from '../src/novel-match.ts';
 import { FakeHost } from './helpers/fake-host.ts';
@@ -32,7 +32,7 @@ function catalog(): CatalogChapter[] {
 }
 function files(): DownloadChapterFile[] {
   return catalog().map((chapter) => ({ order: chapter.order, title: chapter.title,
-    text: `${chapter.title}\n\n　　${'海风吹过码头，小鱼取出一封信。'.repeat(8)}\n` }));
+    text: `${chapter.title}\n\n　　${('海风吹过码头，小鱼取出第'+chapter.order+'封信。').repeat(8)}\n` }));
 }
 
 class Engine implements NovelEngineLike {
@@ -108,11 +108,11 @@ describe('autonomous selection state machine', () => {
       expect(repeated.allowed).toBe(false);
       expect((repeated.gate as { code: string }).code).toBe('duplicate_work');
 
-      ctx.engine.failIntegrity = true;
+      ctx.engine.noResult.add('第二本');ctx.engine.noResult.add('第三本');
       const second = ctx.coordinator.startSearch({ title: '第二本', author: '小鱼', reason: '换一本' });
       expect(second.allowed).toBe(true);
       await waitFor(() => ctx.coordinator.summary().intent?.status === 'failed');
-      expect(ctx.coordinator.summary().intent?.failure?.code).toBe('integrity_failed');
+      expect(ctx.coordinator.summary().intent?.failure?.code).toBe('no_result');
 
       const third = ctx.coordinator.startSearch({ title: '第三本', author: '小鱼', reason: '再换一本' });
       expect(third.allowed).toBe(true);
@@ -137,7 +137,7 @@ describe('autonomous selection state machine', () => {
     } finally { await close(ctx); }
   });
 
-  it('preflights exact candidates and skips a source whose catalog is rejected', async () => {
+  it('does not hide an obtainable source because its legacy catalog gate rejects it', async () => {
     const taskDir = mkdtempSync(join(tmpdir(), 'bookfish-selection-preflight-task-')); dirs.push(taskDir);
     const engine = new Engine(taskDir); engine.multiSource = true; engine.rejectSources.add(8);
     const ctx = setup({ engine });
@@ -147,7 +147,8 @@ describe('autonomous selection state machine', () => {
       await waitFor(() => ctx.lib.list().length === 1 && ctx.coordinator.summary().intent?.status === 'reading');
       const tasks = ctx.fetches.status().tasks;
       expect(tasks).toHaveLength(1);
-      expect(tasks[0]!.source.id).toBe(5);
+      expect((await ctx.fetches.checkCandidate(candidate('双源书','小鱼',8))).ok).toBe(true);
+      expect([5,8]).toContain(tasks[0]!.source.id);
       expect(ctx.lib.selection().intents[0]!.status).toBe('reading');
     } finally { await close(ctx); }
   });

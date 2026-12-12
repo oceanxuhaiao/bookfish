@@ -1,4 +1,4 @@
-﻿import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -21,8 +21,8 @@ describe('help content catalog', () => {
     expect(catalog.currentVersion).toBe('0.68.4');
     expect(catalog.currentVersion).toBe(BOOKFISH_VERSION);
     expect(catalog.categories).toHaveLength(8);
-    expect(allFeatures(catalog)).toHaveLength(22);
-    expect(new Set(allFeatures(catalog).map((feature) => feature.id)).size).toBe(22);
+    expect(allFeatures(catalog)).toHaveLength(21);
+    expect(new Set(allFeatures(catalog).map((feature) => feature.id)).size).toBe(allFeatures(catalog).length);
     for (const feature of allFeatures(catalog)) {
       expect(readGuide(catalog, feature.id).markdown.length).toBeGreaterThan(80);
     }
@@ -75,3 +75,4 @@ describe('help content catalog', () => {
     expect(compareVersions('1.0.0', '1.0.0')).toBe(0);
   });
 });
+

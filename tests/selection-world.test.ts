@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { ToolCallContext } from 'cortico/core/types.ts';
 import { BookfishWorld } from '../src/world.ts';
 import { BOOKFISH_DEFAULTS } from '../src/config.ts';
-import { assessNovelDownload, type CatalogChapter, type DownloadChapterFile } from '../src/novel-integrity.ts';
+import { assessNovelDownload, type CatalogChapter, type DownloadChapterFile } from './fixtures/legacy-novel-integrity.ts';
 import type { NovelEngineLike } from '../src/novel-fetch.ts';
 import type { NovelDownloadResult, NovelEngineAvailability } from '../src/novel-engine.ts';
 import type { NovelSearchCandidate } from '../src/novel-match.ts';
@@ -19,7 +19,7 @@ const candidate: NovelSearchCandidate = { title: '海边的信', author: '小鱼
 const catalog = (): CatalogChapter[] => [1, 2, 3].map((order) => ({ order, title: `第${order}章 海风`,
   url: `https://www.biquge365.net/chapter/77/${order}.html` }));
 const files = (): DownloadChapterFile[] => catalog().map((chapter) => ({ order: chapter.order, title: chapter.title,
-  text: `${chapter.title}\n\n　　${'海风吹过码头，小鱼取出一封信。'.repeat(8)}\n` }));
+  text: `${chapter.title}\n\n　　${('海风吹过码头，小鱼取出第'+chapter.order+'封信。').repeat(8)}\n` }));
 function engine(taskDir: string): NovelEngineLike {
   return { availability(): NovelEngineAvailability { return { available: true, engineDir: '/engine', version: '1.12.0', bridge: 'package' }; },
     async search() { return [candidate]; }, async toc() { return catalog(); },

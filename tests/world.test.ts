@@ -16,11 +16,11 @@ async function status(world: ReturnType<typeof create>['world']) {
   return JSON.parse(typeof result === 'string' ? result : result.text);
 }
 describe('Bookfish library World', () => {
-  it('retains the latest writer fence when TXT shutdown fails and permits a clean retry', async () => {
+  it('retains the latest writer fence when novel engine shutdown fails and permits a clean retry', async () => {
     const { ctx, world } = create();
     await world.start(new FakeHost());
-    const acquisition = (world as unknown as { txtAcquisition: { stop(): Promise<void> } }).txtAcquisition;
-    const stop = vi.spyOn(acquisition, 'stop').mockRejectedValueOnce(new Error('injected TXT stop failure'));
+    const acquisition = (world as unknown as { novelFetches: { stop(): Promise<void> } }).novelFetches;
+    const stop = vi.spyOn(acquisition, 'stop').mockRejectedValueOnce(new Error('injected novel stop failure'));
     const competitor = new Library({ dataDir: ctx.dataDir });
     try {
       await expect(world.stop()).rejects.toThrow(/书库写锁仍保留/);
@@ -29,8 +29,8 @@ describe('Bookfish library World', () => {
       competitor.open();
       competitor.close();
       await world.start(new FakeHost());
-      const panel = await world.webUi!().invoke!('status', 'get', []) as { status: { txtAcquisition: unknown } };
-      expect(panel.status.txtAcquisition).toMatchObject({ controllerReady: false, browserReady: false });
+      const panel = await world.webUi!().invoke!('status', 'get', []) as { status: { txtAcquisition?: unknown } };
+      expect(panel.status).not.toHaveProperty('txtAcquisition');
     } finally {
       stop.mockRestore();
       await world.stop();

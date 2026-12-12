@@ -36,16 +36,6 @@
           "enabled": true
         },
         {
-          "id": "browser-txt",
-          "title": "浏览器辅助 TXT 获取",
-          "summary": "入口暂时收起，说明与既有配置保留。",
-          "icon": "🌐",
-          "contentPath": "guides/browser-txt.md",
-          "minVersion": null,
-          "enabled": true,
-          "experimental": true
-        },
-        {
           "id": "serial-follow",
           "title": "连载追更",
           "summary": "只追加新章，不清空已经读过的进度。",

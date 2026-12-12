@@ -47,31 +47,13 @@ export interface BookfishConfigSection {
   shareQuietStartMinute?: number;
   shareQuietEndMinute?: number;
   shareMaxSentenceChars?: number;
-  /** Opt-in browser-assisted TXT/MD acquisition; independent of the novel source engine. */
-  txtAcquisitionEnabled?: boolean;
-  /** Dedicated loopback Chrome DevTools port; 0 means the browser path is unavailable. */
-  browserDebugPort?: number;
-  /** Use the debug port as a real-tab channel instead of the extension bridge. */
-  browserPageChannel?: boolean;
-  /** When a result page has no direct file, follow one download-looking link on it. */
-  browserFollowDownloadPage?: boolean;
-  /** Upper bound for retained original files under data/bookfish/txt-acquisition (MiB). */
-  txtAcquisitionRetentionMb?: number;
-  /** Opt-in loopback bridge for the Edge/Chrome extension; needs no debug port or restart. */
-  browserBridgeEnabled?: boolean;
-  /** Loopback port for that bridge; 0 uses 47823. */
-  browserBridgePort?: number;
-  browserProtectionMode?: 'enhanced' | 'standard';
-  /** Explicit user acceptance covers both manual and model-initiated browser jobs. */
-  browserStandardConsent?: boolean;
+
 }
 export const BOOKFISH_DEFAULTS: BookfishConfigSection = { enabled: false, readingMode: 'auto', allowNetwork: true,
   automaticReading: true, voiceOutputEnabled: false, voiceReadingMode: 'voice', autonomousAcquisition: false, autonomousAcquisitionMode: 'auto', autonomousSourceIds: '', autonomousDiskBudgetMb: 1024, textStoreDir: '',
   dailyChapterGoal:0, readingSessionMinutes:10,realRoutineEnabled:true, speed: 'normal', readingCharsPerMinute: 0, dailyTasks: 40, dailyChars: 48000,
   readingBatchSegments:2, dailyReadingCap:0,
-  automaticSharing: true, automaticReview: true, storyMemoryEnabled: false, shareCooldownMinutes: 60, shareQuietEnabled: true, shareQuietStart: 22, shareQuietEnd: 8, shareMaxSentenceChars: 80, shareQuietStartMinute: -1, shareQuietEndMinute: -1,
-  txtAcquisitionEnabled: false, browserDebugPort: 0, browserPageChannel: false, browserFollowDownloadPage: true, txtAcquisitionRetentionMb: 512,
-  browserBridgeEnabled: false, browserBridgePort: 0, browserProtectionMode: 'enhanced', browserStandardConsent: false };
+  automaticSharing: true, automaticReview: true, storyMemoryEnabled: false, shareCooldownMinutes: 60, shareQuietEnabled: true, shareQuietStart: 22, shareQuietEnd: 8, shareMaxSentenceChars: 80, shareQuietStartMinute: -1, shareQuietEndMinute: -1 };
 export function sharingLimits(cfg: BookfishConfigSection) {
   const integer = (v: unknown, fallback: number, min: number, max: number) => Number.isSafeInteger(v) && (v as number) >= min && (v as number) <= max ? v as number : fallback;
   return { cooldownMs: integer(cfg.shareCooldownMinutes, 60, 1, 1440) * 60000,
@@ -132,49 +114,6 @@ export function bookfishConfigGroup(english: boolean): ConfigGroup {
           description: english ? 'Auto uses Persona cognition when available, otherwise the main session.' : '自动模式在 Persona 提供后台认知时使用，否则使用主会话。',
           'x-hot': true,
         },
-        'worlds.bookfish.txtAcquisitionEnabled': {
-          type: 'boolean', title: english ? 'Browser-assisted TXT import' : '浏览器辅助 TXT 获取',
-          description: english ? 'Off by default. Lets her open a resource page, find TXT/MD downloads, keep the original bytes and add a readable copy to the shelf. It never logs in, pays, or bypasses a captcha; it is a supplement to the novel source engine, not a replacement.' : '默认关闭。允许她打开资源页、发现 TXT/MD 下载、保留原始字节并把可读副本加入书架。不会登录、付费或绕过验证码；它是书源引擎的补充，不替代原有书源。',
-          'x-hot': true,
-        },
-        'worlds.bookfish.browserDebugPort': {
-          type: 'integer', minimum: 0, maximum: 65535, title: english ? 'Browser debug port (0 = off)' : '浏览器调试端口（0 关闭）',
-          description: english ? 'A dedicated loopback Chrome DevTools port you start yourself, e.g. 9333. Only 127.0.0.1 is used, no port is scanned, and no existing tab is taken over. 0 disables the browser path.' : '你自己启动的专用本机 Chrome 调试端口，例如 9333。只连接 127.0.0.1，不扫描端口，不接管已有标签页。填 0 关闭浏览器路径。',
-          'x-hot': true,
-        },
-        'worlds.bookfish.browserPageChannel': {
-          type: 'boolean', title: english ? 'Use real browser tabs (debug port)' : '用真实标签页（调试端口）',
-          description: english ? 'Off by default. When on and a debug port is set, pages and files are read from a real background tab the browser opens, so redirects, cookies and page scripts behave like normal browsing. The extension bridge is not used in this mode.' : '默认关闭。开启并填写调试端口后，页面和文件由浏览器打开的真实后台标签页读取，跳转、Cookie 和页面脚本与正常浏览一致；此模式不再走扩展桥接。',
-          'x-hot': true,
-        },
-        'worlds.bookfish.browserFollowDownloadPage': {
-          type: 'boolean', title: english ? 'Try one download page deeper' : '再从结果页跟一层找下载',
-          description: english ? 'On by default. When a result page has no direct TXT link, the browser opens one download-looking link on that page (same site first, at most three pages) and looks again. Every followed page still passes the URL policy; nothing is crawled beyond that one step.' : '默认开启。结果页没有直接 TXT 链接时，浏览器会在该页里找一个像“下载”的链接再打开一次（优先同站，最多 3 个页面）并重新查找。跟进的页面同样要过 URL 策略，不会继续往下爬。',
-          'x-hot': true,
-        },
-        'worlds.bookfish.browserBridgeEnabled': {
-          type: 'boolean', title: english ? 'Use the Edge/Chrome extension' : '使用 Edge/Chrome 扩展',
-          description: english ? 'Off by default. The world listens on 127.0.0.1 only and the extension polls it with a pairing token, Choose user-approved standard mode or recommended enhanced protection; pairing alone is not proof of isolation. Same limits as the debug-port path: no login, paywall, captcha or DRM bypass.' : '默认关闭。世界只在本机 127.0.0.1 监听，扩展凭配对令牌轮询取任务，可选择用户确认的普通模式，或推荐的增强保护；仅配对不代表隔离验证通过。限制与调试端口方式相同：不登录、不付费、不绕过验证码或 DRM。',
-          'x-hot': true,
-        },
-        'worlds.bookfish.browserBridgePort': {
-          type: 'integer', minimum: 0, maximum: 65535, title: english ? 'Extension bridge port (0 = 47823)' : '扩展桥接端口（0 用 47823）',
-          description: english ? 'Loopback only. Change it when another program already uses 47823; the extension popup must use the same port and token.' : '只监听本机回环地址。若 47823 已被其他程序占用可改；扩展弹窗里要填同一个端口和令牌。',
-          'x-hot': true,
-        },
-        'worlds.bookfish.browserProtectionMode': {
-          type: 'string', enum: ['enhanced','standard'], title: english ? 'Browser protection mode' : '浏览器保护模式',
-          description: english ? 'Enhanced is recommended. Standard permits manual and model-initiated browser access after user consent, without enforced browser isolation.' : '推荐增强保护。用户确认普通模式后，手动与模型自主浏览均不再要求安全组件或独立浏览器；普通模式不提供强制浏览器隔离。', 'x-hot': true,
-        },
-        'worlds.bookfish.browserStandardConsent': {
-          type: 'boolean', title: english ? 'Accept standard browser mode' : '确认普通浏览模式',
-          description: english ? 'User consent for both manual and autonomous browsing, including possible use of the browser login session and weaker network isolation.' : '用户确认允许手动和模型自主浏览使用普通模式，知悉可能携带浏览器登录态且网络隔离保障较弱。', 'x-hot': true,
-        },
-        'worlds.bookfish.txtAcquisitionRetentionMb': {
-          type: 'integer', minimum: 64, maximum: 10240, title: english ? 'Retained original files (MiB)' : '保留原始文件上限（MiB）',
-          description: english ? 'Original downloads are kept when a file has warnings or a failed import, so a later repair can reuse them. Files are only removed when the area exceeds this bound and no task is running.' : '文件有警告或导入失败时保留原始下载，便于日后补正。只有在本区域超过上限且没有进行中的任务时才清理。',
-          'x-hot': true,
-        },
       },
     },
   };
@@ -183,7 +122,7 @@ export function bookfishConfigGroup(english: boolean): ConfigGroup {
 export function bookfishConfigGroups(english: boolean): ConfigGroup[] {
   const all=bookfishConfigGroup(english);const fields=all.schema.properties;
   const main=['realRoutineEnabled','automaticReading','voiceOutputEnabled','voiceReadingMode','autonomousAcquisition','autonomousAcquisitionMode','autonomousSourceIds','autonomousDiskBudgetMb','speed','readingCharsPerMinute','dailyChapterGoal','readingSessionMinutes','readingBatchSegments','dailyReadingCap','automaticSharing','shareCooldownMinutes','shareMaxSentenceChars','shareQuietEnabled','shareQuietStartMinute','shareQuietEndMinute'];
-  const advanced=['automaticReview','storyMemoryEnabled','allowNetwork','readingMode','textStoreDir','txtAcquisitionEnabled','browserDebugPort','browserPageChannel','browserFollowDownloadPage','browserBridgeEnabled','browserBridgePort','txtAcquisitionRetentionMb','browserProtectionMode','browserStandardConsent'];
+  const advanced=['automaticReview','storyMemoryEnabled','allowNetwork','readingMode','textStoreDir'];
   const pick=(names:string[])=>Object.fromEntries(names.map(k=>['worlds.bookfish.'+k,fields['worlds.bookfish.'+k]]));
   return [{...all,schema:{...all.schema,title:english?'Reading and sharing':'阅读与分享',properties:pick(main)}},{...all,id:'world:bookfish:advanced',schema:{...all.schema,title:english?'Advanced reading limits':'高级阅读限制',properties:pick(advanced)}}];
 }
@@ -196,8 +135,6 @@ export function validateSettings(input:unknown):Partial<BookfishConfigSection>{
     if(prop.type==='boolean'&&typeof value!=='boolean'||prop.type==='string'&&(typeof value!=='string'||prop.enum&&!prop.enum.includes(value))||prop.type==='integer'&&(!Number.isSafeInteger(value)||typeof value!=='number'||value<(prop.minimum??-Infinity)||value>(prop.maximum??Infinity)))throw Error('Invalid setting: '+key);
     if(key==='readingCharsPerMinute'&&value!==0&&(value as number)<100)throw Error('Reading speed must be 0 or 100—1200');
     if(key==='autonomousSourceIds'&&(typeof value!=='string'||value.length>100||value.trim()!==''&&! /^\s*\d+(?:\s*,\s*\d+)*\s*$/.test(value)))throw Error('Autonomous source ids must be comma-separated integers');
-    if(key==='browserDebugPort'&&value!==0&&(value as number)<1024)throw Error('Browser debug port must be 0 or 1024—65535');
-    if(key==='browserBridgePort'&&value!==0&&(value as number)<1024)throw Error('Extension bridge port must be 0 or 1024—65535');
     if(key==='textStoreDir'){const text=(value as string).trim();if(text&&! /^(?:[a-zA-Z]:[\\/]|\\\\|\/)/.test(text))throw Error('Text storage path must be absolute');patch[key]=text;continue;}
     patch[key]=value;
   }

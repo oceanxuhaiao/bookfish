@@ -22,7 +22,6 @@ export interface BookfishStatus {
   selection: ReturnType<SelectionCoordinator['compact']>;
   /** Compact projection: the model never needs the whole ordered plan. */
   plan: PlanSummary;
-  txtAcquisition: ReturnType<import('./txt-acquisition/index.ts').TxtAcquisition['summary']>;
 }
 export interface PlanSummary { enabled: boolean; revision: number; total: number; completed: number;
   current: { position: number; title: string; complete: boolean } | null;

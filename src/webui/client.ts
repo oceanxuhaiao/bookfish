@@ -1,3 +1,4 @@
+import { renderQuality } from './quality.ts';
 ﻿import {settingsPanel} from './settings.ts';
 import type { WebUiClientBundle,WebUiPanelContext } from 'cortico/web/shared/client-panel.ts';
 import type { LibraryPanelState } from '../status.ts';
@@ -143,7 +144,7 @@ const readingPanel={ async mount(ctx:WebUiPanelContext) {
   const novel=el('section','',methodPanel);novel.className='card';novel.id='bf-novel-fetch';novel.hidden=true;
   el('h3',say('按书名或作者获取','Fetch by title or author'),novel);
   const enginePanel=el('div','',novel);
-  el('p',say('书名或作者至少填一个，也可同时填写。搜索完成后会先校验每个候选版本的目录，只列出通过校验的版本；都不通过时显示无成功搜索结果。获取全本时仍会再次校验目录连续性、缺章、页数探针与版本一致性，全部通过才加入书架。','Enter a title, an author, or both. After searching, every candidate edition is checked first and only versions that pass are listed; if none pass, the panel reports no successful search results. Fetching still re-checks catalog continuity, missing chapters, page probes and edition consistency before a book enters the shelf.'),enginePanel);
+  el('p',say('书名或作者至少填一个，也可同时填写。选择作品版本后获取可用正文，目录疑点作为统一质量审查的证据，不会仅因编号或章节数量疑点隐藏版本。质量状态与完整性证明分别记录。','Enter a title, author, or both. Choose an edition to fetch available text. Catalog observations inform unified quality review; numbering or chapter-count doubts do not hide editions. Quality and completeness proof are separate.'),enginePanel);
   const novelGate=el('p',say('按书名或作者获取前，需要先安装小说获取引擎。点下方“一键安装小说引擎”，或导入离线运行时包；安装完成后搜索会自动启用。文件导入和链接获取不受影响。','Before fetching by title or author, install the novel fetch engine. Use “Install novel engine” below, or import an offline runtime ZIP; search enables automatically when ready. File import and link fetching are unaffected.'),novel);novelGate.className='novel-engine-gate';novelGate.hidden=true;novelGate.setAttribute('role','status');
   const novelForm=document.createElement('form');novelForm.className='novel-form';novel.append(novelForm);
   const runtimeHost=document.createElement('div');runtimeHost.className='runtime-guide';runtimeHost.hidden=true;novelForm.before(runtimeHost);
@@ -181,7 +182,7 @@ const readingPanel={ async mount(ctx:WebUiPanelContext) {
   const novelResume=el('div','',novel);novelResume.className='novel-resume';
   const novelList=el('div','',novel);novelList.className='novel-candidates';
   const novelTasks=el('div','',novel);novelTasks.className='novel-task-list';
-  // Online search currently uses the novel engine only; browser TXT is not ready.
+  // Online search uses the traditional novel engine.
   for(const node of [novelGate,novelForm,runtimeHost,novelHint,novelNote,novelResult,novelResume,novelList,novelTasks])if(node.parentElement===novel)enginePanel.append(node);
   const serial=el('section','',recommend);serial.className='card';serial.id='bf-serial-follow';
   const serialHead=el('h3',say('作为连载追更','Follow a serial'),serial);const serialExperimental=el('span',say('实验功能','Experimental'),serialHead);serialExperimental.className='badge experimental';
@@ -244,14 +245,14 @@ const readingPanel={ async mount(ctx:WebUiPanelContext) {
   async function fetchCandidate(candidate:NovelSearchCandidate&{match:CandidateMatch}){
     if(candidate.match!=='exact')throw Error(say('候选不匹配当前搜索条件，不能获取。','This candidate does not match the current search.'));
     await ctx.invoke('novel_fetch',[candidate]);
-    novelNote.textContent=say('已加入获取队列，只有全部校验通过才会入架；失败时可换用其他书源。','Queued. Nothing enters the shelf unless every check passes; if it fails, try another source.');
+    novelNote.textContent=say('已加入获取队列；可用正文将经过统一质量审查，疑点与残缺会记录在报告中。','Queued. Available text passes unified quality review; doubts and confirmed defects are recorded.');
     startNovelPoll();
   }
   function candidateCard(candidate:CheckedCandidate,alternatives:CheckedCandidate[]=[]){
     const card=document.createElement('article');card.className='novel-candidate';novelList.append(card);
     el('strong',candidate.title,card);el('small',(candidate.author||say('作者未知','Unknown author'))+' · '+candidate.source.name+(candidate.latestChapter?' · '+candidate.latestChapter:''),card);
     el('small',candidateLabel(candidate),card);
-    if(candidate.check?.ok)el('small',say('目录校验通过 · ','Catalog checks passed · ')+candidate.check.chapters+say(' 章',' chapters'),card);
+    if(candidate.check?.ok)el('small',say('目录记录 · ','Catalog entries · ')+candidate.check.chapters+say(' 章',' chapters'),card);
     const fetch=button(card,say('获取全本','Fetch full book'),()=>fetchCandidate(candidate));
     if(candidate.match!=='exact')fetch.disabled=true;
     if(alternatives.length){
@@ -303,13 +304,15 @@ const readingPanel={ async mount(ctx:WebUiPanelContext) {
     for(const task of status.tasks.slice(0,3)){
       const card=document.createElement('article');card.className='novel-task';novelTasks.append(card);
       el('strong',task.title+' · '+task.author,card);
+      if(task.integrity)renderQuality(card,{integrity:task.integrity},say);
+      if(task.requiresPartialConfirmation){el('p',say('已确认是可读残本，等待你确认入架；确认不会自动排入阅读计划。','A readable partial copy needs your confirmation; confirming will not queue it automatically.'),card);button(card,say('确认按残本入架','Import as a partial copy'),async()=>{await ctx.invoke('novel_import_partial',[task.id]);await pollNovel();});}
       el('small',(task.origin==='autonomous'?say('大肥鱼自选 · ','Her own pick · '):say('你发起 · ','Manual · '))+(novelStateLabel[task.state]??task.state)+(task.catalogChapters?say(' · 章节 ',' · chapters ')+task.downloadedChapters+'/'+task.catalogChapters:''),card);
       const bar=document.createElement('progress');bar.max=100;bar.value=task.percent;bar.setAttribute('aria-label',say('获取进度','Fetch progress'));card.append(bar);
       const uniqueIssues=[...new Set(task.issues.map(issue=>issue.code))];
-      if(task.issueCount)el('p',say('校验问题：','Checks failed: ')+uniqueIssues.slice(0,5).map(code=>issueText[code]??code).join('；')+(task.issueCount>uniqueIssues.length?' …':''),card);
-      if(uniqueIssues.some(code=>code.startsWith('catalog_')))el('small',say('这是书源目录本身的章节编号/顺序问题，不是你的操作或网络故障；本扩展为避免缺章和混版没有下载，可以换一个书源再试。','The source catalog itself has duplicate or inconsistent chapter numbering. Bookfish refused to download to avoid missing or mixed editions; try another source.'),card);
+      if(task.issueCount)el('p',say('审查记录：','Review observations: ')+uniqueIssues.slice(0,5).map(code=>issueText[code]??code).join('；')+(task.issueCount>uniqueIssues.length?' …':''),card);
+      if(uniqueIssues.some(code=>code.startsWith('catalog_')))el('small',say('目录编号或顺序存在疑点，已记录为审查证据；是否可读以统一质量报告为准。','Catalog numbering or order needs review. These observations are evidence for the unified quality report.'),card);
       if(task.warningCount){const uniqueWarnings=[...new Set(task.warnings.map(issue=>issue.code))];const tail=uniqueWarnings.includes('truncated_chapter_tail');el('small',(tail?say('书源该章末尾本身残缺，没有补齐或编造文字；已保留并记录警告：','The source chapter itself ends mid-sentence; no text was invented. Recorded warning: '):say('已记录的警告：','Recorded warnings: '))+uniqueWarnings.map(code=>issueText[code]??code).join('；'),card);}
-      if(task.error&&task.state!=='complete'){const timeout=task.error.match(/Download timed out after (\d+) minutes/u);const detail=timeout?say(`下载超时（约${timeout[1]}分钟），未加入书架；可重试或换一个书源。`,`Download timed out after ${timeout[1]} minutes; nothing entered the shelf. Retry or use another source.`):task.error.includes('Catalog gate')?say('书源目录未通过校验，未下载任何章节。','The source catalog failed validation; nothing was downloaded.'):task.error.includes('Integrity gate')?say('下载内容未通过完整性校验，未加入书架。','The download failed integrity checks and was not added.'):task.error;el('small',detail,card);}
+      if(task.error&&task.state!=='complete'){const timeout=task.error.match(/Download timed out after (\d+) minutes/u);const detail=timeout?say(`下载超时（约${timeout[1]}分钟），未加入书架；可重试或换一个书源。`,`Download timed out after ${timeout[1]} minutes; nothing entered the shelf. Retry or use another source.`):task.error.includes('Catalog gate')?say('历史任务曾被旧目录检查中止；可重新获取并使用统一质量审查。','This historical task stopped at the retired catalog gate; retry with unified quality review.'):task.error.includes('Integrity gate')?say('历史任务未通过旧完整性检查；请查看新的质量与完整性报告。','This historical task failed a retired check; inspect its current quality and completeness report.'):task.error;el('small',detail,card);}
       if(task.state==='complete'){const present=!!state?.books.some(book=>book.key===task.bookKey);el('p',present?(task.warningCount?say('已加入书架；目录有少量编号警告，已记录。','Added to the shelf with a few recorded catalog-number warnings.'):say('已加入书架，可在书架查看并阅读。','Added to the shelf; open it in Bookshelf.')):say('这次获取的书已从书架删除。','This fetched book has been removed from the shelf.'),card);}
       if(['queued','fetching','validating'].includes(task.state)){const cancel=document.createElement('button');cancel.type='button';cancel.textContent=say('取消获取','Cancel fetch');cancel.onclick=()=>void perform(async()=>{await ctx.invoke('novel_cancel',[task.id]);await pollNovel();});card.append(cancel);}
     }
@@ -368,11 +371,11 @@ const readingPanel={ async mount(ctx:WebUiPanelContext) {
               novelResult.textContent=say('只找到疑似残缺版本：《'+first.title+'》只有 '+first.chapters+' 章，同一本书的其他版本最多 '+first.largestChapters+' 章但未通过校验。','Only likely abridged editions were found: “'+first.title+'” has '+first.chapters+' chapters while other editions of the same book have up to '+first.largestChapters+' but failed validation.');
               return;
             }
-            novelResult.textContent=status.hidden?say('无成功搜索结果。搜到的 '+status.hidden+' 个版本都没有通过目录校验，可以换个书名写法或稍后重试。','No successful search results. None of the '+status.hidden+' versions passed the catalog checks; try another title spelling or retry later.'):say('没有找到候选，请检查书名/作者或换一个书源后重试。','No candidates found. Check the title/author and try again.');
+            novelResult.textContent=status.hidden?say('无成功搜索结果。搜到的 '+status.hidden+' 个版本未通过来源或身份核验，可以换个书名写法或稍后重试。','No successful search results. None of the '+status.hidden+' versions passed the catalog checks; try another title spelling or retry later.'):say('没有找到候选，请检查书名/作者或换一个书源后重试。','No candidates found. Check the title/author and try again.');
             return;
           }
           novelProgress.value=100;
-          novelResult.textContent=say('找到 ','Found ')+candidates.length+say(' 个通过校验的候选；同书名同作者的其他书源已折叠在“其他书源”里。',' validated candidates; other sources for the same title/author are folded under “Other sources”.')+(status.abridged?.length?say('另有 '+status.abridged.length+' 个疑似残缺版本已隐藏。',' '+status.abridged.length+' likely abridged edition(s) were hidden.'):'')+(status.hidden?say('另有 '+status.hidden+' 个版本未通过校验或不匹配，已隐藏。',' '+status.hidden+' other versions failed validation or did not match and were hidden.'):'');
+          novelResult.textContent=say('找到 ','Found ')+candidates.length+say(' 个候选版本；同书名同作者的其他书源已折叠在“其他书源”里。',' candidate editions; other sources for the same title/author are folded under “Other sources”.')+(status.abridged?.length?say('另有 '+status.abridged.length+' 个疑似残缺版本已隐藏。',' '+status.abridged.length+' likely abridged edition(s) were hidden.'):'')+(status.hidden?say('另有 '+status.hidden+' 个版本来源不可用或身份不匹配，已隐藏。',' '+status.hidden+' other versions failed validation or did not match and were hidden.'):'');
           renderCandidateGroups(candidates);return;
         }
         await new Promise(resolveDelay=>setTimeout(resolveDelay,350));
@@ -408,6 +411,7 @@ const readingPanel={ async mount(ctx:WebUiPanelContext) {
     const detailInfo=el('div','',detailHead);detailInfo.className='detail-info';
     el('h2',data.book.title,detailInfo);el('small',data.book.author||say('作者未识别','Author unknown'),detailInfo);
     el('p',say('已读 '+Math.ceil(data.book.confirmedChars/600)+' 页','Read '+Math.ceil(data.book.confirmedChars/600)+' pages')+(data.book.priorReadingSegments?say('（从「'+data.book.chapter+'」开始，此前在别处读过）',' (starts at “'+data.book.chapter+'”, read elsewhere before)'):''),detailInfo);
+    renderQuality(bookDetail,data.book,say);
     const detailActions=el('div','',detailInfo);detailActions.className='detail-actions';
     button(detailActions,say('阅读正文','Read the novel'),async()=>{page('reader');await humanReader.open(key);}).className='primary';
     if(state?.status.library.current?.key===key)button(detailActions,say('回到正在读','Back to reading'),async()=>navigate('home'));

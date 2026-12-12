@@ -36,13 +36,17 @@
       "memory"
     ],
     "describe": "describe.json",
-    "webUiClient": "lib/webui-reading-order-081218146410.js"
+    "webUiClient": "lib/webui-reading-order-29b12eae9e96.js"
   },
   "files": [
     "assets",
-    "extension",
-    "src",
-    "lib",
+    "src/**/*.ts",
+    "src/ENV_PROMPT.md",
+    "src/protocol",
+    "src/novel-bridge",
+    "lib/import-worker.mjs",
+    "lib/zip-worker.mjs",
+    "lib/webui-reading-order-29b12eae9e96.js",
     "README.md",
     "CHANGELOG.md",
     "LICENSE",

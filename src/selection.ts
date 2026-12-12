@@ -7,8 +7,6 @@ import type { Library } from './library.ts';
 import type { ReadingScheduler } from './scheduler.ts';
 import type { NovelFetches, NovelSearchJobView, NovelTaskView } from './novel-fetch.ts';
 import { normalizeTitle as normalizeIdentity, normalizeAuthor, type NovelSearchCandidate } from './novel-match.ts';
-import type { AcquisitionTask } from './txt-acquisition/types.ts';
-import { identityMatch } from './txt-acquisition/quality.ts';
 import { workKey, type FailedWork, type ReadingQueueItem, type SelectionCandidate,
   type SelectionFailure, type SelectionIntent, type SelectionRound, type SelectionState,
 } from './selection-types.ts';
@@ -50,9 +48,6 @@ export interface SelectionSummary {
 }
 
 interface SelectionOptions {
-  cancelExternal?: (intentId:string, reason?:'restart_interrupted')=>void;
-  isExternalTask?: (taskId:string)=>boolean;
-  getExternalTask?: (taskId: string) => AcquisitionTask | undefined;
   library: Library;
   novelFetches: NovelFetches;
   scheduler: ReadingScheduler;
@@ -78,7 +73,6 @@ export class SelectionCoordinator {
   private idleSince = 0;
   private stopped = true;
   private suppressingEvents = false;
-  private reconcilingExternal = false;
   private readonly now: () => number;
 
   constructor(private readonly options: SelectionOptions) {
@@ -102,7 +96,6 @@ export class SelectionCoordinator {
 
   async stop(): Promise<void> {
     this.stopped = true;
-    for(const intent of this.state().intents)if(['searching','awaiting_choice','acquiring'].includes(intent.status))this.options.cancelExternal?.(intent.id,'restart_interrupted');
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
     this.host = undefined;
@@ -126,15 +119,8 @@ export class SelectionCoordinator {
           continue;
         }
         if (intent.status === 'acquiring' && intent.acquisitionTaskId) {
-          try {
-            const external = this.options.getExternalTask?.(intent.acquisitionTaskId);
-            if (intent.acquisitionKind === 'txt' || external || this.options.isExternalTask?.(intent.acquisitionTaskId)) {
-              if (external) this.onExternalTaskStateChanged(external);
-              else this.deferIntent(intent.id, 'txt_state_unavailable', 'TXT任务状态不可用，未推断导入成功；请检查任务记录。');
-              continue;
-            }
-          } catch {
-            this.deferIntent(intent.id, 'txt_state_unavailable', 'TXT任务状态无法读取，未安排阅读。');
+          if (intent.acquisitionKind === 'txt') {
+            this.deferIntent(intent.id, 'retired_acquisition_route', '旧浏览器获取功能已移除；已入架正文保留，未完成任务不再恢复。');
             continue;
           }
           // The importer may have committed the book just before the process died,
@@ -175,21 +161,6 @@ export class SelectionCoordinator {
 
   /** Refresh derived commitment/queue facts. Writes only when a meaning changed. */
   refresh(): SelectionState {
-    if (!this.stopped && !this.reconcilingExternal && this.options.getExternalTask) {
-      this.reconcilingExternal = true;
-      try {
-        for (const intent of this.state().intents) {
-          if (!intent.acquisitionTaskId || !(intent.status === 'acquiring' || (intent.status === 'deferred' && intent.failure?.code === 'txt_retry_available'))) continue;
-          try {
-            const task=this.options.getExternalTask(intent.acquisitionTaskId);
-            if (task) this.onExternalTaskStateChanged(task);
-            else if (intent.acquisitionKind === 'txt') this.deferIntent(intent.id,'txt_state_unavailable','TXT任务记录不可用，未安排阅读。');
-          } catch {
-            this.deferIntent(intent.id,'txt_state_unavailable','TXT状态协调失败，保留任务供恢复，未安排阅读。');
-          }
-        }
-      } finally { this.reconcilingExternal = false; }
-    }
     const before = this.state();
     let changed = false;
     const next = structuredClone(before);
@@ -317,8 +288,7 @@ export class SelectionCoordinator {
     if (/Bookfish is stopping/iu.test(text)) return { code: 'cancelled', global: true, message: '扩展正在停止，自动获取已暂停。' };
     if (/network|offline|ENOTFOUND|EAI_AGAIN|ECONN|ETIMEDOUT|fetch failed|网络/iu.test(text)) return { code: 'network_disabled', global: true, message: '网络请求失败，自动获取已暂停，不连续换书。' };
     if (/cancel|取消/iu.test(text)) return { code: 'cancelled', global: true, message: '任务被取消，自动获取已暂停。' };
-    if (/Catalog gate|catalog.*reject|目录/iu.test(text)) return { code: 'catalog_rejected', global: false, message: '书源目录未通过校验。' };
-    if (/Integrity gate|完整性|校验/iu.test(text)) return { code: 'integrity_failed', global: false, message: '正文未通过完整性校验。' };
+    if (/N4_UNUSABLE/iu.test(text)) return { code: 'integrity_failed', global: false, message: '正文不可读，原件和质量证据已保留。' };
     return { code: 'fetch_failed', global: false, message: text || '获取失败。' };
   }
 
@@ -502,6 +472,10 @@ export class SelectionCoordinator {
       this.fulfill(intent.id, task.bookKey);
       return;
     }
+    if (task.requiresPartialConfirmation) {
+      this.deferIntent(intent.id, 'partial_confirmation_required', '已取得可读残本；等待用户明确确认入架，不自动排入阅读计划。');
+      return;
+    }
     if (task.state === 'failed') {
       this.recordFailure(intent.id, this.classifyFailure(task.error ?? '获取失败'), 'terminal');
       return;
@@ -509,117 +483,6 @@ export class SelectionCoordinator {
     if (task.state === 'cancelled') {
       this.deferIntent(intent.id, 'cancelled', '获取被取消；不会自动换书或续传。');
     }
-  }
-
-  /**
-   * Browser-assisted file acquisition finished for an autonomous intent. Manual
-   * imports never reach here: they carry no intentId and change no selection state.
-   */
-  onExternalTaskCreated(task:{id:string;intentId?:string;origin?:string}):void{
-    if(!task.intentId||task.origin==='manual')return;
-    const intent=this.state().intents.find(row=>row.id===task.intentId);
-    if(!intent||TERMINAL_INTENTS.has(intent.status)||this.stopped){this.options.cancelExternal?.(task.intentId);throw new Error('Selection intent is not active');}
-    if (intent.externalPolicyRevokedAt !== undefined || !this.cfg.allowNetwork || !this.cfg.autonomousAcquisition) {
-      this.options.cancelExternal?.(intent.id); throw new Error('Selection policy does not authorize this intent');
-    }
-    this.update(draft=>{const target=draft.intents.find(row=>row.id===intent.id)!;target.acquisitionTaskId=task.id;target.acquisitionKind='txt';target.status='acquiring';target.updatedAt=this.now();});
-  }
-
-  /** Consult authoritative facts so duplicated or late notifications cannot regress a newer attempt. */
-  onExternalTaskStateChanged(event: AcquisitionTask): void {
-    if (event.origin !== 'autonomous' || !event.intentId) return;
-    if (this.stopped) throw new Error('Selection stopped; TXT fact remains replayable');
-    const task = this.options.getExternalTask ? this.options.getExternalTask(event.id) : event;
-    if (!task) throw new Error('TXT task record unavailable');
-    const intent = this.state().intents.find(row => row.id === task.intentId);
-    if (!intent || intent.acquisitionTaskId !== task.id) return;
-    const active = !['completed','completed_with_warning','failed_recoverable','failed_terminal'].includes(task.status);
-    if (TERMINAL_INTENTS.has(intent.status) || intent.externalPolicyRevokedAt !== undefined) {
-      if (active) this.options.cancelExternal?.(intent.id);
-      return;
-    }
-    if (!this.cfg.allowNetwork || !this.cfg.autonomousAcquisition) {
-      this.deferIntent(intent.id, 'policy_changed', '策略已关闭，TXT结果仅保留，未安排阅读。');
-      if (active) this.options.cancelExternal?.(intent.id);
-      return;
-    }
-    if (task.status === 'completed' || task.status === 'completed_with_warning') {
-      const source=task.candidates.find(row=>row.id===task.selectedCandidateId);
-      const identity=task.selection?.identity==='exact'?identityMatch(task.target,source):task.selection?.identity??'unknown';
-      this.onExternalImport(task,identity);return;
-    }
-    if (task.status === 'failed_recoverable' || task.status === 'failed_terminal') {
-      if (task.failure?.code === 'cancelled') {
-        this.cancel(intent.id); return;
-      }
-      const code = task.failure?.code ?? 'txt_state_unavailable';
-      if (task.status === 'failed_terminal' && !['browser_unavailable','storage_unavailable','library_full','policy_blocked','network_disabled','disabled'].includes(code)) this.recordFailure(intent.id, {code, global:false, message:task.failure?.message ?? 'TXT获取终止，未安排阅读。'}, 'txt');
-      else if (!(intent.status === 'deferred' && intent.failure?.code === 'txt_retry_available'))
-        this.deferIntent(intent.id, 'txt_retry_available', `TXT获取失败（${code}），可显式重试同一任务；未自动换书。`);
-      return;
-    }
-    if (intent.status === 'deferred' && intent.failure?.code === 'txt_retry_available') {
-      this.update(state => {const target=state.intents.find(row=>row.id===intent.id)!;target.status='acquiring';delete target.failure;target.updatedAt=this.now();});
-    }
-  }
-
-  onExternalImport(task: { id: string; intentId?: string; bookKey?: string; origin?: string }, identity: 'exact' | 'partial' | 'unknown'): void {
-    if (!task.intentId || !task.bookKey || task.origin === 'manual') return;
-    if (this.stopped) throw new Error('Selection coordinator is stopped; shelf import remains pending for reconciliation');
-    const bookKey = task.bookKey;
-    const state = this.refresh();
-    const intent = state.intents.find((entry) => entry.id === task.intentId);
-    if (!intent) return;
-    if(TERMINAL_INTENTS.has(intent.status)&&intent.status!=='cancelled')return;
-    if(intent.bookKey===bookKey&&['fulfilled','reading'].includes(intent.status))return;
-    if(intent.acquisitionTaskId&&this.options.isExternalTask?.(intent.acquisitionTaskId)&&intent.acquisitionTaskId!==task.id)return;
-    if (intent.acquisitionKind === 'txt' && intent.acquisitionTaskId !== task.id) return;
-    if (intent.acquisitionKind === 'txt' && this.options.getExternalTask) {
-      const durable = this.options.getExternalTask(task.id);
-      if (!durable || !['completed','completed_with_warning'].includes(durable.status) || durable.bookKey !== bookKey) throw new Error('No durable TXT shelf receipt matches this callback');
-    }
-    if (intent.externalPolicyRevokedAt !== undefined || !this.cfg.allowNetwork || !this.cfg.autonomousAcquisition) {
-      if (intent.externalPolicyRevokedAt === undefined) this.deferIntent(intent.id, 'policy_changed', '策略已关闭，保留已入架作品，不自动排队。');
-      this.update(draft => {const target=draft.intents.find(row=>row.id===intent.id)!;if(this.bookExists(bookKey)&&(!target.bookKey||target.bookKey===bookKey))target.bookKey=bookKey;});
-      return;
-    }
-    if (!this.bookExists(bookKey)) {
-      this.recordFailure(intent.id, { code: 'import_failed', global: false, message: '文件已导入但未找到持久化书籍，未安排阅读。' }, 'import');
-      return;
-    }
-    if (intent.bookKey && intent.bookKey !== bookKey) {
-      // A repaired revision was imported as its own version. The old entry keeps its
-      // progress; switching is an explicit choice, never an implicit overwrite.
-      return;
-    }
-    if (intent.status === 'cancelled') {
-      let announced: SelectionIntent | undefined;
-      this.update((draft) => {
-        const target = draft.intents.find((entry) => entry.id === intent.id);
-        if (!target) return;
-        target.bookKey = bookKey; target.acquisitionTaskId = task.id; target.updatedAt = this.now();
-        target.failure = { code: 'cancelled', message: '已入架，已取消后续排队；无法撤销已完成的导入。', at: this.now() };
-        announced = structuredClone(target);
-      });
-      if (announced) this.announce(announced, 'cancelled_after_import', 'import');
-      return;
-    }
-    if (identity !== 'exact') {
-      // The file's own title or author differ from the request: shelf it, but require
-      // a candidate confirmation before it enters the reading queue.
-      let announced: SelectionIntent | undefined;
-      this.update((draft) => {
-        const target = draft.intents.find((entry) => entry.id === intent.id);
-        if (!target) return;
-        target.bookKey = bookKey; target.acquisitionTaskId = task.id; target.status = 'awaiting_choice';target.queueOnImport=false;
-        target.failure = { code: 'identity_mismatch', message: `文件书名或作者与《${intent.title}》不完全一致，需确认后再排队。`, at: this.now() };
-        target.updatedAt = this.now();
-        announced = structuredClone(target);
-      });
-      if (announced) this.announce(announced, 'awaiting_choice', 'import');
-      return;
-    }
-    this.fulfill(intent.id, bookKey);
   }
 
   private recordFailure(intentId: string, failure: { code: string; global: boolean; message: string }, stage: string): void {    const state = this.refresh();
@@ -701,7 +564,6 @@ export class SelectionCoordinator {
       intentId: intent.id, title: intent.title, author: intent.author, status, stage,
       ...(intent.bookKey ? { bookKey: intent.bookKey } : {}),
       ...(intent.acquisitionTaskId ? { acquisitionTaskId: intent.acquisitionTaskId } : {}),
-      ...(this.txtIdentity(intent) ? { txtIdentity: this.txtIdentity(intent) } : {}),
       ...(intent.failure ? { failure: intent.failure } : {}),
       guidance: status === 'book_added'
         ? 'The book is now in the local shelf and queued after the current book. This is not reading progress. Call bookfish_acquire(action="status") to verify the bookKey; optionally call bookfish_acquire(action="plan") to confirm the queue. Do not search for another self-selected book until this one is fully read or the user explicitly abandons it.'
@@ -720,30 +582,11 @@ export class SelectionCoordinator {
       origin: 'internal', senderKey: this.id(), text }, { trigger }).catch(() => undefined);
   }
 
-  /** Safe projection only: no source URL, path, credential or page text. */
-  private txtIdentity(intent: SelectionIntent): SelectionViewIntent['txtIdentity'] {
-    if (!intent.acquisitionTaskId) return undefined;
-    try {
-      const task=this.options.getExternalTask?.(intent.acquisitionTaskId);
-      if (!task || task.intentId !== intent.id || task.origin !== 'autonomous') return undefined;
-      const candidate=task.candidates.find(row=>row.id===task.selectedCandidateId);
-      const book=intent.bookKey ? this.bookView(intent.bookKey) : undefined;
-      return {taskStatus:task.status,wantedIdentity:{...task.target},declaredIdentity:{...(candidate?.title?{title:candidate.title}:{}),...(candidate?.author?{author:candidate.author}:{})},
-        ...(book?{libraryDisplayIdentity:{title:book.title,author:book.author}}:{})};
-    } catch { return undefined; }
-  }
-
   private choiceGuidance(intent: SelectionIntent, stage: string): string {
     if (intent.status !== 'awaiting_choice' || intent.externalPolicyRevokedAt !== undefined || !this.cfg.allowNetwork || !this.cfg.autonomousAcquisition)
       return 'Choice is paused or terminal. Inspect status for diagnostics; do not start or queue anything.';
     if(stage==='search' && intent.candidates.length>0 && !intent.bookKey && intent.failure?.code!=='identity_mismatch' && intent.acquisitionKind!=='txt')
       return 'Search returned exact candidates. Call bookfish_acquire(action="status") for server candidate ids, then bookfish_acquire(action="start") with one id, or stop if no edition is suitable.';
-    if(stage==='import' && intent.failure?.code==='identity_mismatch' && intent.bookKey && intent.acquisitionTaskId){
-      const facts=this.txtIdentity(intent);
-      if (!facts || !facts.libraryDisplayIdentity || !['completed','completed_with_warning'].includes(facts.taskStatus))
-        return 'Import identity evidence is unavailable or inconsistent. Inspect status for diagnostics; do not start or queue anything.';
-      return 'TXT文件已经入架，但来源书名/作者与原目标不完全一致（身份信息不足/待确认）。Call bookfish_acquire(action="status", intentId="'+intent.id+'") to inspect wantedIdentity, declaredIdentity and libraryDisplayIdentity, task '+intent.acquisitionTaskId+' and bookKey '+intent.bookKey+'. Do not treat the wanted title as the source identity or invent missing metadata. Do not start a search candidate or queue automatically. Only after explicitly accepting this shelved work call bookfish_acquire(action="plan", intentId="'+intent.id+'", planAction="queue"); otherwise use action="abandon" for this intent. The shelf book is retained. Metadata agreement is not proof of the prose authenticity.';
-    }
     return 'Choice stage is unclear or contradictory. Inspect status for diagnostics; do not assume search candidates or queue anything.';
   }
 
@@ -803,7 +646,6 @@ export class SelectionCoordinator {
       if (intent.acquisitionTaskId) {
         try { this.options.novelFetches.cancel(intent.acquisitionTaskId); } catch { /* terminal already */ }
       }
-      this.options.cancelExternal?.(intent.id);
       this.deferIntent(intent.id, 'policy_changed', `${reason}，这次自选书获取已暂停，不自动换书。`);
     }
   }
@@ -880,7 +722,6 @@ export class SelectionCoordinator {
       try { this.options.library.removeFromPlan(item.id, { status: 'removed', keepReading: true, reason: 'self_selected_abandoned' }); }
       catch { /* already gone */ }
     }
-    this.options.cancelExternal?.(id);
     const task=this.state().intents.find(entry=>entry.id===id)?.acquisitionTaskId;if(task){try{this.options.novelFetches.cancel(task);}catch{/* already terminal */}}
     return this.summary(id);
   }
@@ -906,7 +747,6 @@ export class SelectionCoordinator {
       try { this.options.library.removeFromPlan(queued.id, { status: 'removed', keepReading: this.options.library.status().current?.key === queued.bookKey, reason: 'self_selected_cancelled' }); }
       catch { /* already gone or still locked */ }
     }
-    this.options.cancelExternal?.(id);
     return { cancelled: true, intent: this.summary(id) };
   }
 
@@ -970,7 +810,6 @@ export class SelectionCoordinator {
     return { id: intent.id, title: intent.title, author: intent.author, reason: intent.reason, status: intent.status,
       ...(intent.status==='awaiting_choice'?{choiceStage,guidance:this.choiceGuidance(intent,choiceStage)}:{}),
       ...(intent.acquisitionTaskId ? { acquisitionTaskId: intent.acquisitionTaskId } : {}),
-      ...(this.txtIdentity(intent) ? { txtIdentity: this.txtIdentity(intent) } : {}),
       createdAt: intent.createdAt, updatedAt: intent.updatedAt, candidateCount: intent.candidates.length,
       ...(candidate ? { source: candidate.source.name } : {}), ...(intent.bookKey ? { bookKey: intent.bookKey } : {}),
       ...(intent.candidates.length ? { candidates: intent.candidates.slice(0, 10).map((entry) => ({
