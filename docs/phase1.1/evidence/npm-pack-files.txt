@@ -106,7 +106,7 @@ npm notice 3.2kB src/protocol/journal.md
 npm notice 8.7kB src/protocol/reading.md
 npm notice 3.1kB src/protocol/retrieval.md
 npm notice 6.5kB src/protocol/review.md
-npm notice 4.7kB src/protocol/selection.md
+npm notice 5.1kB src/protocol/selection.md
 npm notice 3.5kB src/protocol/sharing.md
 npm notice 2.3kB src/protocol/story.md
 npm notice 673B src/protocols.ts
@@ -172,8 +172,8 @@ npm notice version: 0.68.4
 npm notice filename: cortico-world-bookfish-0.68.4.tgz
 npm notice package size: 1.9 MB
 npm notice unpacked size: 3.9 MB
-npm notice shasum: dc16342199e69e9010899cd2a772b40533d6276c
-npm notice integrity: sha512-H4Zmqk/eK4jhg[...]ayo6iQXP3up6A==
+npm notice shasum: dd1e5050fae8136bf4f4a78a0c1977476b494e94
+npm notice integrity: sha512-E2DtjnwWJ9GIV[...]sFq33etndJVuQ==
 npm notice total files: 165
 npm notice
 cortico-world-bookfish-0.68.4.tgz
