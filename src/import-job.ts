@@ -1,6 +1,7 @@
 import { Worker } from 'node:worker_threads';
-import { mkdirSync, readdirSync, lstatSync, unlinkSync, rmdirSync, existsSync } from 'node:fs';
+import { mkdirSync, readdirSync, lstatSync, unlinkSync, rmdirSync, existsSync, copyFileSync, writeFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
+import { fileHash } from './paged-book.ts';
 import { fileURLToPath } from 'node:url';
 export interface ImportState {id:string;state:'processing'|'committing'|'done'|'failed'|'cancelled';stage:string;percent:number;error?:string;result?:unknown}
 const uuid='[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
@@ -16,7 +17,7 @@ export class ImportJob {
   readonly status:ImportState;
   private worker:Worker;
   readonly ended:Promise<void>;
-  constructor(readonly root:string,readonly id:string,file:string,metadata:unknown,commit:(file:string,id:string,receipt:{size:number;mtimeMs:number})=>unknown,cleanup:()=>void){
+  constructor(readonly root:string,readonly id:string,file:string,metadata:unknown,commit:(file:string,id:string,receipt:{size:number;mtimeMs:number;originalFile?:string;decodedFacts?:{encoding?:string;replacements?:number;truncatedTail?:boolean}})=>unknown,cleanup:()=>void,reject?:(file:string,error:unknown,unusable:boolean)=>unknown){
     const dir=join(root,id+'.import');mkdirSync(dir);this.status={id,state:'processing',stage:'normalize',percent:0};
     // Resolve from this module's directory without the `new URL(..., import.meta.url)` pattern,
     // which browser-oriented bundlers rewrite to an http URL and worker_threads rejects.
@@ -29,9 +30,9 @@ export class ImportJob {
         if(code!==0||errorMessage||!doneMessage)throw Error(errorMessage??'Import worker stopped before completion');
         if(!/^[a-f0-9]{64}$/.test(doneMessage.id))throw Error('Invalid worker result');
         this.status.state='committing';this.status.stage='commit';this.status.percent=95;
-        this.status.result=commit(join(dir,doneMessage.id+'.json.gz'),doneMessage.id,doneMessage.receipt);
+        this.status.result=commit(join(dir,doneMessage.id+'.json.gz'),doneMessage.id,{...doneMessage.receipt,originalFile:file});
         this.status.state='done';this.status.stage='done';this.status.percent=100;
-      }}catch(e){this.status.state='failed';this.status.error=e instanceof Error?e.message:String(e);}
+      }}catch(e){this.status.state='failed';this.status.error=e instanceof Error?e.message:String(e);if(existsSync(file)){try{if(reject){reject(file,e,!!errorMessage);}else{const retained=join(root,'rejected-originals');mkdirSync(retained,{recursive:true});const target=join(retained,fileHash(file)+'.original');if(!existsSync(target))copyFileSync(file,target);writeFileSync(target+'.failure.json',JSON.stringify({available:false,state:'UNKNOWN',stage:'import_worker',message:this.status.error,originalRetained:true}));}}catch(retainError){this.status.error+='; original retention failed: '+String(retainError);}}}
       finally{try{cleanImportDirectory(root,id+'.import');cleanup();}catch(e){if(this.status.state!=='done'){this.status.error=String(e);this.status.state='failed';}}resolveEnd();}
     }));
   }

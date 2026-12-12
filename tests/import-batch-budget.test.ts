@@ -156,7 +156,7 @@ describe('a batch can never stage more than its budget', () => {
     const goodItem = lib.importBatches()[0].items[0];
     batches.stage(good.id, goodItem.id, 0, goodBytes.toString('base64'));
 
-    const badBytes = Buffer.from('\u0000\u0001binary'.padEnd(64, 'x'));
+    const badBytes = Buffer.alloc(64,0);
     const bad = batches.create({ source: 'files' });
     batches.addItems(bad.id, [{ name: 'bad.txt', size: badBytes.length }]);
     const badItem = lib.importBatches().at(-1)!.items[0];

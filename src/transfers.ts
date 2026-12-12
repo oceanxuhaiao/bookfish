@@ -33,7 +33,7 @@ export class BookTransfers {
     if(a.kind!=='book'||a.offset!==a.size)throw Error('Upload is incomplete');
     if(this.job?.id===id)return this.status(id);
     a.last=undefined;
-    this.job=new ImportJob(this.dir,a.id,a.file,{filename:a.filename,title:a.title,author:a.author,autoMetadata:a.autoMetadata},(file,hash,receipt)=>this.lib.adoptValidatedImport(file,hash,receipt),()=>{if(existsSync(a.file))unlinkSync(a.file);if(this.active===a)this.active=undefined;if(this.job?.id===a.id){if(this.timer)clearTimeout(this.timer);this.timer=undefined;}});
+    this.job=new ImportJob(this.dir,a.id,a.file,{filename:a.filename,title:a.title,author:a.author,autoMetadata:a.autoMetadata},(file,hash,receipt)=>this.lib.adoptValidatedImport(file,hash,receipt),()=>{if(existsSync(a.file))unlinkSync(a.file);if(this.active===a)this.active=undefined;if(this.job?.id===a.id){if(this.timer)clearTimeout(this.timer);this.timer=undefined;}} ,(file,error,unusable)=>this.lib.recordRejectedImport(file,error,unusable));
     return this.status(id);
   }
   private require(id:unknown){const a=this.active;if(!a||id!==a.id||this.now()>a.expires){if(a&&this.now()>a.expires)this.close();throw Error('Transfer expired or cancelled');}a.expires=this.now()+TTL;this.arm();return a;}

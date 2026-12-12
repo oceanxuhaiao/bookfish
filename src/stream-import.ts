@@ -1,4 +1,4 @@
-import { TextQualityAccumulator, type TextQualityMetrics } from './txt-acquisition/quality.ts';
+import { TextQualityAccumulator, type TextQualityMetrics } from './content-processing/quality.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { TextDecoder } from 'node:util';
 import { openSync, closeSync, readSync, writeSync, ftruncateSync, fsyncSync, statSync, fstatSync, unlinkSync, existsSync, writeFileSync } from 'node:fs';
@@ -6,8 +6,8 @@ import { join } from 'node:path';
 import { buildBook, MAX_BOOK_BYTES, type Segment } from './books.ts';
 import { streamIndex } from './stream-index.ts';
 import { writePagedStream } from './paged-book.ts';
-import { decodeBestEffort, detectEncoding as detectEncodingLoosely, looksBinary, normalizeText } from './txt-acquisition/repair.ts';
-import type { DetectedEncoding, QualityIssue } from './txt-acquisition/types.ts';
+import { decodeBestEffort, detectEncoding as detectEncodingLoosely, looksBinary, normalizeText } from './content-processing/repair.ts';
+import type { DetectedEncoding, QualityIssue } from './content-processing/types.ts';
 const TEXT_ENCODING_ERROR = 'Book must use UTF-8, GB18030 or UTF-16 encoding';
 const TEXT_ENCODING_DAMAGED = 'Book must use UTF-8, GB18030 or UTF-16 encoding; too many undecodable bytes (the file looks damaged or mixed-encoded)';
 /** Pick an encoding from a bounded prefix without letting one stray byte flip the whole book. */

@@ -97,6 +97,7 @@ describe('batch import runs the existing single-file pipeline', () => {
     await waitFor(() => settled(batch.id), 'batch completion');
     const done = lib.importBatches().find((row) => row.id === batch.id)!;
     expect(done.status).toBe('completed');
+    for(const book of lib.list()){expect(book.integrity?.state).toMatch(/^N[0-3]_/);expect(book.qualityReport?.reviewScope).toBeTruthy();expect(book.completeness?.completeBookStatus).toBe('UNVERIFIED');}
     expect(done.items.map((item) => item.status)).toEqual(['completed', 'completed', 'completed']);
     expect(done.items.every((item) => !!item.bookKey)).toBe(true);
     expect(lib.list().length).toBe(before + 3);
@@ -105,6 +106,25 @@ describe('batch import runs the existing single-file pipeline', () => {
     expect(lib.status().current).toBeNull();
     // Staging bytes are reclaimed once the item settles.
     for (const item of done.items) expect(existsSync(join(dir, 'transfers', 'batches', batch.id, batchStagingName(item.id)))).toBe(false);
+  });
+
+  it('keeps N1/N2 semantics per file in one batch', async () => {
+    const long = (label: string) => `${label}。`.repeat(120);
+    const warning = `第一章 初见\n${long('海风吹过码头')}\n第二章 短讯\n她回来了。\n第三章 归途\n${long('船灯在远处亮起')}`;
+    const uncertain = `第一章 初见\n${long('海风吹过码头')}\n第一章 另一版\n${long('潮水退去以后石阶上留下了信')}\n第三章 归途\n${long('船灯在远处亮起')}`;
+    const batch = batches.create({ source: 'files' });
+    batches.addItems(batch.id, [
+      { name: 'warning.txt', size: Buffer.byteLength(warning), title: 'warning' },
+      { name: 'uncertain.txt', size: Buffer.byteLength(uncertain), title: 'uncertain' },
+    ]);
+    for (const item of lib.importBatches()[0].items) putFile(batch.id, item.id, Buffer.from(item.name === 'warning.txt' ? warning : uncertain));
+    batches.start(batch.id);
+    await waitFor(() => settled(batch.id), 'batch completion');
+    const done = lib.importBatches().find((row) => row.id === batch.id)!;
+    expect(done.items.map((item) => item.status)).toEqual(['completed', 'completed']);
+    const states = done.items.map((item) => lib.list().find((book) => book.key === item.bookKey)!.integrity?.state);
+    expect(states).toEqual(['N1_WARNING', 'N2_UNCERTAIN']);
+    for (const item of done.items) expect(lib.list().find((book) => book.key === item.bookKey)!.confirmedChars).toBe(0);
   });
 
   it('reports an identical revision as a duplicate instead of importing it twice', async () => {
@@ -136,7 +156,7 @@ describe('batch import runs the existing single-file pipeline', () => {
     ]);
     const items = lib.importBatches()[0].items;
     putFile(batch.id, items[0].id, good);
-    putFile(batch.id, items[1].id, Buffer.from('\u0000\u0001 binary garbage \u0002'.padEnd(64, 'x')));
+    putFile(batch.id, items[1].id, Buffer.alloc(64,0));
     batches.start(batch.id);
     await waitFor(() => settled(batch.id), 'mixed batch');
     const done = lib.importBatches()[0];
@@ -144,6 +164,7 @@ describe('batch import runs the existing single-file pipeline', () => {
     expect(done.items[1].status).toBe('failed');
     expect(done.items[1].error).toBeTruthy();
     expect(done.status).toBe('completed');
+    for(const book of lib.list()){expect(book.integrity?.state).toMatch(/^N[0-3]_/);expect(book.qualityReport?.reviewScope).toBeTruthy();expect(book.completeness?.completeBookStatus).toBe('UNVERIFIED');}
   });
 
   it('cancels one waiting item and keeps importing the rest', async () => {
@@ -394,13 +415,14 @@ describe('batch import into a full-text folder on another volume', () => {
     ]);
     const items = lib.importBatches()[0].items;
     putFile(batch.id, items[0].id, good);
-    putFile(batch.id, items[1].id, Buffer.from('\u0000\u0001 binary garbage \u0002'.padEnd(64, 'x')));
+    putFile(batch.id, items[1].id, Buffer.alloc(64,0));
     batches.start(batch.id);
     await waitFor(() => settled(batch.id), 'mixed cross-volume batch');
     const done = lib.importBatches()[0];
     expect(done.items[0].status).toBe('completed');
     expect(done.items[1].status).toBe('failed');
     expect(done.status).toBe('completed');
+    for(const book of lib.list()){expect(book.integrity?.state).toMatch(/^N[0-3]_/);expect(book.qualityReport?.reviewScope).toBeTruthy();expect(book.completeness?.completeBookStatus).toBe('UNVERIFIED');}
     expect(blobsIn(target)).toHaveLength(1);
     // The failed item keeps its staged bytes for a manual retry.
     expect(existsSync(join(dir, 'transfers', 'batches', batch.id, batchStagingName(items[1].id)))).toBe(true);

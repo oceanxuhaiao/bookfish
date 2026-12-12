@@ -1,14 +1,21 @@
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, copyFileSync, readdirSync, lstatSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { WriterLock } from './writer-lock.ts';
 import { HistoryStore, historyFork, historySelect, historyFind, historyPage, historyCount, isHistory, plainHistory, type HistoryRef, type HistoryFilter } from './history.ts';
 import { browseItem, browseWindow, footprintMatches, parseBrowseQuery, parseNewQuery, parseProbeQuery, type BrowseOrder, type BrowseQuery, type BrowsePage, type BrowseBooks, type BrowseProbe, type BrowseNew } from './journal-browse.ts';
 import { BookStorage, type ArchiveHooks } from './book-storage.ts';import { isPagedBook, chapterSpan, chapterEndIds, remoteLayout, readerChapters } from './paged-book.ts';
-import { buildBook, decodeFile, digest, requiredText, type Book } from './books.ts';
-import { BestEffortRejected } from './stream-import.ts';
+import { buildBook, MAX_BOOK_BYTES, digest, requiredText, type Book } from './books.ts';
+import { BestEffortRejected, prepareFileBestEffort } from './stream-import.ts';
+import { fileHash } from './paged-book.ts';
 import type { BestEffortDecoded } from './stream-import.ts';
-import { assessText } from './txt-acquisition/quality.ts';
+import { ContentProcessor, assessAdmission, type DirectTextInput, type ProcessedContent } from './content-processing/index.ts';
+import { ContentIntegrityService, type IntegrityAttach } from './content-integrity/service.ts';
+import { boundedReport } from './content-integrity/store.ts';
+import { CONTENT_INTEGRITY_RULES_VERSION } from './content-integrity/model.ts';
+import { verifyUnusableSource } from './content-integrity/adapters.ts';
+import { integrityUnavailable } from './content-integrity/failure.ts';
+import type { IntegritySummary, IntegrityReport, IntegrityUnavailable, IntegrityState, CompleteBookStatus } from './content-integrity/model.ts';
 import { searchReading, readingContext } from './retrieval.ts';
 import { beginReview, reviewMaterials, finishReview, failReview, validateReviews, type BookReview, type ReviewJob } from './reviews.ts';
 import { normalizeEpisode, validateEpisodes, evidenceView, record, MAX_EPISODES, type ReadingEpisode } from './journal.ts';
@@ -33,8 +40,9 @@ export interface ReadingTask {
   status: 'pending' | 'committed' | 'cancelled' | 'expired'; receipt?: Receipt;
 }
 export interface BookEntry { book: Book; frontier: number; serial?: SerialRecord;
+  integrity?: IntegritySummary & {reportPath:string;reportSha256:string}; qualityReport?:IntegrityReport; integrityUnavailable?:IntegrityUnavailable; completeness?:{state:IntegrityState|'UNKNOWN';completeBookStatus:CompleteBookStatus;completeBook:boolean;partial:boolean};
   /** Leading segments the human declared already read elsewhere. Read range is [skip, frontier). */
-  skip?: number; skipDeclaredAt?: number }
+  skip?: number; skipDeclaredAt?: number; [key:string]:unknown }
 export interface RestRecord {id:string;bookKey:string;startedAt:number;plannedUntil:number;endedAt:number|null;state:'scheduled'|'ended'|'interrupted'|'skipped';source:'session'|'model';readingMs:number}
 /**
  * State-shape version.
@@ -114,13 +122,13 @@ export function validateState(raw: unknown, now = Date.now()): LibraryState {
     if(isPagedBook(original)){
       const serial=entry.serial??serialOf(original);
       if(serial){const identity=stableSerialIdentity(serial.serialId,serial.editionEpoch);if(original.key!==identity.key||original.id!==identity.id||original.revision!==identity.revision)throw new Error('Serial book identity does not match its record');validateSerialRecord(serial,original.remote!.cache.length,original.segments.length);}
-      if(entry.frontier>original.segments.length||books.has(original.key))throw Error('Invalid paged book progress');const pagedSkip=readStart(entry,original.segments.length);books.set(original.key,{book:original,frontier:entry.frontier,...(pagedSkip?{skip:pagedSkip,...(entry.skipDeclaredAt!==undefined?{skipDeclaredAt:entry.skipDeclaredAt}:{})}:{}),...(entry.serial?{serial:entry.serial}:{})});continue;
+      if(entry.frontier>original.segments.length||books.has(original.key))throw Error('Invalid paged book progress');const pagedSkip=readStart(entry,original.segments.length);books.set(original.key,{...entry,book:original,frontier:entry.frontier,...(pagedSkip?{skip:pagedSkip,...(entry.skipDeclaredAt!==undefined?{skipDeclaredAt:entry.skipDeclaredAt}:{})}:{}),...(entry.serial?{serial:entry.serial}:{})});continue;
     }
     const rebuilt = original.remote ? buildRemoteBook(original.remote) : buildBook(original.filename, original.title, original.author, original.text);
     if (original.key !== rebuilt.key || original.id !== rebuilt.id || original.revision !== rebuilt.revision ||
       original.text !== rebuilt.text || original.sourceHash !== rebuilt.sourceHash || original.parserVersion !== rebuilt.parserVersion || original.totalChars !== rebuilt.totalChars ||
       (!Array.isArray(original.segments)||original.segments.length!==rebuilt.segments.length||original.segments.some((s,i)=>!s||Object.keys(s).length!==5||s.id!==rebuilt.segments[i].id||s.chapter!==rebuilt.segments[i].chapter||s.start!==rebuilt.segments[i].start||s.end!==rebuilt.segments[i].end||s.text!==rebuilt.segments[i].text)) || entry.frontier > rebuilt.segments.length || books.has(original.key)) throw new Error('Book content or index is inconsistent');
-    books.set(original.key, { book: rebuilt, frontier: entry.frontier, ...(readStart(entry, rebuilt.segments.length) ? { skip: readStart(entry, rebuilt.segments.length), ...(entry.skipDeclaredAt !== undefined ? { skipDeclaredAt: entry.skipDeclaredAt } : {}) } : {}), ...(entry.serial ? { serial: entry.serial } : {}) });
+    books.set(original.key, { ...entry, book: rebuilt, frontier: entry.frontier, ...(readStart(entry, rebuilt.segments.length) ? { skip: readStart(entry, rebuilt.segments.length), ...(entry.skipDeclaredAt !== undefined ? { skipDeclaredAt: entry.skipDeclaredAt } : {}) } : {}), ...(entry.serial ? { serial: entry.serial } : {}) });
   }
   if (state.books.reduce((n, e) => n + e.book.totalChars, 0) > MAX_LIBRARY_CHARS) throw new Error('Library exceeds size limit');
   if (state.selected !== null && (typeof state.selected !== 'string' || !books.has(state.selected))) throw new Error('Selected book is missing');
@@ -166,7 +174,7 @@ export function validateState(raw: unknown, now = Date.now()): LibraryState {
   const episodes = validateEpisodes(schema === 1 ? [] : state.episodes, books, state.tasks);
   const nextEpisodeSequence = schema === 1 ? 1 : state.nextEpisodeSequence;
   if (!Number.isSafeInteger(nextEpisodeSequence) || nextEpisodeSequence < 1 || nextEpisodeSequence <= (episodes.at(-1)?.sequence ?? 0)) throw new Error('Invalid episode sequence counter');
-  const result: LibraryState = { schema: LIBRARY_STATE_SCHEMA, episodes, nextEpisodeSequence, reviewJobs: schema >= 3 ? state.reviewJobs : [], reviews: schema >= 3 ? state.reviews : [], generation: state.generation, selected: state.selected, paused: state.paused,
+  const result: LibraryState = { ...state, schema: LIBRARY_STATE_SCHEMA, episodes, nextEpisodeSequence, reviewJobs: schema >= 3 ? state.reviewJobs : [], reviews: schema >= 3 ? state.reviews : [], generation: state.generation, selected: state.selected, paused: state.paused,
     selection: validateSelection((raw as { selection?: unknown }).selection),
     plan: emptyPlan(0),
     importBatches: [],
@@ -188,6 +196,7 @@ export function validateState(raw: unknown, now = Date.now()): LibraryState {
 }
 
 export interface LibraryOptions {
+  integrity?: ContentIntegrityService;
   dataDir: string;
   /** Absolute directory for full book text; empty keeps dataDir/bookfish/books. */
   textStoreDir?: string;
@@ -210,9 +219,11 @@ function atomicWrite(file: string, state: LibraryState): void {
     renameSync(temporary, file);
   } finally { if (existsSync(temporary)) unlinkSync(temporary); }
 }
+export type LibraryImportOptions = Partial<DirectTextInput> & {decoded?:BestEffortDecoded;integrity?:IntegrityAttach;identity?:unknown};
 export class Library {
   readonly dir: string;
   readonly file: string;
+  readonly processor: ContentProcessor;
   private state: LibraryState = empty();
   private opened = false;
   private readonly bookStorage: BookStorage;
@@ -230,7 +241,7 @@ export class Library {
   private textStoreMoved = 0;
   private readonly now: () => number;
   constructor(private readonly options: LibraryOptions) {
-    this.dir = join(options.dataDir, 'bookfish'); this.file = join(this.dir, 'library.json');
+    this.dir = join(options.dataDir, 'bookfish'); this.processor = new ContentProcessor(options.integrity ? {service:options.integrity} : {dir:join(this.dir,'content-integrity')}); this.file = join(this.dir, 'library.json');
     this.writerLock = new WriterLock(this.dir);
     this.storyCleanupFile = join(this.dir, 'story-cleanup.json');
     this.restoreMarker = join(this.dir, 'restore-in-progress.json');
@@ -299,7 +310,7 @@ export class Library {
   private change<T>(action: (draft: LibraryState) => T): T {
     this.ensureOpen();
     if (this.archiving) throw new Error('Library is being archived; no writes are allowed');
-    const draft = { ...structuredClone({ ...this.state, books: [],tasks:[],episodes:[] }), tasks:historyFork(this.state.tasks),episodes:historyFork(this.state.episodes),books: this.state.books.map(e=>({ book:e.book, frontier:e.frontier, ...(e.skip?{skip:e.skip,...(e.skipDeclaredAt!==undefined?{skipDeclaredAt:e.skipDeclaredAt}:{})}:{}), ...(e.serial?{serial:e.serial}:{}) })) };
+    const draft = { ...structuredClone({ ...this.state, books: [],tasks:[],episodes:[] }), tasks:historyFork(this.state.tasks),episodes:historyFork(this.state.episodes),books: this.state.books.map(e=>({ ...e, book:e.book, frontier:e.frontier, ...(e.skip?{skip:e.skip,...(e.skipDeclaredAt!==undefined?{skipDeclaredAt:e.skipDeclaredAt}:{})}:{}), ...(e.serial?{serial:e.serial}:{}) })) };
     const result = action(draft);
     if(this.options.write)this.options.write(this.file,draft);else {const ref=this.history.prepare(draft,this.historyRef);this.options.beforeMetadataCommit?.();atomicWrite(this.file,{...this.bookStorage.prepare(draft) as LibraryState,schema:8,tasks:[],episodes:[],$history:ref} as unknown as LibraryState);this.historyRef=ref;this.state=this.history.bind(draft,ref);this.history.committed(ref);}
     if(this.options.write)this.state = draft;
@@ -411,7 +422,7 @@ export class Library {
     while(!span && hi+1<b.segments.length && b.segments[hi+1].chapter===b.segments[chapterIndex].chapter)hi++;
     const chapterProgress=entry.frontier>skip && b.segments.length ? (positionChars-b.segments[lo].start)/(b.segments[hi].end-b.segments[lo].start) : 0;
     const totalChapters=serial?.total ?? (b.remote?b.remote.catalog.chapters.length:0);
-    return { chapterProgress, key: b.key, id: b.id, revision: b.revision, title: b.title, author: b.author,
+    return { ...(entry.integrity?{integrity:entry.integrity}:{}),...(entry.qualityReport?{qualityReport:entry.qualityReport}:{}),...(entry.completeness?{completeness:entry.completeness}:{}),...(entry.integrityUnavailable?{integrityUnavailable:entry.integrityUnavailable}:{}),chapterProgress, key: b.key, id: b.id, revision: b.revision, title: b.title, author: b.author,
       identifiedChapters:serial?serial.total:b.remote?b.remote.catalog.chapters.length:chapterEndIds(b).size,chapterGoalSupported:!!b.remote||chapterEndIds(b).size>0,
       totalChars: b.totalChars, totalSegments: b.segments.length, confirmedSegments: entry.frontier - skip,
       confirmedChars, priorReadingSegments: skip, positionSegments: entry.frontier, positionChars,
@@ -722,62 +733,95 @@ export class Library {
       return { id, summary: record.payload.summary, kind: record.kind, status: record.status, sourceKind: record.sourceKind, revealedAt: record.revealedAt, evidence: record.evidence };
     }) };
   }
-  import(input: unknown) { return this.addBook(decodeFile(input)); }
-  importBytes(metadata: {filename:unknown;title:unknown;author?:unknown}, bytes:Uint8Array) { return this.addBook(buildBook(metadata.filename,metadata.title,metadata.author,bytes)); }
-  importFile(metadata:{filename:unknown;title:unknown;author?:unknown},file:string){
-    this.ensureOpen();try{return this.addBook(this.bookStorage.importFile(file,metadata));}finally{this.bookStorage.collect(this.state);}
+  /** Preflight shared with autonomous acquisition; no Library or reading mutation. */
+  processFile(metadata:{filename:unknown;title:unknown;author?:unknown},file:string,options:LibraryImportOptions={}) {
+    const decoded=options.decoded ?? prepareFileBestEffort(file);
+    try {
+      const sha256=fileHash(file);
+      const reusable=options.integrity;
+      const stored=reusable?join(this.processor.service.options.dir,reusable.summary.reportPath):undefined;
+      if(reusable && reusable.report.document.sha256===sha256 && reusable.report.rulesVersion===CONTENT_INTEGRITY_RULES_VERSION && stored && existsSync(stored) && fileHash(stored)===reusable.summary.reportSha256) {
+        const report=JSON.parse(readFileSync(stored,'utf8')) as IntegrityReport;
+        if(report.document.sha256===sha256&&report.rulesVersion===CONTENT_INTEGRITY_RULES_VERSION)return {report,summary:{...reusable.summary,...report.summary,reportId:reusable.summary.reportId},admission:assessAdmission({state:report.state,completeBookStatus:report.completeBookStatus})};
+      }
+      return this.processor.processDirect({...options,file:decoded.canonicalFile,text:decoded.canonicalFile?undefined:decoded.text,sha256,bytes:statSync(file).size,encoding:decoded.encoding,replacements:decoded.replacements,truncatedTail:decoded.truncatedTail,source:options.source??{kind:'manual_import',id:'local_file',filename:String(metadata.filename)}});
+    } finally { if(!options.decoded&&decoded.canonicalFile&&existsSync(decoded.canonicalFile))unlinkSync(decoded.canonicalFile); }
   }
-  adoptValidatedImport(file:string,id:string,receipt:{size:number;mtimeMs:number}){
-    this.ensureOpen();try{return this.addBook(this.bookStorage.adoptValidatedImport(file,id,receipt));}finally{this.bookStorage.collect(this.state);}
+  private retainOriginal(file:string) {
+    const dir=join(this.dir,'import-originals');mkdirSync(dir,{recursive:true});const target=join(dir,fileHash(file)+'.original');if(!existsSync(target))copyFileSync(file,target);return target;
   }
-  /**
-   * Controlled loose import for the TXT acquisition flow. Ordinary `importFile`
-   * stays strict; this path decodes leniently, records what it repaired and
-   * refuses only files that cannot form readable prose. A rejected file leaves
-   * its original bytes in the acquisition staging area for a later retry.
-   */
-  importFileBestEffort(
-    metadata:{filename:unknown;title:unknown;author?:unknown},
-    file:string,
-    options?:{wanted?:{title?:string;author?:string};declared?:{title?:string;author?:string};decoded?:BestEffortDecoded},
-  ){
-    this.ensureOpen();
-    try{
-      const {book,decoded}=this.bookStorage.importFileBestEffort(file,metadata,options?.decoded);
-      const assessment=assessText({
-        text:decoded.text,
-        metrics:decoded.metrics,
-        warnings:decoded.warnings,
-        encoding:decoded.encoding,
-        replacements:decoded.replacements,
-        truncatedTail:decoded.truncatedTail,
-        repairs:decoded.repairs,
-        filename:book.filename,
-        ...(options?.wanted?{wanted:options.wanted}:{}),
-        ...(options?.declared?{declared:options.declared}:{}),
-      });
-      if(assessment.verdict==='reject'&&assessment.reject)throw new BestEffortRejected(assessment.reject.code,assessment.reject.message);
-      const added=this.addBook(book);
-      return {
-        imported:true as const,
-        duplicate:added.duplicate,
-        book:added.book,
-        quality:assessment.report,
-        readableChars:assessment.report.readableChars,
-        identity:assessment.identity,
-        repairs:assessment.report.repairs.map(issue=>issue.code),
-      };
-    }finally{
-      // Unreferenced blobs from a rejected or duplicate import are collected here.
-      this.bookStorage.collect(this.state);
-    }
+  import(input: unknown) {
+    if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Invalid import request');const value=input as Record<string,unknown>;
+    if(typeof value.base64!=='string'||value.base64.length>Math.ceil(2*1024*1024/3)*4||Buffer.from(value.base64,'base64').toString('base64')!==value.base64)throw Error('Invalid or oversized file data');
+    return this.importBytes({filename:value.filename,title:value.title,author:value.author},Buffer.from(value.base64,'base64'));
   }
-  private addBook(book:Book) {
+  importBytes(metadata: {filename:unknown;title:unknown;author?:unknown}, bytes:Uint8Array) {
+    this.ensureOpen();if(!bytes.length||bytes.length>MAX_BOOK_BYTES)throw Error('Book must be between 1 byte and 100 MiB');buildBook(metadata.filename,metadata.title,metadata.author,'x');const dir=join(this.dir,'import-originals');mkdirSync(dir,{recursive:true});const file=join(dir,createHash('sha256').update(bytes).digest('hex')+'.original');if(!existsSync(file))writeFileSync(file,bytes);return this.importFile(metadata,file);
+  }
+  importFile(metadata:{filename:unknown;title:unknown;author?:unknown},file:string,options:LibraryImportOptions={}) {
+    this.ensureOpen();buildBook(metadata.filename,metadata.title,metadata.author,'x');if(statSync(file).size>MAX_BOOK_BYTES)throw Error('Book exceeds 100 MiB');const originalFile=this.retainOriginal(file);
+    if(!options.integrity&&!options.catalog&&!options.observations&&!options.external){const sha256=fileHash(file);const old=this.state.books.find(e=>e.qualityReport?.document.sha256===sha256&&e.qualityReport?.rulesVersion===CONTENT_INTEGRITY_RULES_VERSION&&e.book.filename===metadata.filename&&e.book.title===metadata.title&&e.book.author===String(metadata.author??''));if(old?.integrity&&old.qualityReport)options={...options,integrity:{report:old.qualityReport,summary:old.integrity}};}
+    let processed:ProcessedContent|undefined;let unavailable:ReturnType<typeof integrityUnavailable>|undefined;
+    let decoded:BestEffortDecoded;
+    try { decoded=options.decoded??prepareFileBestEffort(file); }
+    catch(error) { this.recordRejectedImport(file,error);throw error; }
+    try {
+      try { processed=this.processFile(metadata,file,{...options,decoded}); }
+      catch(error) { unavailable=integrityUnavailable({stage:'verify_direct',error,missing:['quality_report','admission'],now:()=>new Date(this.now())});this.recordImportFailure(originalFile,error); }
+      if(processed?.admission.blocked)throw new BestEffortRejected('unusable_source','Unified review classified N4; original retained at '+originalFile);
+      const {book}=this.bookStorage.importFileBestEffort(file,metadata,decoded);
+      return this.addBook(book,{...this.qualityMetadata(processed,unavailable,originalFile),...(options.identity?{identity:options.identity}:{}),...(options.source?{source:options.source}:{})});
+    }finally {if(decoded.canonicalFile&&existsSync(decoded.canonicalFile))unlinkSync(decoded.canonicalFile);this.bookStorage.collect(this.state);}
+  }
+  recordRejectedImport(file:string,error:unknown,unusable=true) {
+    this.ensureOpen();const originalFile=this.retainOriginal(file);let attachment:IntegrityAttach|undefined;
+    try{if(unusable)attachment=this.processor.service.attachSync(verifyUnusableSource({sha256:fileHash(file),bytes:statSync(file).size,source:{kind:'manual_import',id:'local_file'},reason:String(error)}));}catch(reportError){this.recordImportFailure(originalFile,reportError);}
+    writeFileSync(originalFile+'.rejection.json',JSON.stringify({originalFile,...(attachment?{integrity:attachment.summary,qualityReport:attachment.report}:{integrityUnavailable:integrityUnavailable({stage:'verify_unusable',error})})}));return {originalFile,integrity:attachment?.summary};
+  }
+  private recordImportFailure(originalFile:string,error:unknown) {
+    const failure=integrityUnavailable({stage:'verify_direct',error,missing:['quality_report'],now:()=>new Date(this.now())});writeFileSync(originalFile+'.failure.json',JSON.stringify(failure));
+  }
+  private qualityMetadata(processed?:IntegrityAttach,unavailable?:ReturnType<typeof integrityUnavailable>,originalFile?:string):Partial<BookEntry> {
+    const status=processed?.summary.completeBookStatus??'UNVERIFIED';
+    return {...(processed?{integrity:processed.summary,qualityReport:boundedReport(processed.report)}:{}),...(unavailable?{integrityUnavailable:unavailable}:{}),...(originalFile?{originalFile}:{}),completeness:{state:processed?.summary.state??'UNKNOWN',completeBookStatus:status,completeBook:status==='VERIFIED_COMPLETE',partial:status==='CONFIRMED_INCOMPLETE'}};
+  }
+  adoptValidatedImport(file:string,id:string,receipt:{size:number;mtimeMs:number;originalFile?:string;decodedFacts?:{encoding?:string;replacements?:number;truncatedTail?:boolean}}) {
+    this.ensureOpen();const originalFile=receipt.originalFile?this.retainOriginal(receipt.originalFile):undefined;
+    try {
+      const book=this.bookStorage.adoptValidatedImport(file,id,receipt);
+      const metadata=this.reviewBook(book,'local_worker',originalFile,receipt.decodedFacts);
+      return this.addBook(book,metadata);
+    }finally{this.bookStorage.collect(this.state);}
+  }
+  private reviewBook(book:Book,sourceId:string,originalFile?:string,decodedFacts:Pick<DirectTextInput,'encoding'|'replacements'|'truncatedTail'>={}):Partial<BookEntry> {
+    if(originalFile){const sha256=fileHash(originalFile);const old=this.state.books.find(e=>e.book.key===book.key&&e.qualityReport?.document.sha256===sha256&&e.qualityReport?.rulesVersion===CONTENT_INTEGRITY_RULES_VERSION);if(old?.integrity&&old.qualityReport){const stored=join(this.processor.service.options.dir,old.integrity.reportPath);if(existsSync(stored)&&fileHash(stored)===old.integrity.reportSha256)return this.qualityMetadata({report:JSON.parse(readFileSync(stored,'utf8')) as IntegrityReport,summary:old.integrity},undefined,originalFile);}}
+    if(!book.segments.length)return this.qualityMetadata(undefined,integrityUnavailable({stage:'verify_direct',error:'Catalog contains no cached body; body review pending',missing:['decoded_text','quality_report']}),originalFile);
+    const canonical=join(this.dir,randomUUID()+'.review.tmp');const fd=openSync(canonical,'wx');try{for(const segment of book.segments)writeFileSync(fd,segment.text);}finally{closeSync(fd);}
+    try {
+      const hash=fileHash(canonical);if(!book.remote?.serial&&hash!==book.sourceHash)throw Error('Content hash changed before unified review');
+      let processed:ProcessedContent;
+      try { processed=this.processor.processDirect({...decodedFacts,file:canonical,sha256:originalFile?fileHash(originalFile):hash,bytes:originalFile?statSync(originalFile).size:statSync(canonical).size,source:{kind:book.remote?'web_catalog':'manual_import',id:sourceId,filename:book.filename},...(book.remote?{catalog:{present:true,partial:book.remote.cache.length<book.remote.catalog.chapters.length,entries:book.remote.cache.length,declaredChapters:book.remote.catalog.chapters.length,ambiguous:false,mixedEdition:false,missingNumbers:0,orderRegressions:0,startUnknown:0,conflicts:0,quarantined:0}}:{})}); }
+      catch(error) {return this.qualityMetadata(undefined,integrityUnavailable({stage:'verify_direct',error,missing:['quality_report'],now:()=>new Date(this.now())}),originalFile);}
+      if(processed.admission.blocked){const retained=originalFile??this.retainOriginal(canonical);writeFileSync(retained+'.rejection.json',JSON.stringify({originalFile:retained,integrity:processed.summary,qualityReport:boundedReport(processed.report)}));throw new BestEffortRejected('unusable_source','Unified review classified N4; original retained');}
+      return this.qualityMetadata(processed,undefined,originalFile);
+    }finally{if(existsSync(canonical))unlinkSync(canonical);}
+  }
+  importFileBestEffort(metadata:{filename:unknown;title:unknown;author?:unknown},file:string,options:LibraryImportOptions={}) {
+    const added=this.importFile(metadata,file,options);return {imported:true as const,...added,quality:(added.book as any).integrity,readableChars:added.book.totalChars,identity:options.identity,repairs:options.decoded?.repairs.map(issue=>issue.code)??[]};
+  }
+  updateIntegrityByReport(oldReportId:string,summary:IntegritySummary & {reportPath:string;reportSha256:string}) {
+    this.ensureOpen();const reportFile=join(this.processor.service.options.dir,summary.reportPath);
+    if(!existsSync(reportFile)||fileHash(reportFile)!==summary.reportSha256)return {updated:0};
+    const report=JSON.parse(readFileSync(reportFile,'utf8')) as IntegrityReport;
+    if(report.rulesVersion!==CONTENT_INTEGRITY_RULES_VERSION||report.state!==summary.state||report.completeBookStatus!==summary.completeBookStatus)return {updated:0};
+    return this.change(draft=>{let updated=0;for(const entry of draft.books){if(entry.integrity?.reportId!==oldReportId||entry.qualityReport?.document.sha256!==report.document.sha256)continue;const status=summary.completeBookStatus;entry.integrity=structuredClone(summary);entry.completeness={state:summary.state,completeBookStatus:status,completeBook:status==='VERIFIED_COMPLETE',partial:status==='CONFIRMED_INCOMPLETE'};entry.qualityReport=boundedReport(report);updated++;}return {updated};});
+  }
+  private addBook(book:Book,metadata:Partial<BookEntry>={}) {
     return this.change((draft) => {
       const old = draft.books.find((e) => e.book.key === book.key);
-      if (old) return { duplicate: true, book: this.view(old) };
+      if (old) {Object.assign(old,metadata);return { duplicate: true, book: this.view(old) };}
       if (draft.books.length >= 100 || draft.books.reduce((n, e) => n + e.book.totalChars, 0) + book.totalChars > MAX_LIBRARY_CHARS) throw new Error('Library is full; export and remove books first');
-      const entry = { book, frontier: 0 };
+      const entry = { ...metadata,book, frontier: 0 };
       draft.books.push(entry);
       return { duplicate: false, book: this.view(entry) };
     });
@@ -1275,31 +1319,33 @@ export class Library {
   cancelPending(): void { this.change((draft) => { this.invalidate(draft); }); }
   importCatalog(catalog: SourceCatalog, expectedGeneration: number, firstChapter?: CachedChapter) {
     const book = buildRemoteBook({ catalog, cache: firstChapter ? [firstChapter] : [] });
+    const qualityMetadata=this.reviewBook(book,'remote_cached_body');
     return this.change((draft) => {
       if (draft.generation !== expectedGeneration) throw new SourceError('cancelled', 'Library changed during source resolution');
       const old = draft.books.find(e => e.book.key === book.key);
       if (old) {
         if (firstChapter && old.book.remote && !old.book.remote.cache.length) {
           if (draft.books.reduce((n,e)=>n+e.book.totalChars,0)+book.totalChars > MAX_LIBRARY_CHARS) throw new SourceError('limit','Library capacity reached');
-          old.book=book;
+          old.book=book;Object.assign(old,qualityMetadata);
         }
         return { duplicate: true, book: this.view(old) };
       }
       if (draft.books.reduce((n,e)=>n+e.book.totalChars,0)+book.totalChars > MAX_LIBRARY_CHARS) throw new SourceError('limit','Library capacity reached');
       if (draft.books.length >= 100) throw new SourceError('limit', 'Library version limit reached');
-      draft.books.push({ book, frontier: 0 }); return { duplicate: false, book: this.view({ book, frontier: 0 }) };
+      draft.books.push({ ...qualityMetadata,book, frontier: 0 }); return { duplicate: false, book: this.view({ ...qualityMetadata,book, frontier: 0 }) };
     });
   }
   createSerial(input: { catalog: SourceCatalog; serial: SerialRecord; chapters?: CachedChapter[] }, expectedGeneration: number) {
     validateSerialCatalog(input.catalog, { bookUrl: input.serial.bookUrl });
     const chapters = (input.chapters ?? []).map((chapter, index) => ({ ...chapter, index }));
     const book = buildSerialBook({ catalog: input.catalog, cache: chapters, serial: input.serial });
+    const qualityMetadata=this.reviewBook(book,'remote_cached_body');
     return this.change((draft) => {
       if (draft.generation !== expectedGeneration) throw new SourceError('cancelled', 'Library changed during serial subscription');
       const old = draft.books.find(e => e.book.key === book.key);
       if (old) return { duplicate: true, book: this.view(old) };
       if (draft.books.length >= 100 || draft.books.reduce((n, e) => n + e.book.totalChars, 0) + book.totalChars > MAX_LIBRARY_CHARS) throw new SourceError('limit', 'Library capacity reached');
-      const entry = { book, frontier: 0, serial: book.remote!.serial! };
+      const entry = { ...qualityMetadata,book, frontier: 0, serial: book.remote!.serial! };
       draft.books.push(entry);
       return { duplicate: false, book: this.view(entry) };
     });
@@ -1347,6 +1393,7 @@ export class Library {
       const book = buildSerialBook({ catalog: input.catalog, cache, serial }, old);
       if (draft.books.reduce((n, e) => n + (e === entry ? book.totalChars : e.book.totalChars), 0) > MAX_LIBRARY_CHARS) throw new SourceError('limit', 'Library character limit reached');
       if (changed) for (const job of draft.reviewJobs) if (job.bookKey === input.bookKey && job.status === 'pending') { job.status = 'cancelled'; job.error = 'Serial content changed after the review snapshot; begin a new review when the new snapshot is complete'; }
+      if(changed)Object.assign(entry,this.reviewBook(book,'serial_sync'));
       entry.book = book;
       entry.serial = book.remote!.serial!;
       return { duplicate: false, receipt, book: this.view(entry) };
@@ -1447,6 +1494,7 @@ export class Library {
       const rebuilt = buildRemoteBook({ catalog: old.remote!.catalog, cache: [...old.remote!.cache, chapter] });
       if (draft.books.reduce((n, e) => n + (e === entry ? rebuilt.totalChars : e.book.totalChars), 0) > MAX_LIBRARY_CHARS) throw new SourceError('limit', 'Library character limit reached');
       if (old.segments.some((segment, i) => JSON.stringify(segment) !== JSON.stringify(rebuilt.segments[i]))) throw new SourceError('invalid_content', 'Appending a chapter would change an existing range');
+      Object.assign(entry,this.reviewBook(rebuilt,'remote_chapter'));
       entry.book = rebuilt; return this.view(entry);
     });
   }

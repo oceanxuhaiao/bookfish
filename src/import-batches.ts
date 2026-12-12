@@ -1245,7 +1245,7 @@ export class ImportBatches {
           this.library.updateImportBatch(batchId, (draft) => setItemStatus(draft, itemId, 'validating', {}, this.now()));
           return this.library.adoptValidatedImport(file, hash, receipt);
         },
-        () => { /* the staged `.src` is reclaimed in settle() */ });
+        () => { /* the staged `.src` is reclaimed in settle() */ },(file,error,unusable)=>this.library.recordRejectedImport(file,error,unusable));
     } catch (error) {
       this.library.updateImportBatch(batchId, (draft) => setItemStatus(draft, itemId, 'failed', { error: String((error as Error).message ?? error) }, this.now()));
       this.pump();

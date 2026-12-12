@@ -54,11 +54,11 @@ it('still refuses a body that is mostly undecodable',()=>{
   expect(readdirSync(dir)).toEqual(['garbage.txt']);
 });
 
-it('cleans a late UTF-8 error after multiple input chunks and preserves the existing shelf',()=>{
+it('retains a readable damaged tail after multiple input chunks under unified review',()=>{
  const file=join(dir,'source.txt'),lib=new Library({dataDir:dir});try{
   lib.open();const first=lib.importBytes({filename:'old.txt',title:'原书'},Buffer.from('原有正文。'));
   const before=readFileSync(lib.file);writeFileSync(file,Buffer.concat([Buffer.from('海风。'.repeat(10000)),Buffer.from([0xe4,0xb8])]));
-  expect(()=>lib.importFile({filename:'bad.txt',title:'坏文件'},file)).toThrow(/UTF-8/);expect(lib.list().map(x=>x.key)).toEqual([first.book.key]);expect(readFileSync(lib.file)).toEqual(before);expect(readdirSync(join(lib.dir,'books'))).toHaveLength(0);
+  const added=lib.importFile({filename:'bad.txt',title:'坏文件'},file);expect(lib.list().map(x=>x.key)).toContain(first.book.key);expect(lib.list()).toHaveLength(2);expect(added.book.integrity?.state).not.toBe('N0_NORMAL');expect(added.book.confirmedChars).toBe(0);
  }finally{lib.close();}
 });
 

@@ -31,14 +31,14 @@ it('refuses an over-limit upload before allocating its file',()=>{
  expect(()=>transfers.begin({filename:'x.txt',title:'x',size:100*1024*1024+1})).toThrow(/100 MiB/);expect(lib.list()).toHaveLength(0);
 });
 
-it('rejects invalid UTF-8 without installing a book and cleans its upload',()=>{
- expect(()=>upload(Buffer.from([0xff]))).toThrow(/UTF-8/);expect(lib.list()).toHaveLength(0);expect(readdirSync(join(lib.dir,'transfers'))).toHaveLength(0);
+it('rejects unreadable decoded bytes without installing a book and retains original',()=>{
+ expect(()=>upload(Buffer.from([0xff]))).toThrow(/readable text/);expect(lib.list()).toHaveLength(0);expect(readdirSync(join(lib.dir,'transfers'))).toHaveLength(0);
 });
 it('expires unfinished transfers and refuses a late chunk',()=>{
  let time=1;const tx=new BookTransfers(lib,()=>time);const t=tx.begin({filename:'a.txt',title:'a',size:3});time+=16*60000;expect(()=>tx.chunk(t.id,0,'YWJj')).toThrow(/expired/);expect(readdirSync(join(lib.dir,'transfers'))).toHaveLength(0);tx.close();
 });
 it('rejects a truncated archive and leaves the empty library usable',()=>{
- const result=upload(Buffer.from('海风。'.repeat(30000))) as any;const file=join(dir,'full.bfbak');lib.writeArchive(file);const broken=readFileSync(file).subarray(0,100);lib.clear();const bad=join(dir,'bad.bfbak');writeFileSync(bad,broken);expect(()=>lib.restoreArchive(bad)).toThrow();expect(lib.list()).toHaveLength(0);expect(()=>upload(Buffer.from('新书正文。'))).not.toThrow();
+ const result=upload(Buffer.from('海风。'.repeat(30000))) as any;const file=join(dir,'full.bfbak');lib.writeArchive(file);const broken=readFileSync(file).subarray(0,100);lib.clear();const bad=join(dir,'bad.bfbak');writeFileSync(bad,broken);expect(()=>lib.restoreArchive(bad)).toThrow();expect(lib.list()).toHaveLength(0);expect(()=>upload(Buffer.from('第一章 新的开始\n\n'+'海风。'.repeat(200)))).not.toThrow();
 });
 
 it('detects metadata corruption before restoring any book',()=>{
