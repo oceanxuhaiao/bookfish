@@ -1,3 +1,4 @@
+1569fff docs: record Phase 1.1 diff and commit ledger
 755448b docs: deliver Phase 1.1 UI, proof, source and release audit
 d0294c6 fix: keep engine text as UNKNOWN when unified review is unavailable
 c0cf7a6 feat: expose quality evidence and real review counts in the shelf UI
