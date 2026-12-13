@@ -7,6 +7,8 @@ import { browseItem, footprintMatches, parseNewQuery, parseProbeQuery, type Brow
 import { browseFootprint } from './features/journal/queries.ts';
 import type { FootprintHistoryPort } from './features/journal/ports.ts';
 import type { Diagnostics } from './diagnostics/trace.ts';
+import { atomicWriteJson, MAX_STATE_BYTES } from './storage/atomic-write.ts';
+import { commitLibraryState, createLibraryDraft, finalizeTransactionResult } from './storage/library-transaction.ts';
 import { BookStorage, type ArchiveHooks } from './book-storage.ts';import { isPagedBook, chapterSpan, chapterEndIds, remoteLayout, readerChapters } from './paged-book.ts';
 import { buildBook, MAX_BOOK_BYTES, digest, requiredText, type Book } from './books.ts';
 import { BestEffortRejected, prepareFileBestEffort } from './stream-import.ts';
@@ -34,7 +36,6 @@ import { StoryStore, type StoryChange, type StoryPackInput } from './story/store
 import { validateStoryChanges } from './story/core.ts';
 import { normalizeName } from './story/core.ts';
 
-const MAX_STATE_BYTES = 128 * 1024 * 1024;
 const MAX_LIBRARY_CHARS = 128 * 1024 * 1024;
 const LEASE_MS = 10 * 60 * 1000;
 export interface Receipt { taskId: string; bookKey: string; segmentId: number; frontier: number; confirmedChars: number; understanding: string; confirmedAt?: number; episodeId?: string }
@@ -214,16 +215,6 @@ export interface LibraryOptions {
   /** Test-only observation point after the archive write gate is closed. */
   onArchiveSnapshot?:()=>void;
 }
-function atomicWrite(file: string, state: LibraryState): void {
-  const json = JSON.stringify(state);
-  if (Buffer.byteLength(json) > MAX_STATE_BYTES) throw new Error('Library state exceeds 128 MiB; export and remove books first');
-  const temporary = `${file}.${randomUUID()}.tmp`;
-  try {
-    const fd = openSync(temporary, 'wx');
-    try { writeFileSync(fd, json, 'utf8'); fsyncSync(fd); } finally { closeSync(fd); }
-    renameSync(temporary, file);
-  } finally { if (existsSync(temporary)) unlinkSync(temporary); }
-}
 export type LibraryImportOptions = Partial<DirectTextInput> & {decoded?:BestEffortDecoded;integrity?:IntegrityAttach;identity?:unknown};
 export class Library {
   readonly dir: string;
@@ -315,12 +306,26 @@ export class Library {
   private change<T>(action: (draft: LibraryState) => T): T {
     this.ensureOpen();
     if (this.archiving) throw new Error('Library is being archived; no writes are allowed');
-    const draft = { ...structuredClone({ ...this.state, books: [],tasks:[],episodes:[] }), tasks:historyFork(this.state.tasks),episodes:historyFork(this.state.episodes),books: this.state.books.map(e=>({ ...e, book:e.book, frontier:e.frontier, ...(e.skip?{skip:e.skip,...(e.skipDeclaredAt!==undefined?{skipDeclaredAt:e.skipDeclaredAt}:{})}:{}), ...(e.serial?{serial:e.serial}:{}) })) };
+    const draft = createLibraryDraft(this.state, historyFork);
     const result = action(draft);
-    if(this.options.write)this.options.write(this.file,draft);else {const ref=this.history.prepare(draft,this.historyRef);this.options.beforeMetadataCommit?.();atomicWrite(this.file,{...this.bookStorage.prepare(draft) as LibraryState,schema:8,tasks:[],episodes:[],$history:ref} as unknown as LibraryState);this.historyRef=ref;this.state=this.history.bind(draft,ref);this.history.committed(ref);}
-    if(this.options.write)this.state = draft;
-    if(!this.options.write)this.bookStorage.collect(draft);
-    this.goalCache=undefined;return structuredClone(plainHistory(result));
+    const committed = commitLibraryState(draft, {
+      file: this.file,
+      ...(this.options.write ? { write: this.options.write } : {}),
+      prepareHistory: value => this.history.prepare(value, this.historyRef),
+      ...(this.options.beforeMetadataCommit ? { beforeMetadataCommit: this.options.beforeMetadataCommit } : {}),
+      writeMetadata: (value, ref) => atomicWriteJson(this.file, {
+        ...this.bookStorage.prepare(value) as LibraryState, schema: 8, tasks: [], episodes: [], $history: ref,
+      } as unknown as LibraryState),
+      bindHistory: (value, ref) => this.history.bind(value, ref),
+      commitHistory: ref => this.history.committed(ref),
+    });
+    if (committed.historyRef) this.historyRef = committed.historyRef;
+    this.state = committed.state;
+    // State is already committed when cleanup runs; a throw here must not look
+    // like a rollback, matching the previous in-memory/disk behavior.
+    if (!committed.customWrite) this.bookStorage.collect(draft);
+    this.goalCache = undefined;
+    return finalizeTransactionResult(result, plainHistory);
   }
   private invalidate(draft: LibraryState): void {
     draft.generation++;
