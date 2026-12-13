@@ -9,6 +9,7 @@ import type { FootprintHistoryPort } from './features/journal/ports.ts';
 import type { Diagnostics } from './diagnostics/trace.ts';
 import { atomicWriteJson, MAX_STATE_BYTES } from './storage/atomic-write.ts';
 import { commitLibraryState, createLibraryDraft, finalizeTransactionResult } from './storage/library-transaction.ts';
+import { planSelection, readingGate } from './features/reading/rules.ts';
 import { BookStorage, type ArchiveHooks } from './book-storage.ts';import { isPagedBook, chapterSpan, chapterEndIds, remoteLayout, readerChapters } from './paged-book.ts';
 import { buildBook, MAX_BOOK_BYTES, digest, requiredText, type Book } from './books.ts';
 import { BestEffortRejected, prepareFileBestEffort } from './stream-import.ts';
@@ -1536,32 +1537,32 @@ export class Library {
     return this.change((draft) => {
       if (draft.paused) throw new Error('Reading is paused');
       const entry = this.current(draft);
-      if (entry.frontier === entry.book.segments.length) {
-        const serial = entry.book.remote?.serial;
-        if (serial) {
-          const total = entry.book.remote!.catalog.chapters.length, cached = entry.book.remote!.cache.length;
-          if (cached < total) throw new SourceError('missing', `目录已发现 ${total} 章，正文已同步 ${cached} 章，等待后续正文。`);
-          if (entry.book.remote!.catalog.publicationStatus !== 'finished') throw new SourceError('missing', '已读到当前目录末尾，等待更新；这不是全书完读。');
-          return { complete: true as const, bookKey: entry.book.key };
-        }
-        if (entry.book.remote && entry.book.remote.cache.length < entry.book.remote.catalog.chapters.length) throw new SourceError('missing', 'Next chapter is not cached; retry fetching it rather than skipping it');
-        if (entry.book.remote && entry.book.remote.catalog.publicationStatus !== 'finished') throw new SourceError('missing', 'This catalog snapshot has been read, but the source does not mark the novel finished; refresh the source link to check for updates');
-        return { complete: true as const, bookKey: entry.book.key };
-      }
+      const serial = serialOf(entry.book);
+      const remote = entry.book.remote;
+      const gate = readingGate({
+        frontier: entry.frontier,
+        totalSegments: entry.book.segments.length,
+        serial: serial && remote ? { catalogChapters: remote.catalog.chapters.length, cachedChapters: remote.cache.length, publicationStatus: remote.catalog.publicationStatus } : null,
+        remote: !serial && remote ? { catalogChapters: remote.catalog.chapters.length, cachedChapters: remote.cache.length, publicationStatus: remote.catalog.publicationStatus } : null,
+      });
+      if (gate.kind === 'waiting') throw new SourceError('missing', gate.message);
+      if (gate.kind === 'complete') return { complete: true as const, bookKey: entry.book.key };
       const pending = historyFind(draft.tasks,{status:'pending'});
       if (pending && pending.expiresAt <= this.now()) pending.status = 'expired';
       // Reuse the contiguous pending run that starts at the frontier and extend it
       // only when the caller asks for a larger batch. Slots are atomic segments.
       let tasks = historySelect(draft.tasks,{status:'pending'}).filter(t => t.bookKey === entry.book.key)
         .sort((a, b) => a.segmentId - b.segmentId);
-      if (tasks.some((t, i) => t.segmentId !== entry.frontier + i)) {
-        for (const t of tasks) t.status = 'cancelled';
+      const plan = planSelection({ frontier: entry.frontier, totalSegments: entry.book.segments.length, count,
+        pendingSegmentIds: tasks.map(task => task.segmentId) });
+      if (plan.cancelPending) {
+        for (const task of tasks) task.status = 'cancelled';
         tasks = [];
       }
-      const wanted = Math.min(count, entry.book.segments.length - entry.frontier);
-      for (let i = tasks.length; i < wanted; i++) {
+      const wanted = plan.wanted;
+      for (const segmentId of plan.newSegmentIds) {
         if (draft.tasks.length >= 250000) throw new Error('Reading task history limit reached');
-        const task: ReadingTask = { id: randomUUID(), bookKey: entry.book.key, segmentId: entry.frontier + i,
+        const task: ReadingTask = { id: randomUUID(), bookKey: entry.book.key, segmentId,
           generation: draft.generation, expiresAt: this.now() + LEASE_MS, status: 'pending' };
         draft.tasks.push(task); tasks.push(task);
       }
