@@ -63,7 +63,8 @@
     "verify:runtime": "node --import tsx scripts/verify-novel-runtime.mts",
     "verify:world": "node --import tsx scripts/verify-novel-world.mts",
     "check:help": "node --import tsx scripts/check-help-content.mts",
-    "check:ssm": "node --import tsx scripts/check-ssm-protected.mts"
+    "check:ssm": "node --import tsx scripts/check-ssm-protected.mts",
+    "check:boundaries": "node --import tsx scripts/check-boundaries.mts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
