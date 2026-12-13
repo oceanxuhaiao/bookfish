@@ -21,6 +21,7 @@ import {
   previewBatch, reconcileBatch, recordRejected, retryItem, runningCount, setItemStatus, ZIP_MAX_BYTES,
   type BatchAddResult, type BatchItem, type BatchSource, type BatchZip, type ImportBatch, type ZipRejection, type ZipRejectionKind,
 } from './import-batch.ts';
+import { batchBudgetError, chunkPosition } from './features/imports/rules.ts';
 import type { Library } from './library.ts';
 
 /** Same chunk size the single-file transfer already uses. */
@@ -419,15 +420,16 @@ export class ImportBatches {
     if (!bytes.length || bytes.length > BATCH_CHUNK || bytes.toString('base64') !== base64) throw new Error('Invalid import chunk');
     // Budget is re-checked here, not only in the panel: the declared sizes of the
     // whole batch must fit, and the item must fit its own declared size.
-    if (batchDeclaredBytes(batch) > this.budget.batchBytes) throw new Error('Import batch exceeds the 1 GiB disk budget');
-    if (item.size > this.budget.fileBytes) throw new Error('A single novel must be at most 100 MiB');
+    const budgetError = batchBudgetError({ declaredBytes: batchDeclaredBytes(batch), batchBytes: this.budget.batchBytes, itemSize: item.size, fileBytes: this.budget.fileBytes });
+    if (budgetError) throw new Error(budgetError);
     if ((offset as number) + bytes.length > item.size) throw new Error('Import chunk exceeds the declared size');
     const file = this.stagedPath(batchId, item);
     mkdirSync(this.batchDir(batchId), { recursive: true });
     const written = existsSync(file) ? statSync(file).size : 0;
-    if ((offset as number) > written) throw new Error('Import chunk skipped bytes; upload the missing part first');
-    if ((offset as number) < written) {
-      if ((offset as number) + bytes.length > written) throw new Error('Import chunk overlaps the staged data inconsistently');
+    const position = chunkPosition({ offset: offset as number, byteLength: bytes.length, declaredSize: item.size, written });
+    if (position === 'skipped') throw new Error('Import chunk skipped bytes; upload the missing part first');
+    if (position === 'overlap') throw new Error('Import chunk overlaps the staged data inconsistently');
+    if (position === 'replay') {
       const existing = readRange(file, offset as number, bytes.length);
       if (existing.length !== bytes.length || !existing.equals(bytes)) throw new Error('Import chunk replay does not match the staged data');
       return { offset: (offset as number) + bytes.length, complete: written === item.size, replayed: true };
@@ -975,9 +977,10 @@ export class ImportBatches {
     // Same integrity rule as a novel: append-only, an identical replay is a
     // no-op, and anything else is a lie about what has already been uploaded.
     const written = statSync(file).size;
-    if ((offset as number) > written) throw new Error('ZIP upload skipped bytes; upload the missing part first');
-    if ((offset as number) < written) {
-      if ((offset as number) + bytes.length > written) throw new Error('ZIP upload overlaps the staged data inconsistently');
+    const position = chunkPosition({ offset: offset as number, byteLength: bytes.length, declaredSize: zip.size, written });
+    if (position === 'skipped') throw new Error('ZIP upload skipped bytes; upload the missing part first');
+    if (position === 'overlap') throw new Error('ZIP upload overlaps the staged data inconsistently');
+    if (position === 'replay') {
       const existing = readRange(file, offset as number, bytes.length);
       if (existing.length !== bytes.length || !existing.equals(bytes)) throw new Error('ZIP upload replay does not match the staged data');
       return { offset: (offset as number) + bytes.length, replayed: true };

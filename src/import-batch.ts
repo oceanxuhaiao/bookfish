@@ -8,6 +8,7 @@
  */
 import { createHash } from 'node:crypto';
 import { suggestSeries, volumeOf, type SeriesSuggestion } from './reading-plan.ts';
+import { isActiveItemStatus, isTerminalItemStatus } from './features/imports/rules.ts';
 
 export const BATCH_SCHEMA = 1 as const;
 /** One batch may never exceed the library revision limit by much; keep it bounded. */
@@ -231,9 +232,7 @@ const BATCH_STATUSES: readonly BatchStatus[] = ['preview', 'running', 'completed
 const SOURCES: readonly BatchSource[] = ['files', 'folder', 'zip'];
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const SUPPORTED = /\.(txt|md|epub|pdf)$/iu;
-const ACTIVE: readonly BatchItemStatus[] = ['importing', 'processing', 'validating'];
 const RUNNABLE: readonly BatchItemStatus[] = ['pending'];
-const TERMINAL_ITEM: readonly BatchItemStatus[] = ['completed', 'failed', 'cancelled', 'needs_reselect'];
 
 export function isSupportedNovel(name: string): boolean {
   return SUPPORTED.test(name);
@@ -437,7 +436,7 @@ export function setItemStatus(batch: ImportBatch, itemId: string, status: BatchI
   if (!ITEM_STATUSES.includes(status)) throw new Error('Invalid import item status');
   const item = findBatchItem(batch, itemId);
   // An item only ever moves forward: a late progress tick must not un-finish it.
-  if (TERMINAL_ITEM.includes(item.status) && !TERMINAL_ITEM.includes(status)) throw new Error('Import item already finished');
+  if (isTerminalItemStatus(item.status) && !isTerminalItemStatus(status)) throw new Error('Import item already finished');
   item.status = status;
   if (patch.error !== undefined) { if (patch.error) item.error = patch.error.slice(0, 500); else delete item.error; }
   if (patch.bookKey !== undefined) item.bookKey = patch.bookKey;
@@ -452,7 +451,7 @@ export function setItemStatus(batch: ImportBatch, itemId: string, status: BatchI
 /** A batch is only ever terminal once nothing can still run. */
 function settleBatch(batch: ImportBatch, now: number): void {
   if (batch.status === 'cancelled') return;
-  const live = batch.items.some((item) => item.status === 'pending' || ACTIVE.includes(item.status));
+  const live = batch.items.some((item) => item.status === 'pending' || isActiveItemStatus(item.status));
   if (live) batch.status = 'running';
   else if (batch.items.length) batch.status = 'completed';
   batch.updatedAt = now;
@@ -472,7 +471,7 @@ export function cancelBatch(batch: ImportBatch, now: number, reason = 'Batch can
   const stopped: string[] = [];
   for (const item of batch.items) {
     if (item.status === 'completed' || item.status === 'cancelled') continue;
-    if (ACTIVE.includes(item.status) || item.status === 'pending') stopped.push(item.id);
+    if (isActiveItemStatus(item.status) || item.status === 'pending') stopped.push(item.id);
     item.status = 'cancelled';
   }
   batch.status = 'cancelled';
@@ -484,7 +483,7 @@ export function cancelBatch(batch: ImportBatch, now: number, reason = 'Batch can
 export function cancelItem(batch: ImportBatch, itemId: string, now: number, reason = 'Cancelled by the user'): boolean {
   const item = findBatchItem(batch, itemId);
   if (item.status === 'completed' || item.status === 'cancelled') return false;
-  const running = ACTIVE.includes(item.status);
+  const running = isActiveItemStatus(item.status);
   item.status = 'cancelled';
   item.error = reason;
   settleBatch(batch, now);
@@ -495,7 +494,7 @@ export function cancelItem(batch: ImportBatch, itemId: string, now: number, reas
 export function retryItem(batch: ImportBatch, itemId: string, now: number): BatchItem {
   const item = findBatchItem(batch, itemId);
   if (item.status === 'completed') throw new Error('Item already imported');
-  if (ACTIVE.includes(item.status)) throw new Error('Item is still running');
+  if (isActiveItemStatus(item.status)) throw new Error('Item is still running');
   item.status = 'pending';
   item.attempts = 0;
   delete item.error;
@@ -513,7 +512,7 @@ export function reconcileBatch(batch: ImportBatch, stagedSize: (item: BatchItem)
   const resumed: string[] = [];
   const reselect: string[] = [];
   for (const item of batch.items) {
-    if (!ACTIVE.includes(item.status)) continue;
+    if (!isActiveItemStatus(item.status)) continue;
     const size = item.staged ? stagedSize(item) : null;
     if (size !== null && size === item.size) { item.status = 'pending'; resumed.push(item.id); }
     else { item.status = 'needs_reselect'; item.error = '导入被中断，暂存文件已不可用；请重新选择这个文件'; reselect.push(item.id); }
@@ -540,7 +539,7 @@ export function dispatchable(batch: ImportBatch, running: number, limit = BATCH_
 }
 
 export function runningCount(batch: ImportBatch): number {
-  return batch.items.filter((item) => ACTIVE.includes(item.status)).length;
+  return batch.items.filter((item) => isActiveItemStatus(item.status)).length;
 }
 
 // ------------------------------------------------------------------ duplicates
