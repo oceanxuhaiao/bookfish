@@ -43,12 +43,16 @@ export class ContentIntegrityService {
     const stored = writeIntegrityReport({ dir: this.options.dir }, report);
     let summary = taskIntegritySummary(report, stored);
     if (this.options.onReport) {
-      const result = this.options.onReport(report, summary, snippets);
-      if (result && typeof (result as Promise<unknown>).then === 'function') {
-        // Queue adapters should be synchronous. Async adapters remain advisory;
-        // observe rejection so it never becomes an unhandled process failure.
-        void Promise.resolve(result).catch(() => {});
-      } else if (result) summary = result as IntegrityAttach['summary'];
+      try {
+        const result = this.options.onReport(report, summary, snippets);
+        if (result && typeof (result as Promise<unknown>).then === 'function') {
+          // Queue adapters should be synchronous. Async adapters remain advisory;
+          // observe rejection so it never becomes an unhandled process failure.
+          void Promise.resolve(result).catch(() => {});
+        } else if (result) summary = result as IntegrityAttach['summary'];
+      } catch {
+        // Review notification is advisory: a failed queue must not block a readable import.
+      }
     }
     return { report, summary };
   }
