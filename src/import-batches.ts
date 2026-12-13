@@ -33,7 +33,7 @@ const TICK_MS = 250;
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const IMPORT_DIR = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.import$/;
 
-interface Active { batchId: string; job: ImportJob; timer?: ReturnType<typeof setInterval>; reported: boolean }
+interface Active { launchId?: string; batchId: string; job: ImportJob; timer?: ReturnType<typeof setInterval>; reported: boolean }
 
 /** Archive metadata as the panel sees it. */
 export interface BatchZipView { name: string; size: number; state: BatchZip['state']; sha256?: string; peakBytes?: number;
@@ -259,6 +259,7 @@ export interface BatchItemView { id: string; name: string; title: string; author
 
 export class ImportBatches {
   private readonly dir: string;
+  private readonly queuedParents = new Map<string, string>();
   private readonly live = new Map<string, Active>();
   private disposed = false;
   private readonly now: () => number;
@@ -1095,6 +1096,7 @@ export class ImportBatches {
     const trace = this.diagnostics?.begin('import.batch.start', 'imports');
     try {
       this.library.updateImportBatch(batchId, (draft) => { beginBatch(draft, this.now()); });
+      if (trace?.traceId) for (const item of dispatchable(this.require(batchId), 0, Infinity)) this.queuedParents.set(item.id, trace.traceId);
       this.pump();
       const result = batchSummary(this.require(batchId));
       trace?.ok('start');
@@ -1107,6 +1109,7 @@ export class ImportBatches {
     try {
       const running = this.library.updateImportBatch(batchId, (draft) => cancelBatch(draft, this.now(), reason));
       void running;
+      for (const item of this.require(batchId).items) this.queuedParents.delete(item.id);
       for (const active of this.live.values()) {
         if (active.batchId === batchId && active.job.status.state === 'processing') void active.job.cancel();
       }
@@ -1120,6 +1123,7 @@ export class ImportBatches {
     const trace = this.diagnostics?.begin('import.batch.cancel_one', 'imports');
     try {
       this.library.updateImportBatch(batchId, (draft) => { cancelItem(draft, itemId, this.now()); });
+      this.queuedParents.delete(itemId);
       const active = this.live.get(itemId);
       if (active?.batchId === batchId && active.job.status.state === 'processing') void active.job.cancel();
       const result = batchSummary(this.require(batchId));
@@ -1132,6 +1136,7 @@ export class ImportBatches {
     const trace = this.diagnostics?.begin('import.batch.retry', 'imports');
     try {
       this.library.updateImportBatch(batchId, (draft) => { retryItem(draft, itemId, this.now()); });
+      if (trace?.traceId) this.queuedParents.set(itemId, trace.traceId);
       this.pump();
       const result = batchSummary(this.require(batchId));
       trace?.ok('retry');
@@ -1232,7 +1237,9 @@ export class ImportBatches {
   }
 
   private launch(batchId: string, itemId: string): void {
-    const trace = this.diagnostics?.begin('import.worker.launch', 'imports');
+    const parentId = this.queuedParents.get(itemId);
+    this.queuedParents.delete(itemId);
+    const trace = this.diagnostics?.begin('import.worker.launch', 'imports', parentId ? { parentId } : {});
     const item = findBatchItem(this.require(batchId), itemId);
     const source = this.stagedPath(batchId, item);
     let size: number | null = null;
@@ -1284,7 +1291,7 @@ export class ImportBatches {
       this.pump();
       return;
     }
-    const active: Active = { batchId, job, reported: false };
+    const active: Active = { batchId, job, reported: false, ...(trace?.traceId ? { launchId: trace.traceId } : {}) };
     this.live.set(itemId, active);
     trace?.ok('launch');
     active.timer = setInterval(() => this.watch(batchId, itemId, active), TICK_MS);
@@ -1310,7 +1317,7 @@ export class ImportBatches {
   }
 
   private settle(batchId: string, itemId: string, active: Active): void {
-    const trace = this.diagnostics?.begin('import.worker.settle', 'imports');
+    const trace = this.diagnostics?.begin('import.worker.settle', 'imports', active.launchId ? { parentId: active.launchId } : {});
     const status = active.job.status;
     const result = status.result as { duplicate?: boolean; book?: { key?: string } } | undefined;
     const batch = this.require(batchId);
@@ -1343,6 +1350,7 @@ export class ImportBatches {
     const jobs = [...this.live.values()];
     for (const active of jobs) if (active.timer) clearInterval(active.timer);
     await Promise.all(jobs.map((active) => active.job.cancel().catch(() => undefined)));
+    this.queuedParents.clear();
     this.live.clear();
   }
 }
