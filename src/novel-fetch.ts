@@ -12,6 +12,8 @@ import type { IntegritySummary } from './content-integrity/model.ts';
  */
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import type { Diagnostics } from './diagnostics/trace.ts';
+import { diagnosticCode } from './diagnostics/trace.ts';
 import { join } from 'node:path';
 import { labelCandidate, normalizeTitle as normalizeIdentity, type CandidateMatch, type NovelSearchCandidate } from './novel-match.ts';
 import { NOVEL_SOURCES, type NovelSourceSpec } from './novel-sources.ts';
@@ -193,6 +195,8 @@ export interface NovelFetchesOptions {
   onSearchDone?: (job: NovelSearchJobView) => void;
   /** Terminal acquisition facts, delivered once per task state change. */
   onTaskTerminal?: (task: NovelTaskView) => void;
+  /** Optional production diagnostics receiver. */
+  diagnostics?: Diagnostics;
 }
 
 interface InternalTask {
@@ -499,17 +503,24 @@ export class NovelFetches {
 
   /** Start a pollable search job so the panel can show real per-source progress. */
   startSearch(title: string, author: string, options: { validate?: boolean } = {}): NovelSearchJobView {
-    const availability = this.engineAvailable();
-    if (!availability.available) throw new Error(`Novel engine unavailable: ${availability.reason}`);
-    const wanted = { title: title.trim() || undefined, author: author.trim() || undefined };
-    if (!wanted.title && !wanted.author) throw new Error('Enter a title or an author');
-    this.pruneSearchJobs();
-    const id = randomUUID();
-    const now = new Date(this.now()).toISOString();
-    const job: NovelSearchJobView = { id, state: 'searching', title: wanted.title ?? '', author: wanted.author ?? '', completed: 0, total: this.searchSourceIds.length, checked: 0, checkTotal: 0, createdAt: now, updatedAt: now };
-    this.searchJobs.set(id, job);
-    void this.runSearchJob(job, wanted, options.validate === true);
-    return this.searchJobView(job);
+    const trace = this.options.diagnostics?.begin('novel.search', 'acquisition');
+    try {
+      const availability = this.engineAvailable();
+      if (!availability.available) throw new Error(`Novel engine unavailable: ${availability.reason}`);
+      const wanted = { title: title.trim() || undefined, author: author.trim() || undefined };
+      if (!wanted.title && !wanted.author) throw new Error('Enter a title or an author');
+      this.pruneSearchJobs();
+      const id = randomUUID();
+      const now = new Date(this.now()).toISOString();
+      const job: NovelSearchJobView = { id, state: 'searching', title: wanted.title ?? '', author: wanted.author ?? '', completed: 0, total: this.searchSourceIds.length, checked: 0, checkTotal: 0, createdAt: now, updatedAt: now };
+      this.searchJobs.set(id, job);
+      void this.runSearchJob(job, wanted, options.validate === true);
+      trace?.ok('start');
+      return this.searchJobView(job);
+    } catch (error) {
+      trace?.fail('start', diagnosticCode(error, 'novel_search_failed'));
+      throw error;
+    }
   }
 
   searchStatus(id: unknown): NovelSearchJobView {
@@ -576,6 +587,8 @@ export class NovelFetches {
   }
 
   start(input: unknown, origin: 'manual' | 'autonomous' = 'manual'): NovelTaskView {
+    const trace = this.options.diagnostics?.begin('novel.fetch', 'acquisition');
+    try {
     if (this.stopped) throw new Error('Bookfish is stopping');
     const availability = this.engineAvailable();
     if (!availability.available) throw new Error(`Novel engine unavailable: ${availability.reason}`);
@@ -597,7 +610,7 @@ export class NovelFetches {
     }
     const duplicate = [...this.tasks.values()].find((task) => task.candidate.url === candidate.url && task.candidate.source.id === candidate.source.id &&
       ['queued', 'fetching', 'validating'].includes(task.record.state));
-    if (duplicate) return view(duplicate.record);
+    if (duplicate) { trace?.ok('duplicate'); return view(duplicate.record); }
     if (this.tasks.size >= this.maxTasks) this.prune();
     if (this.tasks.size >= this.maxTasks) throw new Error('Too many novel fetch tasks; wait for older tasks to finish');
     const id = randomUUID();
@@ -614,7 +627,12 @@ export class NovelFetches {
     this.persist(task);
     this.queue.push(id);
     void this.pump();
+    trace?.ok('queued');
     return view(record);
+    } catch (error) {
+      trace?.fail('start', diagnosticCode(error, 'novel_fetch_failed'));
+      throw error;
+    }
   }
 
   importPartial(id: unknown): NovelTaskView {
@@ -649,23 +667,30 @@ export class NovelFetches {
   }
 
   cancel(id: unknown): NovelTaskView {
-    if (typeof id !== 'string' || !id) throw new Error('Invalid novel task id');
-    const task = this.tasks.get(id);
-    if (!task) throw new Error('Novel task not found');
-    if (!['queued', 'fetching', 'validating'].includes(task.record.state)) return view(task.record);
-    const queued = this.queue.indexOf(id);
-    if (queued >= 0) this.queue.splice(queued, 1);
-    task.controller.abort();
-    this.invalidateResume(this.resumeKey(task.candidate));
-    if (task.record.state === 'queued') {
-      task.record.state = 'cancelled';
-      task.record.stage = 'done';
-      task.record.error = 'Cancelled before download';
-      task.record.updatedAt = new Date(this.now()).toISOString();
-      this.persist(task);
-      this.notifyTerminal(task);
+    const trace = this.options.diagnostics?.begin('novel.cancel', 'acquisition');
+    try {
+      if (typeof id !== 'string' || !id) throw new Error('Invalid novel task id');
+      const task = this.tasks.get(id);
+      if (!task) throw new Error('Novel task not found');
+      if (!['queued', 'fetching', 'validating'].includes(task.record.state)) { trace?.skip('cancel', 'already_terminal'); return view(task.record); }
+      const queued = this.queue.indexOf(id);
+      if (queued >= 0) this.queue.splice(queued, 1);
+      task.controller.abort();
+      this.invalidateResume(this.resumeKey(task.candidate));
+      if (task.record.state === 'queued') {
+        task.record.state = 'cancelled';
+        task.record.stage = 'done';
+        task.record.error = 'Cancelled before download';
+        task.record.updatedAt = new Date(this.now()).toISOString();
+        this.persist(task);
+        this.notifyTerminal(task);
+      }
+      trace?.ok('cancel');
+      return view(task.record);
+    } catch (error) {
+      trace?.fail('cancel', diagnosticCode(error, 'novel_cancel_failed'));
+      throw error;
     }
-    return view(task.record);
   }
 
   async stop(): Promise<void> {

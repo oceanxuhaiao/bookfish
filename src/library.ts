@@ -232,8 +232,6 @@ export class Library {
   private archiving=false;
   /** Set when metadata committed but the bound state could not be recovered. */
   private writeBlocked: string | null = null;
-  /** Last transaction phase reported by the commit layer for diagnostics. */
-  private lastCommitState: CommitState = 'before';
   private readonly storyCleanupFile:string;
   private readonly restoreMarker:string;
   private historyRef?:HistoryRef;
@@ -277,7 +275,6 @@ export class Library {
       this.recoverTemporary();
       this.opened = true;
       this.writeBlocked = null;
-      this.lastCommitState = 'before';
       this.change((draft) => this.syncPlan(draft));
       if (existsSync(this.restoreMarker)) {
         this.bookStorage.collect(this.state);
@@ -307,17 +304,17 @@ export class Library {
     // A failed business close may still own a connection: keep the writer fence for retry.
     if (errors.length) throw new AggregateError(errors, 'Bookfish 书库资源关闭失败，写锁仍保留；请重试关闭或退出当前实例');
     this.state = empty(); this.storyError=null;this.historyRef=undefined;this.goalCache=undefined;this.characterCache.clear();
-    this.writeBlocked = null; this.lastCommitState = 'before';
+    this.writeBlocked = null;
     this.writerLock.release();
   }
   storageStats(){return {...this.bookStorage.cache.stats(),history:this.history.stats(),textStore:this.textStoreStatus()};}
   textStoreStatus(){return {dir:this.bookStorage.dir,defaultDir:join(this.dir,'books'),configured:this.options.textStoreDir??'',error:this.textStoreError,moved:this.textStoreMoved};}
   private ensureOpen(): void { if (!this.opened) throw new Error('Bookfish library is not mounted'); }
-  private change<T>(action: (draft: LibraryState) => T): T {
+  private change<T>(action: (draft: LibraryState) => T, phase: { state: CommitState } = { state: 'before' }): T {
+    phase.state = 'before';
     this.ensureOpen();
     if (this.archiving) throw new Error('Library is being archived; no writes are allowed');
     if (this.writeBlocked) throw new Error('书库元数据已提交但内存状态未能恢复；写入已暂停，请关闭并重新打开书库后再试');
-    this.lastCommitState = 'before';
     const draft = createLibraryDraft(this.state, historyFork);
     const result = action(draft);
     let metadataCommitted = false;
@@ -330,14 +327,14 @@ export class Library {
         writeMetadata: (value, ref) => atomicWriteJson(this.file, {
           ...this.bookStorage.prepare(value) as LibraryState, schema: 8, tasks: [], episodes: [], $history: ref,
         } as unknown as LibraryState),
-        onPhase: phase => { this.lastCommitState = phase === 'metadata_written' ? 'unknown' : 'after'; },
+        onPhase: next => { phase.state = next === 'metadata_written' ? 'unknown' : 'after'; },
         publishReference: ref => { metadataCommitted = true; this.historyRef = ref as HistoryRef; },
         bindHistory: (value, ref) => this.history.bind(value, ref as HistoryRef),
         publishState: state => { this.state = state; },
         commitHistory: ref => this.history.committed(ref as HistoryRef),
       });
       if (committed.customWrite) this.state = committed.state;
-      this.lastCommitState = 'after';
+      phase.state = 'after';
       // State is already committed when cleanup runs; a throw here must not look
       // like a rollback, matching the previous in-memory/disk behavior.
       if (!committed.customWrite) this.bookStorage.collect(draft);
@@ -346,19 +343,19 @@ export class Library {
     } catch (error) {
       // A committed metadata write with a failed bind must never let the stale
       // in-memory state enter another write transaction.
-      if (metadataCommitted && this.lastCommitState !== 'after') this.recoverCommittedState();
+      if (metadataCommitted && phase.state !== 'after') this.recoverCommittedState();
       throw error;
     }
   }
   private tracedChange<T>(operation: string, module: string, action: (draft: LibraryState) => T, step: string): T {
     const trace = this.options.diagnostics?.begin(operation, module);
-    this.lastCommitState = 'before';
+    const phase: { state: CommitState } = { state: 'before' };
     try {
-      const result = this.change(action);
+      const result = this.change(action, phase);
       trace?.ok(step, { commitState: 'after' });
       return result;
     } catch (error) {
-      trace?.fail(step, diagnosticCode(error, `${module}_failed`), { commitState: this.lastCommitState });
+      trace?.fail(step, diagnosticCode(error, `${module}_failed`), { commitState: phase.state });
       throw error;
     }
   }
@@ -1412,7 +1409,7 @@ export class Library {
   /** One linearized commit for a checked catalog plus an optional contiguous body prefix. */
   commitSerialSync(input: SerialSyncCommit) {
     const trace = this.options.diagnostics?.begin('serial.commit', 'serial');
-    this.lastCommitState = 'before';
+    const phase: { state: CommitState } = { state: 'before' };
     try {
     validateSerialCatalog(input.catalog);
     const now = this.now();
@@ -1451,11 +1448,11 @@ export class Library {
       entry.book = book;
       entry.serial = book.remote!.serial!;
       return { duplicate: false, receipt, book: this.view(entry) };
-    });
+    }, phase);
     trace?.ok('commit', { commitState: 'after' });
     return result;
     } catch (error) {
-      trace?.fail('commit', diagnosticCode(error, 'serial_failed'), { commitState: this.lastCommitState });
+      trace?.fail('commit', diagnosticCode(error, 'serial_failed'), { commitState: phase.state });
       throw error;
     }
   }
@@ -1583,6 +1580,7 @@ export class Library {
   }
   readNext(count = 1) {
     const trace=this.options.diagnostics?.begin('reading.next','reading');
+    const phase: { state: CommitState } = { state: 'before' };
     let stage='validate';
     try {
     if (!Number.isSafeInteger(count) || count < 1 || count > 4) throw new Error('Batch size must be 1–4 atomic segments');
@@ -1626,11 +1624,11 @@ export class Library {
         expiresAt: first.expiresAt, segment: first.segment, progressAdvanced: false,
         segments: batch, batch: { count: batch.length, chars: batch.reduce((n, b) => n + (b.segment.end - b.segment.start), 0) },
         source: 'external-book-text' as const };
-    });
+    }, phase);
     trace?.ok('read', { commitState: 'after' });
     return result;
     } catch (error) {
-      trace?.fail(stage, diagnosticCode(error, 'read_failed'), { commitState: this.lastCommitState });
+      trace?.fail(stage, diagnosticCode(error, 'read_failed'), { commitState: phase.state });
       throw error;
     }
   }
@@ -1660,12 +1658,13 @@ export class Library {
   }
   finish(input: Record<string, unknown>,rest?:RestRecord) {
     const trace=this.options.diagnostics?.begin('reading.finish','reading');
+    const phase: { state: CommitState } = { state: 'before' };
     try {
-      const result=this.change((draft) => this.commitConfirmation(draft, input, rest, false));
+      const result=this.change((draft) => this.commitConfirmation(draft, input, rest, false), phase);
       trace?.ok('finish',{commitState:'after'});
       return result;
     } catch(error) {
-      trace?.fail('finish',diagnosticCode(error,'finish_failed'),{commitState:this.lastCommitState});
+      trace?.fail('finish',diagnosticCode(error,'finish_failed'),{commitState:phase.state});
       throw error;
     }
   }
@@ -1677,6 +1676,7 @@ export class Library {
   finishMany(rawItems: unknown, rest?:RestRecord, options?:{ episode?: unknown }) {
     this.ensureOpen();
     const trace=this.options.diagnostics?.begin('reading.finish_batch','reading');
+    const phase: { state: CommitState } = { state: 'before' };
     try {
     if (!Array.isArray(rawItems) || rawItems.length < 1 || rawItems.length > 4) throw new Error('Batch confirmation must contain 1–4 segments in reading order');
     const before = this.current();
@@ -1708,28 +1708,31 @@ export class Library {
     }
     const receipts: Receipt[] = [];
     let stoppedAt: { index: number; taskId: string; segmentId: number | null; error: string } | undefined;
+    let failurePhase: CommitState = 'before';
     for (let index = 0; index < prepared.length; index++) {
       const item = prepared[index];
-      if (!item || typeof item !== 'object' || Array.isArray(item)) { stoppedAt = { index, taskId: '', segmentId: null, error: 'Each batch item must be an object' }; break; }
+      if (!item || typeof item !== 'object' || Array.isArray(item)) { stoppedAt = { index, taskId: '', segmentId: null, error: 'Each batch item must be an object' }; failurePhase = 'before'; break; }
       const value = item as Record<string, unknown>;
+      const itemPhase: { state: CommitState } = { state: 'before' };
       try {
         const result = this.change((draft) => this.commitConfirmation(draft, { ...value, bookKey: value.bookKey ?? before.book.key },
-          index === prepared.length - 1 ? rest : undefined, true));
+          index === prepared.length - 1 ? rest : undefined, true), itemPhase);
         receipts.push(result.receipt);
       } catch (error) {
+        failurePhase = itemPhase.state;
         stoppedAt = { index, taskId: String(value.taskId ?? ''), segmentId: Number.isSafeInteger(value.segmentId) ? value.segmentId as number : null,
           error: String((error as Error)?.message ?? error).slice(0, 500) };
         break;
       }
     }
     const entry = this.current();
-    if (stoppedAt) trace?.fail('finish_batch', diagnosticCode(new Error(stoppedAt.error), 'finish_batch_failed'), { commitState: this.lastCommitState });
+    if (stoppedAt) trace?.fail('finish_batch', diagnosticCode(new Error(stoppedAt.error), 'finish_batch_failed'), { commitState: failurePhase });
     else trace?.ok('finish_batch', { commitState: 'after' });
     return { duplicate: receipts.length === 0 && stoppedAt === undefined, receipts, confirmed: receipts.length,
       frontier: entry.frontier, confirmedChars: entry.frontier ? entry.book.segments[entry.frontier - 1].end : 0,
       ...(stoppedAt ? { stoppedAt } : {}) };
     } catch (error) {
-      trace?.fail('finish_batch', diagnosticCode(error, 'finish_batch_failed'), { commitState: this.lastCommitState });
+      trace?.fail('finish_batch', diagnosticCode(error, 'finish_batch_failed'), { commitState: phase.state });
       throw error;
     }
   }

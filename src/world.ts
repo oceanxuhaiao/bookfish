@@ -120,7 +120,7 @@ export class BookfishWorld implements World {
       mainSessionReview: true,
       onReport: (report, summary, snippets) => this.queueIntegrityReview(report, summary, snippets),
     });
-    this.library = new Library({ dataDir: opts.dataDir, textStoreDir: opts.cfg.textStoreDir, storyMemoryEnabled: opts.cfg.storyMemoryEnabled === true, integrity, diagnostics: this.diagnostics }); this.transfers = new BookTransfers(this.library); this.sources = new Sources(this.library, undefined, () => opts.cfg.allowNetwork);
+    this.library = new Library({ dataDir: opts.dataDir, textStoreDir: opts.cfg.textStoreDir, storyMemoryEnabled: opts.cfg.storyMemoryEnabled === true, integrity, diagnostics: this.diagnostics }); this.transfers = new BookTransfers(this.library, Date.now, this.diagnostics); this.sources = new Sources(this.library, undefined, () => opts.cfg.allowNetwork);
     this.voice = opts.voice ?? new VoiceCoordinator({
       diagnostics: this.diagnostics,
       port: {
@@ -165,6 +165,7 @@ export class BookfishWorld implements World {
       ...(opts.runtimeManager ? { runtime: opts.runtimeManager } : opts.novelEngine ? {} : { runtime: this.runtime }),
       onSearchDone: (job) => this.selection?.onSearchDone(job),
       onTaskTerminal: (task) => this.selection?.onTaskTerminal(task),
+      diagnostics: this.diagnostics,
     });
     this.selection = new SelectionCoordinator({ library: this.library, novelFetches: this.novelFetches,
       scheduler: this.scheduler, cfg: () => this.opts.cfg, timezone: opts.timezone,

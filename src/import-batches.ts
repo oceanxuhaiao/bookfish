@@ -22,6 +22,8 @@ import {
   type BatchAddResult, type BatchItem, type BatchSource, type BatchZip, type ImportBatch, type ZipRejection, type ZipRejectionKind,
 } from './import-batch.ts';
 import { batchBudgetError, chunkPosition } from './features/imports/rules.ts';
+import type { Diagnostics } from './diagnostics/trace.ts';
+import { diagnosticCode } from './diagnostics/trace.ts';
 import type { Library } from './library.ts';
 
 /** Same chunk size the single-file transfer already uses. */
@@ -243,7 +245,7 @@ export const DEFAULT_BATCH_BUDGET: BatchBudget = {
   workspaceBytes: ZIP_MAX_BYTES + BATCH_STAGING_BYTES,
 };
 
-export interface ImportBatchesOptions { now?: () => number; budget?: Partial<BatchBudget>; diskFree?: (path: string) => number | null }
+export interface ImportBatchesOptions { now?: () => number; budget?: Partial<BatchBudget>; diskFree?: (path: string) => number | null; diagnostics?: Diagnostics }
 
 /** What a finished extraction reports; a repeat call sees `alreadyExtracted`. */
 export type ZipExtractResult = BatchAddResult & { alreadyExtracted?: boolean };
@@ -262,6 +264,7 @@ export class ImportBatches {
   private readonly now: () => number;
   private readonly budget: BatchBudget;
   private readonly diskFree: (path: string) => number | null;
+  private readonly diagnostics?: Diagnostics;
   /** One extraction at a time per batch: repeats, recovery and retries share the flight. */
   private readonly extracting = new Map<string, Promise<ZipExtractResult>>();
   /**
@@ -276,6 +279,7 @@ export class ImportBatches {
     this.now = options.now ?? Date.now;
     this.budget = { ...DEFAULT_BATCH_BUDGET, ...(options.budget ?? {}) };
     this.diskFree = options.diskFree ?? diskFreeBytes;
+    this.diagnostics = options.diagnostics;
     // A workspace smaller than its own parts would silently cap whatever is
     // extracted last; refuse the configuration instead of producing surprises.
     if (this.budget.workspaceBytes < this.budget.zipBytes + this.budget.batchBytes) {
@@ -1087,31 +1091,52 @@ export class ImportBatches {
 
   // -------------------------------------------------------------------- run
 
-  start(batchId: string) {    this.library.updateImportBatch(batchId, (draft) => { beginBatch(draft, this.now()); });
-    this.pump();
-    return batchSummary(this.require(batchId));
+  start(batchId: string) {
+    const trace = this.diagnostics?.begin('import.batch.start', 'imports');
+    try {
+      this.library.updateImportBatch(batchId, (draft) => { beginBatch(draft, this.now()); });
+      this.pump();
+      const result = batchSummary(this.require(batchId));
+      trace?.ok('start');
+      return result;
+    } catch (error) { trace?.fail('start', diagnosticCode(error, 'import_batch_failed')); throw error; }
   }
 
   cancel(batchId: string, reason?: string) {
-    const running = this.library.updateImportBatch(batchId, (draft) => cancelBatch(draft, this.now(), reason));
-    void running;
-    for (const active of this.live.values()) {
-      if (active.batchId === batchId && active.job.status.state === 'processing') void active.job.cancel();
-    }
-    return batchSummary(this.require(batchId));
+    const trace = this.diagnostics?.begin('import.batch.cancel', 'imports');
+    try {
+      const running = this.library.updateImportBatch(batchId, (draft) => cancelBatch(draft, this.now(), reason));
+      void running;
+      for (const active of this.live.values()) {
+        if (active.batchId === batchId && active.job.status.state === 'processing') void active.job.cancel();
+      }
+      const result = batchSummary(this.require(batchId));
+      trace?.ok('cancel');
+      return result;
+    } catch (error) { trace?.fail('cancel', diagnosticCode(error, 'import_batch_failed')); throw error; }
   }
 
   cancelOne(batchId: string, itemId: string) {
-    this.library.updateImportBatch(batchId, (draft) => { cancelItem(draft, itemId, this.now()); });
-    const active = this.live.get(itemId);
-    if (active?.batchId === batchId && active.job.status.state === 'processing') void active.job.cancel();
-    return batchSummary(this.require(batchId));
+    const trace = this.diagnostics?.begin('import.batch.cancel_one', 'imports');
+    try {
+      this.library.updateImportBatch(batchId, (draft) => { cancelItem(draft, itemId, this.now()); });
+      const active = this.live.get(itemId);
+      if (active?.batchId === batchId && active.job.status.state === 'processing') void active.job.cancel();
+      const result = batchSummary(this.require(batchId));
+      trace?.ok('cancel_one');
+      return result;
+    } catch (error) { trace?.fail('cancel_one', diagnosticCode(error, 'import_batch_failed')); throw error; }
   }
 
   retry(batchId: string, itemId: string) {
-    this.library.updateImportBatch(batchId, (draft) => { retryItem(draft, itemId, this.now()); });
-    this.pump();
-    return batchSummary(this.require(batchId));
+    const trace = this.diagnostics?.begin('import.batch.retry', 'imports');
+    try {
+      this.library.updateImportBatch(batchId, (draft) => { retryItem(draft, itemId, this.now()); });
+      this.pump();
+      const result = batchSummary(this.require(batchId));
+      trace?.ok('retry');
+      return result;
+    } catch (error) { trace?.fail('retry', diagnosticCode(error, 'import_batch_failed')); throw error; }
   }
 
   /** Called once at mount: recover interrupted work, then continue it. */
@@ -1207,6 +1232,7 @@ export class ImportBatches {
   }
 
   private launch(batchId: string, itemId: string): void {
+    const trace = this.diagnostics?.begin('import.worker.launch', 'imports');
     const item = findBatchItem(this.require(batchId), itemId);
     const source = this.stagedPath(batchId, item);
     let size: number | null = null;
@@ -1214,11 +1240,13 @@ export class ImportBatches {
     if (size === null || size !== item.size) {
       this.library.updateImportBatch(batchId, (draft) => setItemStatus(draft, itemId, 'needs_reselect',
         { error: '暂存的源文件已丢失或被截断；请重新选择这个文件' }, this.now()));
+      trace?.fail('source', 'staging_missing');
       this.pump();
       return;
     }
     if (item.size > MAX_BOOK_BYTES) {
       this.library.updateImportBatch(batchId, (draft) => setItemStatus(draft, itemId, 'failed', { error: '文件超过 100 MiB' }, this.now()));
+      trace?.fail('source', 'too_large');
       this.pump();
       return;
     }
@@ -1231,6 +1259,7 @@ export class ImportBatches {
       if (actual !== item.sourceSha256) {
         this.library.updateImportBatch(batchId, (draft) => setItemStatus(draft, itemId, 'needs_reselect',
           { error: '暂存文件的内容与最初选择的文件不一致；请重新选择原始文件。' }, this.now()));
+        trace?.fail('source', 'hash_mismatch');
         this.pump();
         return;
       }
@@ -1251,11 +1280,13 @@ export class ImportBatches {
         () => { /* the staged `.src` is reclaimed in settle() */ },(file,error,unusable)=>this.library.recordRejectedImport(file,error,unusable));
     } catch (error) {
       this.library.updateImportBatch(batchId, (draft) => setItemStatus(draft, itemId, 'failed', { error: String((error as Error).message ?? error) }, this.now()));
+      trace?.fail('job', diagnosticCode(error, 'import_worker_failed'));
       this.pump();
       return;
     }
     const active: Active = { batchId, job, reported: false };
     this.live.set(itemId, active);
+    trace?.ok('launch');
     active.timer = setInterval(() => this.watch(batchId, itemId, active), TICK_MS);
     active.timer.unref?.();
     void job.ended.then(() => {
@@ -1279,6 +1310,7 @@ export class ImportBatches {
   }
 
   private settle(batchId: string, itemId: string, active: Active): void {
+    const trace = this.diagnostics?.begin('import.worker.settle', 'imports');
     const status = active.job.status;
     const result = status.result as { duplicate?: boolean; book?: { key?: string } } | undefined;
     const batch = this.require(batchId);
@@ -1300,6 +1332,9 @@ export class ImportBatches {
       const lostBytes = /ENOENT|no such file|暂存|staging/iu.test(message);
       setItemStatus(draft, itemId, lostBytes ? 'needs_reselect' : 'failed', { error: message }, now);
     });
+    if (status.state === 'done' && result?.book?.key) trace?.ok('settle');
+    else if (status.state === 'cancelled') trace?.skip('settle', 'cancelled');
+    else trace?.fail('settle', status.state === 'done' ? 'missing_book' : 'import_worker_failed');
     this.pump();
   }
 

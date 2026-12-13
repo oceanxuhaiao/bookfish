@@ -48,6 +48,67 @@ afterEach(() => {
 });
 
 describe('R2 transaction phase in diagnostics', () => {
+  it('does not inherit a previous operation\'s after state for local validation failures', () => {
+    const store = open();
+    seed(store); // successful readNext leaves an after event in the buffer
+    expect(() => store.readNext(0)).toThrow();
+    expect(lastEvent()).toMatchObject({ operation: 'reading.next', step: 'validate', outcome: 'failed', commitState: 'before' });
+    expect(() => store.finishMany([])).toThrow();
+    expect(lastEvent()).toMatchObject({ operation: 'reading.finish_batch', outcome: 'failed', commitState: 'before' });
+  });
+
+  it('keeps a write-blocked operation at before instead of the previous success', () => {
+    const store = open();
+    const { task } = seed(store);
+    const intr = internals(store);
+    const original = intr.history.bind;
+    intr.history.bind = () => { throw new Error('injected bind'); };
+    const hydrate = vi.spyOn(BookStorage.prototype, 'hydrate').mockImplementationOnce(() => { throw new Error('cannot hydrate'); });
+    try { expect(() => store.setPaused(true)).toThrow('injected bind'); }
+    finally { intr.history.bind = original; hydrate.mockRestore(); }
+    expect(() => store.setPaused(false)).toThrow(/元数据已提交但内存状态未能恢复|写入已暂停/);
+    expect(() => store.finish({ taskId: task.taskId, bookKey: task.bookKey, segmentId: task.segmentId, understanding: '' })).toThrow(/元数据已提交但内存状态未能恢复|写入已暂停/);
+    expect(lastEvent()).toMatchObject({ operation: 'reading.finish', outcome: 'failed', commitState: 'before' });
+  });
+
+  it('distinguishes a confirmed prefix from the failing item in one batch', () => {
+    const store = open();
+    const book = store.import({ filename: 'prefix.md', title: '前缀', base64: Buffer.from(TEXT).toString('base64') }).book;
+    store.select(book.key);
+    const read = store.readNext(2);
+    if (read.complete) throw new Error('expected two segments');
+    const items = read.segments.map((segment, index) => ({ taskId: segment.taskId, segmentId: segment.segmentId,
+      understanding: index === 1 ? 'x'.repeat(601) : '' }));
+    const result = store.finishMany(items);
+    expect(result.confirmed).toBe(1);
+    expect(result.stoppedAt?.index).toBe(1);
+    expect(lastEvent()).toMatchObject({ operation: 'reading.finish_batch', outcome: 'failed', commitState: 'before' });
+    store.close();
+    const reopened = open();
+    expect(reopened.list().find(row => row.key === book.key)!.confirmedSegments).toBe(1);
+  });
+
+  it('reports unknown when the second batch item fails after its metadata write', () => {
+    const store = open();
+    const book = store.import({ filename: 'bind2.md', title: '第二项绑定', base64: Buffer.from(TEXT).toString('base64') }).book;
+    store.select(book.key);
+    const read = store.readNext(2);
+    if (read.complete) throw new Error('expected two segments');
+    const items = read.segments.map(segment => ({ taskId: segment.taskId, segmentId: segment.segmentId, understanding: '' }));
+    const intr = internals(store);
+    const original = intr.history.bind;
+    let calls = 0;
+    intr.history.bind = (state, ref) => { calls++; if (calls === 2) throw new Error('injected second bind'); return original.call(intr.history, state, ref); };
+    let result: ReturnType<Library['finishMany']>;
+    try { result = store.finishMany(items); }
+    finally { intr.history.bind = original; }
+    expect(result.confirmed).toBe(1);
+    expect(result.stoppedAt?.index).toBe(1);
+    expect(lastEvent()).toMatchObject({ operation: 'reading.finish_batch', outcome: 'failed', commitState: 'unknown' });
+    store.close();
+    const reopened = open();
+    expect(reopened.list().find(row => row.key === book.key)!.confirmedSegments).toBe(2);
+  });
   it('reports validation failures as before and leaves the frontier unchanged', () => {
     const store = open(); seed(store);
     expect(() => store.finish({ taskId: 'missing', bookKey: 'missing', segmentId: 0, understanding: '' })).toThrow();

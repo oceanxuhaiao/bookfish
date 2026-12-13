@@ -6,6 +6,7 @@ import { mkdirSync, openSync, closeSync, writeSync, fsyncSync, unlinkSync, exist
 import { join } from 'node:path';
 import { MAX_BOOK_BYTES, requiredText } from './books.ts';
 import type { Library } from './library.ts';
+import type { Diagnostics } from './diagnostics/trace.ts';
 const CHUNK=256*1024,TTL=15*60000,MAX_BACKUP=1024*1024*1024;
 interface Transfer {id:string;file:string;size:number;offset:number;expires:number;kind:'book'|'backup'|'download';filename?:string;title?:string;author?:unknown;autoMetadata?:boolean;last?:{offset:number;base64:string}}
 /** Bounded per-World transfer, with contiguous offsets and retry-safe last chunks. */
@@ -17,7 +18,7 @@ export class BookTransfers {
   private cleanStale(){mkdirSync(this.dir,{recursive:true});for(const name of readdirSync(this.dir)){if(/^[a-f0-9-]{36}\.(part|backup)$/.test(name)&&name!==this.active?.id+'.part'&&name!==this.active?.id+'.backup')unlinkSync(join(this.dir,name));}}
   private arm(){if(this.timer)clearTimeout(this.timer);this.timer=setTimeout(()=>this.close(),TTL);this.timer.unref?.();}
   private readonly dir:string;
-  constructor(private lib:Library,private now:()=>number=Date.now){this.dir=join(lib.dir,'transfers');this.batches=new ImportBatches(lib,this.dir,{now});}
+  constructor(private lib:Library,private now:()=>number=Date.now,diagnostics?:Diagnostics){this.dir=join(lib.dir,'transfers');this.batches=new ImportBatches(lib,this.dir,{now,diagnostics});}
   close(){if(this.job?.status.state==='processing'){void this.job.cancel();return;}if(this.timer)clearTimeout(this.timer);this.timer=undefined;const a=this.active;this.active=undefined;if(a&&existsSync(a.file))unlinkSync(a.file);}
   recover(){
     if(this.job?.status.state==='processing')throw Error('Import is running');
