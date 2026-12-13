@@ -3,7 +3,10 @@ import { join } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { WriterLock } from './writer-lock.ts';
 import { HistoryStore, historyFork, historySelect, historyFind, historyPage, historyCount, isHistory, plainHistory, type HistoryRef, type HistoryFilter } from './history.ts';
-import { browseItem, browseWindow, footprintMatches, parseBrowseQuery, parseNewQuery, parseProbeQuery, type BrowseOrder, type BrowseQuery, type BrowsePage, type BrowseBooks, type BrowseProbe, type BrowseNew } from './journal-browse.ts';
+import { browseItem, footprintMatches, parseNewQuery, parseProbeQuery, type BrowseBookRef, type BrowseOrder, type BrowsePage, type BrowseBooks, type BrowseProbe, type BrowseNew } from './journal-browse.ts';
+import { browseFootprint } from './features/journal/queries.ts';
+import type { FootprintHistoryPort } from './features/journal/ports.ts';
+import type { Diagnostics } from './diagnostics/trace.ts';
 import { BookStorage, type ArchiveHooks } from './book-storage.ts';import { isPagedBook, chapterSpan, chapterEndIds, remoteLayout, readerChapters } from './paged-book.ts';
 import { buildBook, MAX_BOOK_BYTES, digest, requiredText, type Book } from './books.ts';
 import { BestEffortRejected, prepareFileBestEffort } from './stream-import.ts';
@@ -203,6 +206,8 @@ export interface LibraryOptions {
   /** Opt-in story memory sidecar; default off and independent of the main schema. */
   storyMemoryEnabled?: boolean;
   now?: () => number;
+  /** Optional diagnostics receiver for query-only paths (footprint pilot). */
+  diagnostics?: Diagnostics;
   /** Tests may inject a failing disk commit; live instances always use atomicWrite. */
   write?: (file: string, state: LibraryState) => void;
   beforeMetadataCommit?:()=>void;
@@ -1784,61 +1789,25 @@ export class Library {
   /** Read-only cross-book footprint browser: same visible fields as journal().items, plus book metadata. */
   journalBrowse(input: unknown): BrowsePage {
     this.ensureOpen();
-    const query = parseBrowseQuery(input);
-    this.requireBookScope(query.bookKey);
-    const filter: HistoryFilter = query.bookKey ? { bookKey: query.bookKey } : {};
-    const terms = query.terms;
-    const total = this.countEpisodes(filter, terms);
-    const extremes = this.episodeExtremes(filter, terms);
-    const window = this.browseWindowFor(query, filter, terms);
-    const fetched = this.selectEpisodes(window.filter, window.queryOrder, query.limit + 1, terms);
-    let page = fetched.slice(0, query.limit);
-    // The SQL direction follows the cursor edge; the display direction follows the user's order.
-    if (window.queryOrder !== query.order) page = [...page].reverse();
-    const first = page[0], last = page[page.length - 1];
-    let start = 0, end = 0;
-    if (page.length) {
-      start = 1 + (query.order === 'desc'
-        ? this.countEpisodes({ ...filter, after: first!.sequence }, terms)
-        : this.countEpisodes({ ...filter, before: first!.sequence }, terms));
-      end = start + page.length - 1;
-    }
-    const entries = new Map(this.state.books.map((entry) => [entry.book.key, entry]));
+    return browseFootprint(input, this.footprintPort(), this.options.diagnostics);
+  }
+  /** Read-only adapter from Library state to the footprint query port. */
+  private footprintPort(): FootprintHistoryPort {
     return {
-      scope: { bookKey: query.bookKey }, order: query.order, limit: query.limit, query: terms, total,
-      position: { start, end },
-      page: { count: page.length, firstSequence: first?.sequence ?? null, lastSequence: last?.sequence ?? null },
-      headSequence: extremes.head, tailSequence: extremes.tail,
-      hasPrev: start > 1, hasNext: page.length > 0 && end < total,
-      prevCursor: page.length ? { edge: query.order === 'desc' ? 'after' : 'before', sequence: first!.sequence } : null,
-      nextCursor: page.length ? { edge: query.order === 'desc' ? 'before' : 'after', sequence: last!.sequence } : null,
-      items: page.map((episode) => browseItem(episode, this.entryForEpisode(episode.bookKey, entries))),
+      book: (bookKey) => {
+        const entry = this.state.books.find(e => e.book.key === bookKey);
+        return entry ? this.browseBookRef(entry) : undefined;
+      },
+      count: (filter, terms) => this.countEpisodes(filter, terms),
+      extremes: (filter, terms) => this.episodeExtremes(filter, terms),
+      page: (filter, order, limit, terms) => this.selectEpisodes(filter, order, limit, terms),
     };
   }
-  /**
-   * Page window for one request. An anchor means "the page that contains this record", aligned to
-   * the page-size grid: its rank is counted, the offset inside its page is filled from the nearest
-   * neighbours, and the query starts at that page's first record. Restoring a saved page anchor
-   * (which is always a page's first record) therefore lands on the same page, while "back to latest"
-   * in ascending order returns the real last page instead of a one-record tail.
-   */
-  private browseWindowFor(query: BrowseQuery, filter: HistoryFilter, terms: readonly string[]): { filter: HistoryFilter; queryOrder: BrowseOrder } {
-    if (query.cursor || query.anchor === null) return browseWindow(query);
-    const anchor = query.anchor;
-    const rank = 1 + (query.order === 'desc'
-      ? this.countEpisodes({ ...filter, after: anchor }, terms)
-      : this.countEpisodes({ ...filter, before: anchor }, terms));
-    const offset = (rank - 1) % query.limit;
-    let start = anchor;
-    if (offset > 0) {
-      const neighbours = query.order === 'desc'
-        ? this.selectEpisodes({ ...filter, after: anchor }, 'asc', offset, terms)
-        : this.selectEpisodes({ ...filter, before: anchor }, 'desc', offset, terms);
-      // A deleted anchor may sit near a boundary; fall back to the anchor-as-start window.
-      if (neighbours.length < offset) return browseWindow(query);
-      start = neighbours[neighbours.length - 1]!.sequence;
-    }
-    return { filter: { ...filter, ...(query.order === 'desc' ? { upTo: start } : { downTo: start }) }, queryOrder: query.order };
+  private browseBookRef(entry: BookEntry): BrowseBookRef {
+    return {
+      title: entry.book.title, author: entry.book.author, revision: entry.book.revision,
+      chapter: (segmentId) => entry.book.segments[segmentId]?.chapter,
+    };
   }
   /** One aggregate query for the book selector; never a per-book journal() loop. */
   journalBooks(): BrowseBooks {
@@ -1881,7 +1850,7 @@ export class Library {
     const entries = new Map(this.state.books.map((entry) => [entry.book.key, entry]));
     return {
       count, maxSequence: extremes.head,
-      items: rows.map((episode) => browseItem(episode, this.entryForEpisode(episode.bookKey, entries))),
+      items: rows.map((episode) => browseItem(episode, this.browseBookRef(this.entryForEpisode(episode.bookKey, entries)))),
       truncated: count > rows.length,
     };
   }

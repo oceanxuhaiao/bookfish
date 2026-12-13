@@ -1,5 +1,19 @@
-import type { ReadingEpisode } from './journal.ts';
-import type { BookEntry } from './library.ts';
+/**
+ * Structural projection of one footprint row. The browser query only needs
+ * these fields; keeping the shape local avoids importing Library/Journal state
+ * types and keeps runtime cycles out of the feature graph.
+ */
+export interface BrowseEpisode {
+  id: string; sequence: number; bookKey: string; recordedAt: string;
+  kind: 'reading' | 'reflection' | 'revision'; revises?: string;
+  content: {
+    trigger: string; interpretation: string; priorJudgment?: string | null; reason?: string | null;
+    mood: { label: string; intensity: number | null } | null;
+    evidence: Array<{ segmentId: number }>;
+    characters: Array<{ name: string; aliases: string[] }>;
+    questions: string[];
+  };
+}
 
 /** Page sizes the footprint browser offers. The server rejects anything else. */
 export const BROWSE_LIMITS = [5, 10, 20, 50] as const;
@@ -13,8 +27,8 @@ export interface BrowseQuery {
   cursor: BrowseCursor | null; anchor: number | null; terms: string[];
 }
 export interface BrowseItem {
-  id: string; sequence: number; recordedAt: string; kind: ReadingEpisode['kind']; revises: string | null;
-  trigger: string; interpretation: string; mood: ReadingEpisode['content']['mood'];
+  id: string; sequence: number; recordedAt: string; kind: BrowseEpisode['kind']; revises: string | null;
+  trigger: string; interpretation: string; mood: BrowseEpisode['content']['mood'];
   chapters: string[]; segmentIds: number[];
   bookKey: string; bookTitle: string; bookAuthor: string; bookRevision: string;
 }
@@ -83,7 +97,7 @@ export function queryTerms(value: unknown): string[] {
   return terms;
 }
 /** The author-visible footprint text that the keyword filter searches. Evidence quotes are excluded. */
-export function footprintText(episode: ReadingEpisode): string {
+export function footprintText(episode: BrowseEpisode): string {
   const content = episode.content;
   return [
     content.trigger, content.interpretation, content.priorJudgment ?? '', content.reason ?? '',
@@ -91,7 +105,7 @@ export function footprintText(episode: ReadingEpisode): string {
     ...content.questions,
   ].join('\n');
 }
-export function footprintMatches(episode: ReadingEpisode, terms: readonly string[]): boolean {
+export function footprintMatches(episode: BrowseEpisode, terms: readonly string[]): boolean {
   if (!terms.length) return true;
   const haystack = footprintText(episode).normalize('NFKC').toLocaleLowerCase('en-US');
   return terms.every((term) => haystack.includes(term.toLocaleLowerCase('en-US')));
@@ -133,20 +147,26 @@ export function browseWindow(query: BrowseQuery): {
   return { filter, queryOrder: query.order };
 }
 
-export function browseItem(episode: ReadingEpisode, entry: BookEntry): BrowseItem {
+/** Minimal projection a footprint item needs; a Library entry adapts to this without exposing itself. */
+export interface BrowseBookRef {
+  title: string; author: string; revision: string;
+  chapter(segmentId: number): string | undefined;
+}
+
+export function browseItem(episode: BrowseEpisode, book: BrowseBookRef): BrowseItem {
   const chapters: string[] = [];
   const segmentIds: number[] = [];
   for (const evidence of episode.content.evidence) {
-    const segment = entry.book.segments[evidence.segmentId];
-    if (!segment) continue;
-    if (!chapters.includes(segment.chapter)) chapters.push(segment.chapter);
+    const chapter = book.chapter(evidence.segmentId);
+    if (chapter === undefined) continue;
+    if (!chapters.includes(chapter)) chapters.push(chapter);
     if (!segmentIds.includes(evidence.segmentId)) segmentIds.push(evidence.segmentId);
   }
   return {
     id: episode.id, sequence: episode.sequence, recordedAt: episode.recordedAt, kind: episode.kind,
     revises: episode.revises ?? null, trigger: episode.content.trigger, interpretation: episode.content.interpretation,
     mood: episode.content.mood, chapters, segmentIds,
-    bookKey: episode.bookKey, bookTitle: entry.book.title, bookAuthor: entry.book.author, bookRevision: entry.book.revision,
+    bookKey: episode.bookKey, bookTitle: book.title, bookAuthor: book.author, bookRevision: book.revision,
   };
 }
 
