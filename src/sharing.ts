@@ -5,6 +5,7 @@ import type { EventEnvelope, RunPhase, WorldHost } from 'cortico/core/types.ts';
 import { digest, requiredText } from './books.ts';
 import type { Library } from './library.ts';
 import { sharingLimits, type BookfishConfigSection } from './config.ts';
+import { claimInstruction, quietAt, sharingGate, shareOpportunityPrompt } from './features/sharing/rules.ts';
 
 type State = 'candidate' | 'reserved' | 'accepted' | 'unknown' | 'unavailable' | 'dropped';
 interface Share { id: string; episodeId: string; bookKey: string; text: string; createdAt: number; expiresAt: number; state: State;
@@ -26,13 +27,7 @@ export class ReadingSharing {
   private readonly file: string;
   constructor(private lib: Library, private cfg: BookfishConfigSection, private timezone: string, private now = Date.now) { this.file = join(lib.dir, 'sharing.json'); }
   private day() { return new Intl.DateTimeFormat('en-CA', { timeZone: this.timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(this.now()); }
-  private quiet() {
-    const limits = sharingLimits(this.cfg);
-    if (!limits.quiet) return false;
-    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: this.timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(this.now());
-    const minute = Number(parts.find(p => p.type === 'hour')!.value) * 60 + Number(parts.find(p => p.type === 'minute')!.value);
-    return limits.startMinute === limits.endMinute || (limits.startMinute < limits.endMinute ? minute >= limits.startMinute && minute < limits.endMinute : minute >= limits.startMinute || minute < limits.endMinute);
-  }
+  private quiet() { return quietAt(this.now(), this.timezone, sharingLimits(this.cfg)); }
   private save(next: Ledger) {
     const serialized = JSON.stringify(next);
     if (Buffer.byteLength(serialized) > 3 * 1024 * 1024) throw new Error('Sharing ledger full; clear share history without resetting the budget');
@@ -94,13 +89,19 @@ export class ReadingSharing {
     });
   }
   private gate() {
-    if (!this.host) return 'stopped'; if (!this.cfg.automaticSharing) return 'disabled'; if (this.quiet()) return 'quiet_hours';
-    const status = this.lib.status(); if (status.paused) return 'paused';
-    const candidate = this.ledger.items.find(i => i.state === 'candidate'); if (!candidate) return 'no_candidate';
-    if (!this.fits(candidate.text)) return 'text_limit';
-    if (candidate.bookKey !== status.current?.key) return 'different_book';
-    if (this.ledger.lastAttempt && this.now() < this.ledger.lastAttempt + sharingLimits(this.cfg).cooldownMs) return 'cooldown';
-    return null;
+    const status = this.lib.status();
+    const candidate = this.ledger.items.find(i => i.state === 'candidate');
+    return sharingGate({
+      mounted: !!this.host,
+      enabled: !!this.cfg.automaticSharing,
+      quiet: this.quiet(),
+      paused: status.paused,
+      candidate: candidate ? { bookKey: candidate.bookKey, textFits: this.fits(candidate.text) } : null,
+      currentBookKey: status.current?.key ?? null,
+      lastAttempt: this.ledger.lastAttempt,
+      now: this.now(),
+      cooldownMs: sharingLimits(this.cfg).cooldownMs,
+    });
   }
   onRunPhase(phase: RunPhase) { if (phase.state === 'idle' && this.phase !== 'idle') this.idleSince = this.now(); this.phase = phase.state; }
   onEventsSettled(events: readonly EventEnvelope[], outcome: 'delivered' | 'discarded') {
@@ -127,7 +128,7 @@ export class ReadingSharing {
       const queued = { id: item.id, delivered: false, deadline: this.now() + 60000, generation: this.lib.generation() }; this.queued = queued;
       this.host.pushDeferred({ type: 'bookfish.share_opportunity', origin: 'internal', senderKey: 'bookfish', meta: { shareId: item.id }, render: () => {
         if (this.queued !== queued || this.now() >= queued.deadline || this.lib.generation() !== queued.generation || this.gate()) return null;
-        return `Optional reading share opportunity shareId=${item.id}. User conversation takes priority. Call bookfish_claim_share and WAIT for its success before any desktop output. If granted, use the exact returned text once with pet_say, then bookfish_share(action="report") with the actual receipt/outcome. If unavailable, report unavailable; never fall back to voice, console or another channel. Do not read ahead or write feelings. The event contains no book text. You may instead bookfish_share(action="drop"). Do not output during quiet hours or after the permit expires.`;
+        return shareOpportunityPrompt(item.id);
       } }, { trigger: 'flush' }); this.reason = 'awaiting_model'; this.error = null;
     } catch (error) { this.error = String(error).slice(0, 500); this.reason = 'error'; }
   }
@@ -138,7 +139,7 @@ export class ReadingSharing {
     const claimId = randomUUID();
     this.change(d => { const i = d.items.find(i => i.id === id)!; i.state = 'reserved'; i.claimId = claimId; i.claimedAt = this.now(); i.note = 'One attempt reserved; output not yet known'; d.attempts++; d.lastAttempt = this.now(); });
     return { shareId: id, claimId, text: item.text, outputTool: 'pet_say', expiresAt: Math.min(q.deadline, item.expiresAt, this.now() + 15000),
-      instruction: 'Only use this exact text once with pet_say before expiresAt and while settings still permit sharing. Report the actual receipt. No tool available means unavailable; never use another channel.', displayConfirmed: false };
+      instruction: claimInstruction(), displayConfirmed: false };
   }
   report(args: Record<string, unknown>) {
     const id = requiredText(args.shareId, 'shareId', 80), claimId = requiredText(args.claimId, 'claimId', 80);
