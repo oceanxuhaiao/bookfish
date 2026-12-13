@@ -1,4 +1,7 @@
 import type { Library } from './library.ts';
+import { planGates, resultAfterHandoff, resultAfterStart, type PlanAdvanceResult } from './features/plans/rules.ts';
+
+export type { PlanAdvanceResult } from './features/plans/rules.ts';
 
 export interface PlanSchedulerView {
   routine: unknown;
@@ -21,10 +24,6 @@ export interface PlanSchedulerView {
  * Every gate that used to protect the pet's own queue is re-checked here,
  * because a switched book must never look like a finished one.
  */
-export type PlanAdvanceResult =
-  | { advanced: true; from: string | null; to: string; itemId: string }
-  | { advanced: false; reason: string };
-
 export class PlanCoordinator {
   private readonly now: () => number;
   constructor(private readonly library: Library, now: () => number = Date.now) {
@@ -46,28 +45,26 @@ export class PlanCoordinator {
     if (status.pending) return { advanced: false, reason: 'pending_text' };
     const plan = library.plan();
     // Everything that can block *switching* — never the bookkeeping below.
-    const blocked = status.paused ? 'paused'
-      : scheduler.routine ? 'routine'
-        : scheduler.restUntil && scheduler.restUntil > this.now() ? 'resting'
-          : current && current.complete && library.hasPendingReviewJob(current.key) ? 'review_pending'
-            : null;
-    const allowSwitch = blocked === null && plan.enabled;
+    const gates = planGates({
+      paused: status.paused,
+      routine: !!scheduler.routine,
+      restUntil: scheduler.restUntil ?? null,
+      now: this.now(),
+      currentComplete: !!current?.complete,
+      hasPendingReview: !!current?.complete && library.hasPendingReviewJob(current.key),
+      planEnabled: plan.enabled,
+    });
 
     if (current?.complete) {
       // Archive first, switch only when every gate is open. A repeated completion
       // callback finds nothing left to archive and is therefore a no-op.
-      const handoff = library.completeCurrentPlanned(current.key, { switch: allowSwitch });
-      if (handoff.to && handoff.itemId) return { advanced: true, from: current.key, to: handoff.to, itemId: handoff.itemId };
-      if (blocked) return { advanced: false, reason: blocked };
-      if (!plan.enabled) return { advanced: false, reason: 'plan_disabled' };
-      return { advanced: false, reason: handoff.deferred ? 'deferred' : 'plan_exhausted' };
+      const handoff = library.completeCurrentPlanned(current.key, { switch: gates.allowSwitch });
+      return resultAfterHandoff({ from: current.key, blocked: gates.blocked, planEnabled: plan.enabled, handoff });
     }
 
-    if (blocked) return { advanced: false, reason: blocked };
+    if (gates.blocked) return { advanced: false, reason: gates.blocked };
     if (!plan.enabled) return { advanced: false, reason: 'plan_disabled' };
     // Nothing is being read: following the plan starts the first readable entry.
-    const start = library.startPlanned();
-    if (start.to && start.itemId) return { advanced: true, from: null, to: start.to, itemId: start.itemId };
-    return { advanced: false, reason: start.deferred ? 'deferred' : 'plan_empty' };
+    return resultAfterStart(library.startPlanned());
   }
 }

@@ -4,7 +4,8 @@ import { randomUUID } from 'node:crypto';
 import type { EventEnvelope, RunPhase, WorldHost } from 'cortico/core/types.ts';
 import { readingLimits, type BookfishConfigSection } from './config.ts';
 import type { Library } from './library.ts';
-import {readingRoutine} from './routine.ts';
+import { readingRoutine } from './routine.ts';
+import { planHandoffReady } from './features/plans/rules.ts';
 
 const LEASE = 10 * 60 * 1000;
 interface Ledger { schema: 1; day: string; tasks: number; chars: number; reservations: Record<string, number>; restUntil: number }
@@ -262,9 +263,11 @@ export class ReadingScheduler {
       if (lib.paused) { this.reason = 'paused'; return; }
       // Queue hand-off is only allowed at a real idle reading opportunity, never as a background
       // book switch while chatting, resting, paused or writing a review.
-      if ((!lib.current || lib.current.complete) && !this.goal().reached && this.phase === 'idle' &&
-        this.now() - this.idleSince >= 30000 && !this.active && !this.cognitionRunning && this.restUntil() <= this.now() &&
-        this.hooks?.autoAdvance?.()) {
+      if (planHandoffReady({
+        hasNoCurrentBook: !lib.current, currentComplete: !!lib.current?.complete, goalReached: this.goal().reached,
+        phase: this.phase, idleSince: this.idleSince, now: this.now(), hasActiveOpportunity: !!this.active,
+        cognitionRunning: this.cognitionRunning, restUntil: this.restUntil(),
+      }) && this.hooks?.autoAdvance?.()) {
         this.changed(); this.reason = 'waiting'; return;
       }
       if (!lib.current) { this.reason = 'no_book'; return; }

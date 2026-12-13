@@ -10,6 +10,7 @@ import type { Diagnostics } from './diagnostics/trace.ts';
 import { atomicWriteJson, MAX_STATE_BYTES } from './storage/atomic-write.ts';
 import { commitLibraryState, createLibraryDraft, finalizeTransactionResult } from './storage/library-transaction.ts';
 import { planSelection, readingGate } from './features/reading/rules.ts';
+import { nextReadableItem } from './features/plans/rules.ts';
 import { BookStorage, type ArchiveHooks } from './book-storage.ts';import { isPagedBook, chapterSpan, chapterEndIds, remoteLayout, readerChapters } from './paged-book.ts';
 import { buildBook, MAX_BOOK_BYTES, digest, requiredText, type Book } from './books.ts';
 import { BestEffortRejected, prepareFileBestEffort } from './stream-import.ts';
@@ -1007,20 +1008,8 @@ export class Library {
    * anything readable.
    */
   private nextReadable(draft: { plan: ReadingPlan; books: BookEntry[] }, options: { exclude?: string | null; deferralStops?: boolean } = {}): { item?: PlanItem; deferred: boolean } {
-    const views = new Map(draft.books.map((entry) => [entry.book.key, this.view(entry)]));
-    const now = this.now();
-    for (const item of draft.plan.items) {
-      if (item.bookKey === options.exclude) continue;
-      const view = views.get(item.bookKey);
-      // A revision that left the shelf, or one already finished, can never be read.
-      if (!view || view.complete) continue;
-      if (item.notBefore !== undefined && item.notBefore > now) {
-        if (options.deferralStops) return { deferred: true };
-        continue;
-      }
-      return { item, deferred: false };
-    }
-    return { deferred: false };
+    const books = new Map(draft.books.map((entry) => [entry.book.key, { complete: this.view(entry).complete }]));
+    return nextReadableItem(draft.plan, books, this.now(), options);
   }
   /**
    * End the plan entry of a genuinely finished book and, when allowed, hand off.
