@@ -1054,6 +1054,13 @@
   ],
   "events": [
     {
+      "type": "bookfish.integrity_review",
+      "description": {
+        "zh": "导入内容存在疑点时，请求复核待审条目。",
+        "en": "Requests review of flagged content in an import."
+      }
+    },
+    {
       "type": "bookfish.discussion",
       "description": {
         "zh": "用户从已读感想发起讨论，要求桌宠用多条短句回答并把说出的内容同步到扩展页；不授权读后文。",

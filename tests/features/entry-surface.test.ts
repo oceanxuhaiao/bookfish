@@ -14,6 +14,7 @@ const TOOLS = [
   'bookfish_review', 'bookfish_discussion', 'bookfish_help',
 ];
 const EVENTS = [
+  'bookfish.integrity_review',
   'bookfish.discussion', 'bookfish.review_opportunity', 'bookfish.sharing_probe', 'bookfish.share_opportunity',
   'bookfish.scheduler_probe', 'bookfish.reading_opportunity', 'bookfish.started', 'bookfish.serial_updated',
   'bookfish.selection_opportunity', 'bookfish.acquisition_changed',

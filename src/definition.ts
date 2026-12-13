@@ -25,6 +25,7 @@ export const BOOKFISH: WorldDefinition<BookfishConfigSection> = {
       bookfish_help: { zh: '按主题读取详细协议（阅读、手账、检索、分享、书评、选书、讨论、故事记忆）；核心规则始终优先。', en: 'Reads the on-demand protocol for one topic (reading, journal, retrieval, sharing, review, selection, discussion, story); the core rules always win.' },
     }),
     events: [
+      { type: 'bookfish.integrity_review', description: { zh: '导入内容存在疑点时，请求复核待审条目。', en: 'Requests review of flagged content in an import.' } },
       { type: 'bookfish.discussion', description: { zh: '用户从已读感想发起讨论，要求桌宠用多条短句回答并把说出的内容同步到扩展页；不授权读后文。', en: 'A user discussion linked to a confirmed episode, answered on the desktop in short bubbles and mirrored in the panel; it does not authorize reading ahead.' } },
       { type: 'bookfish.review_opportunity', description: { zh: '全书完成后或用户请求时提供一次读后感任务，不直接输出。', en: 'Offers one review job after completion or a user request; no direct output.' } },
       { type: 'bookfish.sharing_probe', description: { zh: '主动分享开启后等待空闲观测，不请求输出。', en: 'Waits for idle observation after sharing is enabled; requests no output.' } },
