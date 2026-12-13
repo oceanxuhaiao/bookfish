@@ -26,6 +26,9 @@ export interface CommitRef {
 export type ForkRows = <T>(rows: T[]) => T[];
 export type PlainValue = <T>(value: T) => T;
 
+/** Phase reported by the transaction itself; callers must not infer it from error text. */
+export type CommitPhase = 'metadata_written' | 'state_published';
+
 export interface TransactionBookEntry {
   book: unknown;
   frontier: number;
@@ -47,6 +50,8 @@ export interface CommitPorts<S extends TransactionState> {
   prepareHistory(draft: S): CommitRef;
   beforeMetadataCommit?(): void;
   writeMetadata(draft: S, ref: CommitRef): void;
+  /** Called by the transaction after the atomic metadata write commits. */
+  onPhase?(phase: CommitPhase): void;
   /** Publish the new history reference immediately after the metadata write. */
   publishReference?(ref: CommitRef): void;
   bindHistory(draft: S, ref: CommitRef): S;
@@ -91,11 +96,13 @@ export function commitLibraryState<S extends TransactionState>(draft: S, ports: 
   const ref = ports.prepareHistory(draft);
   ports.beforeMetadataCommit?.();
   ports.writeMetadata(draft, ref);
+  ports.onPhase?.('metadata_written');
   // The metadata already points at `ref`. Publish the reference and bound state
   // before cleanup so a throwing committed() cannot roll memory back.
   ports.publishReference?.(ref);
   const state = ports.bindHistory(draft, ref);
   ports.publishState?.(state);
+  ports.onPhase?.('state_published');
   ports.commitHistory(ref);
   return { state, historyRef: ref, customWrite: false };
 }

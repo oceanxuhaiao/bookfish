@@ -100,7 +100,7 @@ describe('A4 footprint query without opening a library', () => {
     const events = diagnostics.snapshot();
     expect(events.map(event => [event.operation, event.module, event.step, event.outcome, event.code, event.commitState])).toEqual([
       ['journal.browse', 'journal', 'validate', 'ok', undefined, undefined],
-      ['journal.browse', 'journal', 'history.count', 'failed', 'history_unavailable', 'before'],
+      ['journal.browse', 'journal', 'history.count', 'failed', 'history_unavailable', undefined],
     ]);
   });
 
@@ -111,6 +111,7 @@ describe('A4 footprint query without opening a library', () => {
     const events = diagnostics.snapshot();
     expect(events.map(event => event.step)).toEqual(['validate', 'history.count', 'history.page', 'project', 'browse']);
     expect(events.every(event => event.traceId === events[0]!.traceId)).toBe(true);
-    expect(events.at(-1)).toMatchObject({ outcome: 'ok', commitState: 'after' });
+    expect(events.at(-1)).toMatchObject({ outcome: 'ok' });
+    expect(events.at(-1)!.commitState).toBeUndefined();
   });
 });

@@ -161,7 +161,7 @@ describe('B1 library commit failure and reopen', () => {
     expect(reopened.status().paused).toBe(true);
   });
 
-  it('keeps the new history reference when binding fails after the metadata write', () => {
+  it('recovers the committed state after binding fails and never writes from the stale snapshot', () => {
     const store = open();
     firstTask(store);
     const intr = internals(store);
@@ -174,7 +174,67 @@ describe('B1 library commit failure and reopen', () => {
       intr.history.bind = original;
     }
     expect(intr.historyRef!.version).toBeGreaterThan(before);
-    expect(intr.state.paused).toBe(false);
+    // Metadata committed; the committed state is re-read instead of keeping paused=false.
+    expect(intr.state.paused).toBe(true);
+    store.setPlanEnabled(false);
+    store.close();
+    const reopened = open();
+    expect(reopened.status().paused).toBe(true);
+    expect(reopened.planView().enabled).toBe(false);
+  });
+
+  it('reopens directly after a bind failure without requiring another write', () => {
+    const store = open();
+    firstTask(store);
+    const intr = internals(store);
+    const original = intr.history.bind;
+    intr.history.bind = () => { throw new Error('injected bind failure'); };
+    try {
+      expect(() => store.setPaused(true)).toThrow('injected bind failure');
+    } finally {
+      intr.history.bind = original;
+    }
+    store.close();
+    const reopened = open();
+    expect(reopened.status().paused).toBe(true);
+  });
+
+  it('recovers reading frontier and history after a bind failure during finish', () => {
+    const store = open();
+    const { book, task } = firstTask(store);
+    const intr = internals(store);
+    const original = intr.history.bind;
+    intr.history.bind = () => { throw new Error('injected bind failure'); };
+    try {
+      expect(() => store.finish({ taskId: task.taskId, bookKey: task.bookKey, segmentId: task.segmentId, understanding: '绑定失败。' })).toThrow('injected bind failure');
+    } finally {
+      intr.history.bind = original;
+    }
+    expect(store.status().current!.confirmedSegments).toBe(1);
+    expect(store.timeline(book.key).items).toHaveLength(1);
+    expect(store.status().pending).toBeNull();
+    store.setPlanEnabled(false);
+    store.close();
+    const reopened = open();
+    expect(reopened.list().find(row => row.key === book.key)!.confirmedSegments).toBe(1);
+    expect(reopened.timeline(book.key).items).toHaveLength(1);
+    expect(reopened.planView().enabled).toBe(false);
+  });
+
+  it('blocks stale writes when the committed state cannot be re-read after a bind failure', () => {
+    const store = open();
+    firstTask(store);
+    const intr = internals(store);
+    const original = intr.history.bind;
+    intr.history.bind = () => { throw new Error('injected bind failure'); };
+    const hydrate = vi.spyOn(BookStorage.prototype, 'hydrate').mockImplementationOnce(() => { throw new Error('cannot hydrate committed state'); });
+    try {
+      expect(() => store.setPaused(true)).toThrow('injected bind failure');
+    } finally {
+      intr.history.bind = original;
+      hydrate.mockRestore();
+    }
+    expect(() => store.setPlanEnabled(false)).toThrow(/元数据已提交但内存状态未能恢复|写入已暂停/);
     store.close();
     const reopened = open();
     expect(reopened.status().paused).toBe(true);

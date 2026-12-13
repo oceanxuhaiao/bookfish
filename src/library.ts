@@ -6,7 +6,7 @@ import { HistoryStore, historyFork, historySelect, historyFind, historyPage, his
 import { browseItem, footprintMatches, parseNewQuery, parseProbeQuery, type BrowseBookRef, type BrowseOrder, type BrowsePage, type BrowseBooks, type BrowseProbe, type BrowseNew } from './journal-browse.ts';
 import { browseFootprint } from './features/journal/queries.ts';
 import type { FootprintHistoryPort } from './features/journal/ports.ts';
-import { diagnosticCode, type Diagnostics } from './diagnostics/trace.ts';
+import { diagnosticCode, type CommitState, type Diagnostics } from './diagnostics/trace.ts';
 import { atomicWriteJson, MAX_STATE_BYTES } from './storage/atomic-write.ts';
 import { commitLibraryState, createLibraryDraft, finalizeTransactionResult } from './storage/library-transaction.ts';
 import { planSelection, readingGate } from './features/reading/rules.ts';
@@ -230,6 +230,10 @@ export class Library {
   private story?:StoryStore;
   private storyError:string|null=null;
   private archiving=false;
+  /** Set when metadata committed but the bound state could not be recovered. */
+  private writeBlocked: string | null = null;
+  /** Last transaction phase reported by the commit layer for diagnostics. */
+  private lastCommitState: CommitState = 'before';
   private readonly storyCleanupFile:string;
   private readonly restoreMarker:string;
   private historyRef?:HistoryRef;
@@ -272,6 +276,8 @@ export class Library {
       }
       this.recoverTemporary();
       this.opened = true;
+      this.writeBlocked = null;
+      this.lastCommitState = 'before';
       this.change((draft) => this.syncPlan(draft));
       if (existsSync(this.restoreMarker)) {
         this.bookStorage.collect(this.state);
@@ -301,6 +307,7 @@ export class Library {
     // A failed business close may still own a connection: keep the writer fence for retry.
     if (errors.length) throw new AggregateError(errors, 'Bookfish 书库资源关闭失败，写锁仍保留；请重试关闭或退出当前实例');
     this.state = empty(); this.storyError=null;this.historyRef=undefined;this.goalCache=undefined;this.characterCache.clear();
+    this.writeBlocked = null; this.lastCommitState = 'before';
     this.writerLock.release();
   }
   storageStats(){return {...this.bookStorage.cache.stats(),history:this.history.stats(),textStore:this.textStoreStatus()};}
@@ -309,27 +316,67 @@ export class Library {
   private change<T>(action: (draft: LibraryState) => T): T {
     this.ensureOpen();
     if (this.archiving) throw new Error('Library is being archived; no writes are allowed');
+    if (this.writeBlocked) throw new Error('书库元数据已提交但内存状态未能恢复；写入已暂停，请关闭并重新打开书库后再试');
+    this.lastCommitState = 'before';
     const draft = createLibraryDraft(this.state, historyFork);
     const result = action(draft);
-    const committed = commitLibraryState(draft, {
-      file: this.file,
-      ...(this.options.write ? { write: this.options.write } : {}),
-      prepareHistory: value => this.history.prepare(value, this.historyRef),
-      ...(this.options.beforeMetadataCommit ? { beforeMetadataCommit: this.options.beforeMetadataCommit } : {}),
-      writeMetadata: (value, ref) => atomicWriteJson(this.file, {
-        ...this.bookStorage.prepare(value) as LibraryState, schema: 8, tasks: [], episodes: [], $history: ref,
-      } as unknown as LibraryState),
-      publishReference: ref => { this.historyRef = ref as HistoryRef; },
-      bindHistory: (value, ref) => this.history.bind(value, ref as HistoryRef),
-      publishState: state => { this.state = state; },
-      commitHistory: ref => this.history.committed(ref as HistoryRef),
-    });
-    if (committed.customWrite) this.state = committed.state;
-    // State is already committed when cleanup runs; a throw here must not look
-    // like a rollback, matching the previous in-memory/disk behavior.
-    if (!committed.customWrite) this.bookStorage.collect(draft);
-    this.goalCache = undefined;
-    return finalizeTransactionResult(result, plainHistory);
+    let metadataCommitted = false;
+    try {
+      const committed = commitLibraryState(draft, {
+        file: this.file,
+        ...(this.options.write ? { write: this.options.write } : {}),
+        prepareHistory: value => this.history.prepare(value, this.historyRef),
+        ...(this.options.beforeMetadataCommit ? { beforeMetadataCommit: this.options.beforeMetadataCommit } : {}),
+        writeMetadata: (value, ref) => atomicWriteJson(this.file, {
+          ...this.bookStorage.prepare(value) as LibraryState, schema: 8, tasks: [], episodes: [], $history: ref,
+        } as unknown as LibraryState),
+        onPhase: phase => { this.lastCommitState = phase === 'metadata_written' ? 'unknown' : 'after'; },
+        publishReference: ref => { metadataCommitted = true; this.historyRef = ref as HistoryRef; },
+        bindHistory: (value, ref) => this.history.bind(value, ref as HistoryRef),
+        publishState: state => { this.state = state; },
+        commitHistory: ref => this.history.committed(ref as HistoryRef),
+      });
+      if (committed.customWrite) this.state = committed.state;
+      this.lastCommitState = 'after';
+      // State is already committed when cleanup runs; a throw here must not look
+      // like a rollback, matching the previous in-memory/disk behavior.
+      if (!committed.customWrite) this.bookStorage.collect(draft);
+      this.goalCache = undefined;
+      return finalizeTransactionResult(result, plainHistory);
+    } catch (error) {
+      // A committed metadata write with a failed bind must never let the stale
+      // in-memory state enter another write transaction.
+      if (metadataCommitted && this.lastCommitState !== 'after') this.recoverCommittedState();
+      throw error;
+    }
+  }
+  private tracedChange<T>(operation: string, module: string, action: (draft: LibraryState) => T, step: string): T {
+    const trace = this.options.diagnostics?.begin(operation, module);
+    this.lastCommitState = 'before';
+    try {
+      const result = this.change(action);
+      trace?.ok(step, { commitState: 'after' });
+      return result;
+    } catch (error) {
+      trace?.fail(step, diagnosticCode(error, `${module}_failed`), { commitState: this.lastCommitState });
+      throw error;
+    }
+  }
+  /** Re-read the committed metadata/history after a bind failure; otherwise block writes. */
+  private recoverCommittedState(): void {
+    try {
+      if (!existsSync(this.file)) throw new Error('Committed metadata is missing');
+      const raw = JSON.parse(readFileSync(this.file, 'utf8')) as Record<string, unknown>;
+      const ref = raw.$history as HistoryRef | undefined;
+      if (!ref || !this.historyRef || ref.version !== this.historyRef.version || ref.sum !== this.historyRef.sum) throw new Error('Committed history reference mismatch');
+      this.state = validateState(this.history.hydrate(this.bookStorage.hydrate(raw) as LibraryState, ref));
+      this.historyRef = ref;
+      this.goalCache = undefined;
+      this.characterCache.clear();
+      this.writeBlocked = null;
+    } catch {
+      this.writeBlocked = 'committed-state-recovery-failed';
+    }
   }
   private invalidate(draft: LibraryState): void {
     draft.generation++;
@@ -760,14 +807,14 @@ export class Library {
       if(reusable && reusable.report.document.sha256===sha256 && reusable.report.rulesVersion===CONTENT_INTEGRITY_RULES_VERSION && stored && existsSync(stored) && fileHash(stored)===reusable.summary.reportSha256) {
         stage='cache';
         const report=JSON.parse(readFileSync(stored,'utf8')) as IntegrityReport;
-        if(report.document.sha256===sha256&&report.rulesVersion===CONTENT_INTEGRITY_RULES_VERSION){trace?.ok('cache',{commitState:'after'});return {report,summary:{...reusable.summary,...report.summary,reportId:reusable.summary.reportId},admission:assessAdmission({state:report.state,completeBookStatus:report.completeBookStatus})};}
+        if(report.document.sha256===sha256&&report.rulesVersion===CONTENT_INTEGRITY_RULES_VERSION){trace?.ok('cache');return {report,summary:{...reusable.summary,...report.summary,reportId:reusable.summary.reportId},admission:assessAdmission({state:report.state,completeBookStatus:report.completeBookStatus})};}
       }
       stage='integrity';
       const result=this.processor.processDirect({...options,file:decoded.canonicalFile,text:decoded.canonicalFile?undefined:decoded.text,sha256,bytes:statSync(file).size,encoding:decoded.encoding,replacements:decoded.replacements,truncatedTail:decoded.truncatedTail,source:options.source??{kind:'manual_import',id:'local_file',filename:String(metadata.filename)}});
-      trace?.ok('integrity',{commitState:'after'});
+      trace?.ok('integrity');
       return result;
     } catch(error) {
-      trace?.fail(stage,diagnosticCode(error,'import_failed'),{commitState:'before'});
+      trace?.fail(stage,diagnosticCode(error,'import_failed'));
       throw error;
     } finally { if(!options.decoded&&decoded?.canonicalFile&&existsSync(decoded.canonicalFile))unlinkSync(decoded.canonicalFile); }
   }
@@ -944,7 +991,7 @@ export class Library {
    */
   advancePlan(scheduler: PlanSchedulerView): PlanAdvanceResult {
     this.ensureOpen();
-    this.planCoordinator ??= new PlanCoordinator(this, this.now);
+    this.planCoordinator ??= new PlanCoordinator(this, this.now, this.options.diagnostics);
     return this.planCoordinator.attempt(scheduler);
   }
   /**
@@ -1364,9 +1411,12 @@ export class Library {
   }
   /** One linearized commit for a checked catalog plus an optional contiguous body prefix. */
   commitSerialSync(input: SerialSyncCommit) {
+    const trace = this.options.diagnostics?.begin('serial.commit', 'serial');
+    this.lastCommitState = 'before';
+    try {
     validateSerialCatalog(input.catalog);
     const now = this.now();
-    return this.change((draft) => {
+    const result = this.change((draft) => {
       const entry = draft.books.find(e => e.book.key === input.bookKey);
       if (!entry?.book.remote?.serial) throw new SourceError('invalid_content', 'Serial book is missing from the library');
       const old = entry.book, oldSerial = entry.serial ?? old.remote!.serial!;
@@ -1402,6 +1452,12 @@ export class Library {
       entry.serial = book.remote!.serial!;
       return { duplicate: false, receipt, book: this.view(entry) };
     });
+    trace?.ok('commit', { commitState: 'after' });
+    return result;
+    } catch (error) {
+      trace?.fail('commit', diagnosticCode(error, 'serial_failed'), { commitState: this.lastCommitState });
+      throw error;
+    }
   }
   failSerialCheck(bookKey: string, expectedSubscriptionRevision: number, expectedContentVersion: number, error: { code: string; message: string }, backoffUntil: number | null) {
     const now = this.now(), at = new Date(now).toISOString();
@@ -1531,7 +1587,7 @@ export class Library {
     try {
     if (!Number.isSafeInteger(count) || count < 1 || count > 4) throw new Error('Batch size must be 1–4 atomic segments');
     stage='select';
-    return this.change((draft) => {
+    const result = this.change((draft) => {
       if (draft.paused) throw new Error('Reading is paused');
       const entry = this.current(draft);
       const serial = serialOf(entry.book);
@@ -1571,8 +1627,10 @@ export class Library {
         segments: batch, batch: { count: batch.length, chars: batch.reduce((n, b) => n + (b.segment.end - b.segment.start), 0) },
         source: 'external-book-text' as const };
     });
+    trace?.ok('read', { commitState: 'after' });
+    return result;
     } catch (error) {
-      trace?.fail(stage, diagnosticCode(error, 'read_failed'), { commitState: 'before' });
+      trace?.fail(stage, diagnosticCode(error, 'read_failed'), { commitState: this.lastCommitState });
       throw error;
     }
   }
@@ -1607,7 +1665,7 @@ export class Library {
       trace?.ok('finish',{commitState:'after'});
       return result;
     } catch(error) {
-      trace?.fail('finish',diagnosticCode(error,'finish_failed'),{commitState:'before'});
+      trace?.fail('finish',diagnosticCode(error,'finish_failed'),{commitState:this.lastCommitState});
       throw error;
     }
   }
@@ -1665,12 +1723,13 @@ export class Library {
       }
     }
     const entry = this.current();
-    trace?.ok('finish_batch',{commitState:'after'});
+    if (stoppedAt) trace?.fail('finish_batch', diagnosticCode(new Error(stoppedAt.error), 'finish_batch_failed'), { commitState: this.lastCommitState });
+    else trace?.ok('finish_batch', { commitState: 'after' });
     return { duplicate: receipts.length === 0 && stoppedAt === undefined, receipts, confirmed: receipts.length,
       frontier: entry.frontier, confirmedChars: entry.frontier ? entry.book.segments[entry.frontier - 1].end : 0,
       ...(stoppedAt ? { stoppedAt } : {}) };
     } catch (error) {
-      trace?.fail('finish_batch', diagnosticCode(error, 'finish_batch_failed'), { commitState: 'before' });
+      trace?.fail('finish_batch', diagnosticCode(error, 'finish_batch_failed'), { commitState: this.lastCommitState });
       throw error;
     }
   }
@@ -2051,10 +2110,10 @@ export class Library {
       return { restoredBooks: draft.books.length };
     });
   }
-  beginReview(args: Record<string, unknown>) { return this.change(state => beginReview(state, args, this.now())); }
-  reviewMaterials(args: Record<string, unknown>) { return this.change(state => reviewMaterials(state, args, this.now())); }
-  finishReview(args: Record<string, unknown>) { return this.change(state => finishReview(state, args, this.now())); }
-  failReview(args: Record<string, unknown>) { return this.change(state => failReview(state, args)); }
+  beginReview(args: Record<string, unknown>) { return this.tracedChange('review.begin', 'reviews', state => beginReview(state, args, this.now()), 'begin'); }
+  reviewMaterials(args: Record<string, unknown>) { return this.tracedChange('review.materials', 'reviews', state => reviewMaterials(state, args, this.now()), 'materials'); }
+  finishReview(args: Record<string, unknown>) { return this.tracedChange('review.finish', 'reviews', state => finishReview(state, args, this.now()), 'finish'); }
+  failReview(args: Record<string, unknown>) { return this.tracedChange('review.fail', 'reviews', state => failReview(state, args), 'fail'); }
   reviews(bookKey: unknown = this.state.selected) {
     this.ensureOpen(); const book = this.state.books.find(e => e.book.key === bookKey);
     if (!book) throw new Error('Select an exact revision');

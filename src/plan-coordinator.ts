@@ -1,5 +1,7 @@
 import type { Library } from './library.ts';
 import { planGates, resultAfterHandoff, resultAfterStart, type PlanAdvanceResult } from './features/plans/rules.ts';
+import type { Diagnostics } from './diagnostics/trace.ts';
+import { diagnosticCode } from './diagnostics/trace.ts';
 
 export type { PlanAdvanceResult } from './features/plans/rules.ts';
 
@@ -26,7 +28,7 @@ export interface PlanSchedulerView {
  */
 export class PlanCoordinator {
   private readonly now: () => number;
-  constructor(private readonly library: Library, now: () => number = Date.now) {
+  constructor(private readonly library: Library, now: () => number = Date.now, private readonly diagnostics?: Diagnostics) {
     this.now = now;
   }
 
@@ -36,6 +38,18 @@ export class PlanCoordinator {
   }
 
   attempt(scheduler: PlanSchedulerView): PlanAdvanceResult {
+    const trace = this.diagnostics?.begin('plan.advance', 'plans');
+    try {
+      const result = this.decide(scheduler);
+      trace?.ok('advance');
+      return result;
+    } catch (error) {
+      trace?.fail('advance', diagnosticCode(error, 'plan_failed'));
+      throw error;
+    }
+  }
+
+  private decide(scheduler: PlanSchedulerView): PlanAdvanceResult {
     const library = this.library;
     const status = library.status();
     if (!status.mounted) return { advanced: false, reason: 'not_mounted' };

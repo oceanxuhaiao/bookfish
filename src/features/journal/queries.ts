@@ -79,7 +79,7 @@ export function browseFootprint(input: unknown, port: FootprintHistoryPort, diag
       return browseItem(episode, book);
     });
     trace?.ok('project');
-    trace?.ok('browse', { commitState: 'after' });
+    trace?.ok('browse');
 
     return {
       scope: { bookKey: query.bookKey }, order: query.order, limit: query.limit, query: terms, total,
@@ -93,7 +93,7 @@ export function browseFootprint(input: unknown, port: FootprintHistoryPort, diag
     };
   } catch (error) {
     // Record once at the failing stage, then preserve the original exception.
-    trace?.fail(stage, errorCode(error), { commitState: 'before' });
+    trace?.fail(stage, errorCode(error));
     throw error;
   }
 }

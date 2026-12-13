@@ -146,7 +146,7 @@ export class BookfishWorld implements World {
       shouldBlock: () => this.shouldBlockVoiceStart(),
       setReadingTurn: value => { this.voiceReadingTurn = value; },
     });
-    this.sharing = new ReadingSharing(this.library, opts.cfg, opts.timezone);
+    this.sharing = new ReadingSharing(this.library, opts.cfg, opts.timezone, Date.now, this.diagnostics);
     this.reviewFlow = new ReviewFlow(this.library, opts.cfg);
     this.serialSync = new SerialSync(this.library, { allowNetwork: () => opts.cfg.allowNetwork,
       onUpdated: info => { void this.host?.pushEvent({ type: 'bookfish.serial_updated', ts: nowIso(opts.timezone), source: this.id, origin: 'internal', senderKey: this.id,

@@ -225,10 +225,10 @@ export class VoiceCoordinator implements VoicePlaybackEngine {
       // the same as completing the authorized segment: a TTS failure, a player
       // failure or a chat interruption can still abort before the segment is
       // fully voiced. The authorization is consumed only in markVoiced().
-      trace?.ok('start', { commitState: 'after' });
+      trace?.ok('start');
       return this.status();
       } catch (error) {
-        trace?.fail('start', diagnosticCode(error, 'voice_start_failed'), { commitState: 'before' });
+        trace?.fail('start', diagnosticCode(error, 'voice_start_failed'));
         throw error;
       }
     });
@@ -315,9 +315,9 @@ export class VoiceCoordinator implements VoicePlaybackEngine {
       const trace = this.opts.diagnostics?.begin('voice.stop', 'voice');
       try {
         await this.stopNow(reason);
-        trace?.ok('stop', { commitState: 'after' });
+        trace?.ok('stop');
       } catch (error) {
-        trace?.fail('stop', diagnosticCode(error, 'voice_stop_failed'), { commitState: 'before' });
+        trace?.fail('stop', diagnosticCode(error, 'voice_stop_failed'));
         throw error;
       }
     });

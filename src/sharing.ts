@@ -6,6 +6,8 @@ import { digest, requiredText } from './books.ts';
 import type { Library } from './library.ts';
 import { sharingLimits, type BookfishConfigSection } from './config.ts';
 import { claimInstruction, quietAt, sharingGate, shareOpportunityPrompt } from './features/sharing/rules.ts';
+import type { Diagnostics } from './diagnostics/trace.ts';
+import { diagnosticCode } from './diagnostics/trace.ts';
 
 type State = 'candidate' | 'reserved' | 'accepted' | 'unknown' | 'unavailable' | 'dropped';
 interface Share { id: string; episodeId: string; bookKey: string; text: string; createdAt: number; expiresAt: number; state: State;
@@ -25,7 +27,7 @@ export class ReadingSharing {
   private reason = 'stopped';
   private ledger: Ledger = { schema: 1, day: '', attempts: 0, lastAttempt: 0, seen: [], items: [] };
   private readonly file: string;
-  constructor(private lib: Library, private cfg: BookfishConfigSection, private timezone: string, private now = Date.now) { this.file = join(lib.dir, 'sharing.json'); }
+  constructor(private lib: Library, private cfg: BookfishConfigSection, private timezone: string, private now = Date.now, private diagnostics?: Diagnostics) { this.file = join(lib.dir, 'sharing.json'); }
   private day() { return new Intl.DateTimeFormat('en-CA', { timeZone: this.timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(this.now()); }
   private quiet() { return quietAt(this.now(), this.timezone, sharingLimits(this.cfg)); }
   private save(next: Ledger) {
@@ -72,6 +74,8 @@ export class ReadingSharing {
   }
   private fits(text: string) { return text.split(/(?<=[。！？!?；;.\n])/u).every(sentence => Array.from(sentence.trim()).length <= sharingLimits(this.cfg).maxSentenceChars); }
   propose(args: Record<string, unknown>) {
+    const trace = this.diagnostics?.begin('sharing.propose', 'sharing');
+    try {
     if (!this.host) throw new Error('Sharing not mounted'); this.maintain();
     const episodeId = requiredText(args.episodeId, 'episodeId', 80); const text = requiredText(args.text, 'text', 600);
     if (Array.from(text).length > 300) throw new Error('Share total exceeds 300 code points');
@@ -82,11 +86,17 @@ export class ReadingSharing {
     const keys = [digest(episodeId), digest(episode.bookKey + text.normalize('NFKC').replace(/\s+/g, ''))];
     if (keys.some(k => this.ledger.seen.includes(k))) throw new Error('Already nominated or attempted; do not repeat');
     if (this.ledger.items.length >= 1000 || this.ledger.seen.length + 2 > 10000) throw new Error('Sharing history full; no new candidates');
-    return this.change(d => {
+    const result = this.change(d => {
       for (const old of d.items) if (old.state === 'candidate') { old.state = 'dropped'; old.note = 'Replaced by a newer candidate; no backlog'; }
       const item: Share = { id: randomUUID(), episodeId, bookKey: episode.bookKey, text, createdAt: this.now(), expiresAt: this.now() + 2 * 3600000, state: 'candidate', note: 'Model-nominated; not yet output' };
       d.items.push(item); d.seen.push(...keys); return { duplicate: false, item: structuredClone(item) };
     });
+    trace?.ok('propose');
+    return result;
+    } catch (error) {
+      trace?.fail('propose', diagnosticCode(error, 'sharing_failed'));
+      throw error;
+    }
   }
   private gate() {
     const status = this.lib.status();
@@ -130,25 +140,40 @@ export class ReadingSharing {
         if (this.queued !== queued || this.now() >= queued.deadline || this.lib.generation() !== queued.generation || this.gate()) return null;
         return shareOpportunityPrompt(item.id);
       } }, { trigger: 'flush' }); this.reason = 'awaiting_model'; this.error = null;
-    } catch (error) { this.error = String(error).slice(0, 500); this.reason = 'error'; }
+    } catch (error) { this.diagnostics?.begin('sharing.tick', 'sharing').fail('tick', diagnosticCode(error, 'sharing_tick_failed')); this.error = String(error).slice(0, 500); this.reason = 'error'; }
   }
   claim(args: Record<string, unknown>) {
+    const trace = this.diagnostics?.begin('sharing.claim', 'sharing');
+    try {
     this.maintain(); const id = requiredText(args.shareId, 'shareId', 80);
     const q = this.queued; const item = this.ledger.items.find(i => i.id === id);
     if (!q || q.id !== id || !q.delivered || this.now() >= q.deadline || q.generation !== this.lib.generation() || this.gate() || item?.state !== 'candidate') throw new Error('Share permit unavailable or stale; do not output');
     const claimId = randomUUID();
     this.change(d => { const i = d.items.find(i => i.id === id)!; i.state = 'reserved'; i.claimId = claimId; i.claimedAt = this.now(); i.note = 'One attempt reserved; output not yet known'; d.attempts++; d.lastAttempt = this.now(); });
+    trace?.ok('claim');
     return { shareId: id, claimId, text: item.text, outputTool: 'pet_say', expiresAt: Math.min(q.deadline, item.expiresAt, this.now() + 15000),
       instruction: claimInstruction(), displayConfirmed: false };
+    } catch (error) {
+      trace?.fail('claim', diagnosticCode(error, 'sharing_failed'));
+      throw error;
+    }
   }
   report(args: Record<string, unknown>) {
+    const trace = this.diagnostics?.begin('sharing.report', 'sharing');
+    try {
     const id = requiredText(args.shareId, 'shareId', 80), claimId = requiredText(args.claimId, 'claimId', 80);
     if (!['accepted', 'unknown', 'unavailable'].includes(args.outcome as string)) throw new Error('Invalid output outcome');
     const receipt = args.receipt === undefined ? '' : requiredText(args.receipt, 'receipt', 2000);
     if (args.outcome === 'accepted' && !receipt) throw new Error('Accepted requires an actual tool receipt');
     const item = this.ledger.items.find(i => i.id === id && i.claimId === claimId); if (!item) throw new Error('No matching reserved attempt');
-    if (item.resultAt !== undefined) { if (item.state !== args.outcome || item.receipt !== receipt) throw new Error('Output retry differs'); return structuredClone(item); }
-    return this.change(d => { const i = d.items.find(i => i.id === id)!; i.state = args.outcome as State; i.receipt = receipt; i.resultAt = this.now(); i.note = 'Model-reported tool result; not independently verified display'; return structuredClone(i); });
+    if (item.resultAt !== undefined) { if (item.state !== args.outcome || item.receipt !== receipt) throw new Error('Output retry differs'); trace?.ok('report'); return structuredClone(item); }
+    const result = this.change(d => { const i = d.items.find(i => i.id === id)!; i.state = args.outcome as State; i.receipt = receipt; i.resultAt = this.now(); i.note = 'Model-reported tool result; not independently verified display'; return structuredClone(i); });
+    trace?.ok('report');
+    return result;
+    } catch (error) {
+      trace?.fail('report', diagnosticCode(error, 'sharing_failed'));
+      throw error;
+    }
   }
   drop(id: unknown) { const shareId = requiredText(id, 'shareId', 80); const item = this.ledger.items.find(i => i.id === shareId); if (!item || item.state !== 'candidate') throw new Error('No pending candidate');
     return this.change(d => { const i = d.items.find(i => i.id === shareId)!; i.state = 'dropped'; i.note = 'Declined or dismissed'; return structuredClone(i); }); }
