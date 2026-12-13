@@ -39,6 +39,9 @@ import { clearStoredSecret } from './voice/secret-store.ts';
 import { voiceEnableBlocker } from './voice/enable-guard.ts';
 import { isBookfishReadingTurn } from './voice/turn-priority.ts';
 import type { VoiceLogger, VoicePlaybackEngine } from './voice/types.ts';
+import { Diagnostics } from './diagnostics/trace.ts';
+import { VoiceBatchDriver } from './host/voice-batch-driver.ts';
+import { ExternalEventSettlement } from './host/external-events.ts';
 
 const VOICE_KEY_ENV = 'BOOKFISH_TTS_API_KEY';
 
@@ -65,6 +68,8 @@ export interface BookfishWorldOptions { cfg: BookfishConfigSection; timezone: st
 export class BookfishWorld implements World {
   readonly id = 'bookfish';
   private readonly discussions = new Discussions();
+  private readonly diagnostics: Diagnostics;
+  private readonly externalEvents: ExternalEventSettlement;
   private host: WorldHost | undefined;
   private lifecycle: Promise<void> = Promise.resolve();
   private backgroundNeedsStop = false;
@@ -91,22 +96,20 @@ export class BookfishWorld implements World {
   /** True when a chat turn interrupted active read-aloud and may auto-resume once it settles. */
   private resumeVoiceAfterChat = false;
   /** Drives voice-paced reading confirmations while read-aloud is enabled. */
-  private voiceBatchDriver?: ReturnType<typeof setInterval>;
+  private readonly voiceBatchDriver: VoiceBatchDriver;
   /** True during a main turn that is BookFish's own voice-paced reading confirmation. */
   private voiceReadingTurn = false;
-  /** Highest external cursor scanned; only advances after a bounded snapshot was read. */
-  private lastScannedCursor = 0;
-  /** Highest external cursor seen but not yet associated with a main turn. */
-  private pendingExternalCursor = 0;
-  /** Highest external cursor already consumed by a main turn. */
-  private consumedExternalCursor = 0;
-  /** True when a scan failed; treated as external until a scan succeeds. */
-  private externalScanFailed = false;
-  /** True when the current main turn saw an external event. */
-  private currentTurnExternal = false;
-  /** External cursor known at the start of the current main turn. */
-  private turnExternalCursor = 0;
   constructor(private readonly opts: BookfishWorldOptions) {
+    const debugDiagnostics = /^(1|true|yes|debug)$/iu.test(process.env.BOOKFISH_DIAGNOSTICS ?? '');
+    this.diagnostics = new Diagnostics({
+      debug: debugDiagnostics,
+      limit: 200,
+      logger: {
+        warn: (message, fields) => { try { this.host?.log?.warn?.(message, fields); } catch { /* advisory outlet */ } },
+        debug: (message, fields) => { try { this.host?.log?.debug?.(message, fields); } catch { /* advisory outlet */ } },
+      },
+    });
+    this.externalEvents = new ExternalEventSettlement(() => this.host?.store);
     const integrityDir = join(opts.dataDir, 'bookfish', 'content-integrity');
     this.integrityReviews = new IntegrityReviewQueue({
       dir: integrityDir,
@@ -117,8 +120,9 @@ export class BookfishWorld implements World {
       mainSessionReview: true,
       onReport: (report, summary, snippets) => this.queueIntegrityReview(report, summary, snippets),
     });
-    this.library = new Library({ dataDir: opts.dataDir, textStoreDir: opts.cfg.textStoreDir, storyMemoryEnabled: opts.cfg.storyMemoryEnabled === true, integrity }); this.transfers = new BookTransfers(this.library); this.sources = new Sources(this.library, undefined, () => opts.cfg.allowNetwork);
+    this.library = new Library({ dataDir: opts.dataDir, textStoreDir: opts.cfg.textStoreDir, storyMemoryEnabled: opts.cfg.storyMemoryEnabled === true, integrity, diagnostics: this.diagnostics }); this.transfers = new BookTransfers(this.library); this.sources = new Sources(this.library, undefined, () => opts.cfg.allowNetwork);
     this.voice = opts.voice ?? new VoiceCoordinator({
+      diagnostics: this.diagnostics,
       port: {
         snapshot: () => this.library.voiceSnapshot(),
         segments: (from, max) => this.library.voiceSegments(from, max),
@@ -134,6 +138,14 @@ export class BookfishWorld implements World {
     });
     this.scheduler = new ReadingScheduler(this.library, opts.cfg, opts.timezone, undefined, undefined,
       { autoAdvance: () => this.selection?.autoAdvance() ?? false, voiceGate: () => this.currentVoiceGate() });
+    this.voiceBatchDriver = new VoiceBatchDriver({
+      voiceGateOn: () => this.voiceGateOn(),
+      scheduler: this.scheduler,
+      library: this.library,
+      voice: this.voice,
+      shouldBlock: () => this.shouldBlockVoiceStart(),
+      setReadingTurn: value => { this.voiceReadingTurn = value; },
+    });
     this.sharing = new ReadingSharing(this.library, opts.cfg, opts.timezone);
     this.reviewFlow = new ReviewFlow(this.library, opts.cfg);
     this.serialSync = new SerialSync(this.library, { allowNetwork: () => opts.cfg.allowNetwork,
@@ -536,6 +548,11 @@ export class BookfishWorld implements World {
           throw Error('Unsupported voice method');
         }
         if(panel==='settings'){
+          if(method==='diagnostics'&&args.length<=1){
+            const limit=args.length===0?100:args[0];
+            if(!Number.isSafeInteger(limit)||(limit as number)<1||(limit as number)>500)throw Error('Invalid diagnostics limit');
+            return {debug:this.diagnostics.debug,events:this.diagnostics.snapshot().slice(-(limit as number))};
+          }
           if(method==='get'&&args.length===0)return {config:{...this.opts.cfg},timezone:this.opts.timezone,storage:this.library.textStoreStatus()};
           if(method==='save'&&args.length===1){
             const patch=validateSettings(args[0]);
@@ -779,15 +796,10 @@ export class BookfishWorld implements World {
       try { this.helpCenter.open(); } catch (error) { host.log.warn('Bookfish help center unavailable', { error: String(error) }); }
       try { await this.runtime.start(); } catch { /* runtime faults stay inside the runtime card, not the whole World */ }
       this.voice.attach(host.log as VoiceLogger);
-      this.lastScannedCursor = host.store.latestCursor();
-      this.pendingExternalCursor = 0;
-      this.consumedExternalCursor = 0;
-      this.externalScanFailed = false;
-      this.currentTurnExternal = false;
-      this.turnExternalCursor = 0;
+      this.externalEvents.reset(host.store.latestCursor());
       this.readingTurn = false;
       this.scheduler.start(host);
-      this.startVoiceBatchDriver();
+      this.voiceBatchDriver.start();
       this.sharing.start(host);
       this.reviewFlow.start(host);
       this.selection.start(host);
@@ -911,11 +923,7 @@ decision=undetermined 表示证据不足：此时 recommendedAction 用 undeterm
     }
     if (!['delivering', 'model'].includes(phase.state)) return;
     const active = this.scheduler.status().active;
-    const hasExternalSinceIdle = this.hasExternalSinceIdle();
-    if (hasExternalSinceIdle) {
-      this.currentTurnExternal = true;
-      this.turnExternalCursor = Math.max(this.turnExternalCursor, this.pendingExternalCursor);
-    }
+    const hasExternalSinceIdle = this.externalEvents.beginTurn();
     this.readingTurn = isBookfishReadingTurn({
       activeReadingMode: active ? (active.mode === 'background' ? 'background' : 'main') : null,
       hasExternalSinceIdle,
@@ -933,48 +941,6 @@ decision=undetermined 表示证据不足：此时 recommendedAction 用 undeterm
     }
   }
   /**
-   * Scan a bounded snapshot [lastScanned+1, latestCursor]. Events inserted after
-   * the snapshot keep a larger cursor and are found by the next scan. Pending
-   * external evidence is not cleared merely because the host entered idle.
-   */
-  private scanExternalEvents(): boolean {
-    if (!this.host) return false;
-    try {
-      const snapshot = this.host.store.latestCursor();
-      if (snapshot > this.lastScannedCursor) {
-        const events = this.host.store.range({
-          fromCursor: this.lastScannedCursor + 1,
-          toCursor: snapshot,
-        });
-        for (const event of events) {
-          if (!this.isChatEvent(event)) continue;
-          this.pendingExternalCursor = Math.max(this.pendingExternalCursor, event.cursor);
-        }
-        this.lastScannedCursor = snapshot;
-      }
-      this.externalScanFailed = false;
-      return this.pendingExternalCursor > this.consumedExternalCursor;
-    } catch {
-      // Unreadable provenance is chat: stop the voice rather than guess.
-      this.externalScanFailed = true;
-      return true;
-    }
-  }
-  private hasExternalSinceIdle(): boolean {
-    return this.scanExternalEvents();
-  }
-  /**
-   * Best-effort chat provenance. Console operator messages are internal in the
-   * official API; desktop-pet touch is external but not chat. Other external
-   * sources stay conservative. The host exposes no universal user-message type.
-   */
-  private isChatEvent(event: EventEnvelope): boolean {
-    if (event.type === 'console.message' || event.type === 'console.invite') return true;
-    if (event.origin !== 'external') return false;
-    if (event.source === 'desktop-pet') return false;
-    return true;
-  }
-  /**
    * Manual start is blocked while external evidence is unsettled, even if the
    * host is idle and the user message has not reached a model turn yet.
    *
@@ -985,7 +951,7 @@ decision=undetermined 表示证据不足：此时 recommendedAction 用 undeterm
    * idle/onTurnEnded boundary.
    */
   private shouldBlockVoiceStart(): boolean {
-    return this.hasExternalSinceIdle();
+    return this.externalEvents.blockStart();
   }
   /**
    * A turn boundary is also a safe consumption point. `onTurnEnded` covers a
@@ -994,56 +960,18 @@ decision=undetermined 表示证据不足：此时 recommendedAction 用 undeterm
   private settleExternalTurn(): void {
     this.readingTurn = false;
     this.voiceReadingTurn = false;
-    const hadTurnExternal = this.currentTurnExternal;
-    const turnCursor = this.turnExternalCursor;
-    this.scanExternalEvents();
-    if (hadTurnExternal && !this.externalScanFailed) {
-      this.consumedExternalCursor = Math.max(this.consumedExternalCursor, turnCursor);
-      this.currentTurnExternal = false;
-      this.turnExternalCursor = 0;
-    }
+    this.externalEvents.settleTurn();
     // A chat that interrupted read-aloud may resume once the turn has fully settled
     // and no new chat evidence is pending. start() re-runs every safety gate
     // (key/pending/book/chat); if it refuses, we simply stay stopped.
     if (this.resumeVoiceAfterChat) {
       this.resumeVoiceAfterChat = false;
-      if (this.voiceGateOn() && !this.hasExternalSinceIdle()) {
+      if (this.voiceGateOn() && !this.externalEvents.scan()) {
         void this.voice.start().catch((error) => {
           try { this.host?.log?.warn?.('Bookfish voice auto-resume failed', { error: String(error) }); } catch { /* ignore */ }
         });
       }
     }
-  }
-  private startVoiceBatchDriver(): void {
-    if (this.voiceBatchDriver) return;
-    this.voiceBatchDriver = setInterval(() => this.voiceBatchTick(), 1000);
-    this.voiceBatchDriver.unref?.();
-  }
-  private stopVoiceBatchDriver(): void {
-    if (this.voiceBatchDriver) { clearInterval(this.voiceBatchDriver); this.voiceBatchDriver = undefined; }
-  }
-  /**
-   * Voice-paced reading: while read-aloud is enabled and playing, once at least one
-   * fully-played segment is unconfirmed, ask the scheduler for one internal
-   * confirmation opportunity for that segment. The voice gate keeps it to played text.
-   */
-  private voiceBatchTick(): void {
-    const voiceOn = this.voiceGateOn();
-    this.scheduler.setVoiceBatchMode(voiceOn);
-    if (!voiceOn) return;
-    const current = this.library.status().current;
-    if (!current) return;
-    const vs = (() => { try { return this.voice.status(); } catch { return null; } })();
-    if (!vs) return;
-    if (vs.bookKey !== current.key) return;
-    if (vs.phase !== 'playing' && vs.phase !== 'waiting_content') return;
-    if (vs.voicedUpTo === null) return;
-    if (current.positionSegments > vs.voicedUpTo) return;
-    if (this.shouldBlockVoiceStart()) return;
-    this.voiceReadingTurn = true;
-    void this.scheduler.requestVoiceBatch(current.key).then(result => {
-      if (!result || result.accepted !== true) this.voiceReadingTurn = false;
-    }).catch(() => { this.voiceReadingTurn = false; });
   }
   onTurnEnded(): void { this.settleExternalTurn(); this.scheduler.onTurnEnded(); this.sharing.onTurnEnded(); }
   onEventsSettled(events: readonly EventEnvelope[], outcome: 'delivered' | 'discarded'): void { this.scheduler.onEventsSettled(events, outcome); this.sharing.onEventsSettled(events, outcome); this.onIntegrityEventsSettled(events, outcome); }
@@ -1052,7 +980,7 @@ decision=undetermined 表示证据不足：此时 recommendedAction 用 undeterm
   }
   private async stopMounted(): Promise<void> {
     this.pushedIntegrityReviews.clear(); this.integrityDispatch.clear(); this.lastIntegrityFlushAt = 0;
-    this.stopVoiceBatchDriver();
+    this.voiceBatchDriver.stop();
     this.host = undefined; this.lifetime.abort();
     if (!this.backgroundNeedsStop) { this.library.close(); return; }
     const errors: unknown[] = [];

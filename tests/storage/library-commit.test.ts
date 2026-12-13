@@ -2,8 +2,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Library } from '../../src/library.ts';
+import { Library, type LibraryState } from '../../src/library.ts';
 import { BookStorage } from '../../src/book-storage.ts';
+import type { HistoryRef } from '../../src/history.ts';
+
+type CommitInternals = {
+  state: LibraryState;
+  historyRef?: HistoryRef;
+  history: {
+    committed(ref: HistoryRef): void;
+    bind(state: LibraryState, ref: HistoryRef): LibraryState;
+  };
+};
+function internals(lib: Library): CommitInternals {
+  return lib as unknown as CommitInternals;
+}
 
 let dir: string;
 let now: number;
@@ -104,5 +117,91 @@ describe('B1 library commit failure and reopen', () => {
     store.close();
     const reopened = open();
     expect(reopened.list().find(row => row.key === book.key)!.confirmedSegments).toBe(1);
+  });
+
+  it('publishes metadata and the new history reference before cleanup, so a cleanup failure cannot roll memory back', () => {
+    const store = open();
+    const { book } = firstTask(store);
+    const intr = internals(store);
+    const before = intr.historyRef?.version ?? 0;
+    const original = intr.history.committed;
+    intr.history.committed = () => { throw new Error('injected history cleanup failure'); };
+    try {
+      expect(() => store.setPaused(true)).toThrow('injected history cleanup failure');
+    } finally {
+      intr.history.committed = original;
+    }
+    expect(intr.state.paused).toBe(true);
+    expect(intr.historyRef!.version).toBeGreaterThan(before);
+    // An unrelated write must build on the published reference, not the stale one.
+    store.setPlanEnabled(false);
+    expect(store.status().paused).toBe(true);
+    expect(store.planView().enabled).toBe(false);
+    store.close();
+
+    const reopened = open();
+    expect(reopened.status().paused).toBe(true);
+    expect(reopened.planView().enabled).toBe(false);
+    expect(reopened.list().find(row => row.key === book.key)!.confirmedSegments).toBe(0);
+  });
+
+  it('reopens the committed state after a history cleanup failure even without another write', () => {
+    const store = open();
+    firstTask(store);
+    const intr = internals(store);
+    const original = intr.history.committed;
+    intr.history.committed = () => { throw new Error('injected history cleanup failure'); };
+    try {
+      expect(() => store.setPaused(true)).toThrow('injected history cleanup failure');
+    } finally {
+      intr.history.committed = original;
+    }
+    store.close();
+    const reopened = open();
+    expect(reopened.status().paused).toBe(true);
+  });
+
+  it('keeps the new history reference when binding fails after the metadata write', () => {
+    const store = open();
+    firstTask(store);
+    const intr = internals(store);
+    const before = intr.historyRef?.version ?? 0;
+    const original = intr.history.bind;
+    intr.history.bind = () => { throw new Error('injected bind failure'); };
+    try {
+      expect(() => store.setPaused(true)).toThrow('injected bind failure');
+    } finally {
+      intr.history.bind = original;
+    }
+    expect(intr.historyRef!.version).toBeGreaterThan(before);
+    expect(intr.state.paused).toBe(false);
+    store.close();
+    const reopened = open();
+    expect(reopened.status().paused).toBe(true);
+  });
+
+  it('keeps the reading receipt, frontier and history aligned when history cleanup fails after finish', () => {
+    const store = open();
+    const { book, task } = firstTask(store);
+    const intr = internals(store);
+    const original = intr.history.committed;
+    intr.history.committed = () => { throw new Error('injected history cleanup failure'); };
+    try {
+      expect(() => store.finish({ taskId: task.taskId, bookKey: task.bookKey, segmentId: task.segmentId, understanding: '清理报错。' })).toThrow('injected history cleanup failure');
+    } finally {
+      intr.history.committed = original;
+    }
+    expect(store.status().current!.confirmedSegments).toBe(1);
+    expect(store.timeline(book.key).items).toHaveLength(1);
+    expect(store.status().pending).toBeNull();
+    // The next write uses the published snapshot and keeps both changes.
+    store.setPlanEnabled(false);
+    store.close();
+
+    const reopened = open();
+    expect(reopened.list().find(row => row.key === book.key)!.confirmedSegments).toBe(1);
+    expect(reopened.timeline(book.key).items).toHaveLength(1);
+    expect(reopened.status().pending).toBeNull();
+    expect(reopened.planView().enabled).toBe(false);
   });
 });

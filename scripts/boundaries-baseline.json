@@ -405,14 +405,6 @@
       "src/definition.ts"
     ],
     [
-      "src/journal-browse.ts",
-      "src/journal.ts"
-    ],
-    [
-      "src/journal-browse.ts",
-      "src/library.ts"
-    ],
-    [
       "src/journal.ts",
       "src/books.ts"
     ],
@@ -1365,7 +1357,6 @@
     [
       "src/book-storage.ts",
       "src/history.ts",
-      "src/journal-browse.ts",
       "src/journal.ts",
       "src/library.ts",
       "src/plan-coordinator.ts",

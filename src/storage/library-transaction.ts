@@ -47,7 +47,11 @@ export interface CommitPorts<S extends TransactionState> {
   prepareHistory(draft: S): CommitRef;
   beforeMetadataCommit?(): void;
   writeMetadata(draft: S, ref: CommitRef): void;
+  /** Publish the new history reference immediately after the metadata write. */
+  publishReference?(ref: CommitRef): void;
   bindHistory(draft: S, ref: CommitRef): S;
+  /** Publish the bound in-memory state before cleanup, matching the original order. */
+  publishState?(state: S): void;
   commitHistory(ref: CommitRef): void;
 }
 
@@ -87,7 +91,11 @@ export function commitLibraryState<S extends TransactionState>(draft: S, ports: 
   const ref = ports.prepareHistory(draft);
   ports.beforeMetadataCommit?.();
   ports.writeMetadata(draft, ref);
+  // The metadata already points at `ref`. Publish the reference and bound state
+  // before cleanup so a throwing committed() cannot roll memory back.
+  ports.publishReference?.(ref);
   const state = ports.bindHistory(draft, ref);
+  ports.publishState?.(state);
   ports.commitHistory(ref);
   return { state, historyRef: ref, customWrite: false };
 }

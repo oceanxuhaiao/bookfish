@@ -14,6 +14,8 @@ import type {
   VoiceBookSnapshot, VoiceGate, VoiceLogger, VoicePhase, VoicePlaybackEngine, VoiceReadPort,
   VoiceSegment, VoiceStatus, VoiceStopReason,
 } from './types.ts';
+import type { Diagnostics } from '../diagnostics/trace.ts';
+import { diagnosticCode } from '../diagnostics/trace.ts';
 
 export interface VoiceCoordinatorOptions {
   port: VoiceReadPort;
@@ -32,6 +34,8 @@ export interface VoiceCoordinatorOptions {
   chunkChars?: number;
   /** Safety net for a user event that arrives mid-turn without a new phase callback. */
   shouldInterruptForChat?: () => boolean;
+  /** Optional production diagnostics receiver; never affects playback on failure. */
+  diagnostics?: Diagnostics;
 }
 
 /**
@@ -165,6 +169,8 @@ export class VoiceCoordinator implements VoicePlaybackEngine {
 
   start(): Promise<VoiceStatus> {
     return this.enqueue(async () => {
+      const trace = this.opts.diagnostics?.begin('voice.start', 'voice');
+      try {
       if (this.disposed) throw new VoiceError('state', '语音模块已关闭');
       if (!this.opts.enabled()) throw new VoiceConfigError('请先在配置页开启语音朗读。');
       if (!this.attached) throw new VoiceError('state', 'Bookfish 尚未启动，暂时无法朗读。');
@@ -219,7 +225,12 @@ export class VoiceCoordinator implements VoicePlaybackEngine {
       // the same as completing the authorized segment: a TTS failure, a player
       // failure or a chat interruption can still abort before the segment is
       // fully voiced. The authorization is consumed only in markVoiced().
+      trace?.ok('start', { commitState: 'after' });
       return this.status();
+      } catch (error) {
+        trace?.fail('start', diagnosticCode(error, 'voice_start_failed'), { commitState: 'before' });
+        throw error;
+      }
     });
   }
 
@@ -300,7 +311,16 @@ export class VoiceCoordinator implements VoicePlaybackEngine {
   }
 
   stop(reason: VoiceStopReason = 'user'): Promise<void> {
-    return this.enqueue(() => this.stopNow(reason));
+    return this.enqueue(async () => {
+      const trace = this.opts.diagnostics?.begin('voice.stop', 'voice');
+      try {
+        await this.stopNow(reason);
+        trace?.ok('stop', { commitState: 'after' });
+      } catch (error) {
+        trace?.fail('stop', diagnosticCode(error, 'voice_stop_failed'), { commitState: 'before' });
+        throw error;
+      }
+    });
   }
 
   revalidate(): Promise<void> {

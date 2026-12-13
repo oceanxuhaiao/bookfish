@@ -73,6 +73,21 @@ function attempt(value: unknown): number | undefined {
     : undefined;
 }
 
+/** Stable, sanitized code for locating the failing stage; never the raw message. */
+export function diagnosticCode(error: unknown, fallback = 'operation_failed'): string {
+  const message = (error instanceof Error ? error.message : String(error ?? '')).toLowerCase();
+  if (/abort|cancel|中止|取消/u.test(message)) return 'cancelled';
+  if (/paused|暂停/u.test(message)) return 'paused';
+  if (/stale|expired|过期/u.test(message)) return 'stale';
+  if (/enospc|disk full|磁盘|空间不足/u.test(message)) return 'disk_full';
+  if (/eacces|eperm|permission|权限/u.test(message)) return 'permission';
+  if (/timeout|timed out|超时/u.test(message)) return 'timeout';
+  if (/integrity|verify|核验/u.test(message)) return 'integrity';
+  if (/network|offline|fetch failed|网络/u.test(message)) return 'network';
+  if (/not mounted|not open|closed|尚未启动|未运行/u.test(message)) return 'not_mounted';
+  return fallback;
+}
+
 export class Diagnostics {
   private readonly logger?: DiagnosticLogger;
   private readonly now: () => number;

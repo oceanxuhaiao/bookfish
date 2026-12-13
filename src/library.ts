@@ -6,7 +6,7 @@ import { HistoryStore, historyFork, historySelect, historyFind, historyPage, his
 import { browseItem, footprintMatches, parseNewQuery, parseProbeQuery, type BrowseBookRef, type BrowseOrder, type BrowsePage, type BrowseBooks, type BrowseProbe, type BrowseNew } from './journal-browse.ts';
 import { browseFootprint } from './features/journal/queries.ts';
 import type { FootprintHistoryPort } from './features/journal/ports.ts';
-import type { Diagnostics } from './diagnostics/trace.ts';
+import { diagnosticCode, type Diagnostics } from './diagnostics/trace.ts';
 import { atomicWriteJson, MAX_STATE_BYTES } from './storage/atomic-write.ts';
 import { commitLibraryState, createLibraryDraft, finalizeTransactionResult } from './storage/library-transaction.ts';
 import { planSelection, readingGate } from './features/reading/rules.ts';
@@ -28,7 +28,8 @@ import { beginReview, reviewMaterials, finishReview, failReview, validateReviews
 import { normalizeEpisode, validateEpisodes, evidenceView, record, MAX_EPISODES, type ReadingEpisode } from './journal.ts';
 import { buildRemoteBook, buildSerialBook } from './remote-books.ts';
 import { SourceError, type CachedChapter, type SourceCatalog } from './source-types.ts';
-import { SERIAL_INTERVALS, SERIAL_PAGE_LIMIT, chapterId, nextCheckIso, receiptFor, stableSerialIdentity, validateSerialCatalog, validateSerialRecord, type SerialCatalogCommit, type SerialPublicationEvidence, type SerialReceipt, type SerialRecord, type SerialSyncCommit } from './serial-types.ts';
+import { SERIAL_INTERVALS, chapterId, nextCheckIso, receiptFor, stableSerialIdentity, validateSerialCatalog, validateSerialRecord, type SerialCatalogCommit, type SerialPublicationEvidence, type SerialReceipt, type SerialRecord, type SerialSyncCommit } from './serial-types.ts';
+import { reviewSerialCommit } from './features/serial/rules.ts';
 import { emptySelection, validateSelection, type SelectionState } from './selection-types.ts';
 import { PLAN_ARCHIVE_LIMIT } from './reading-plan.ts';
 import { addPlanItems, archiveItem, createSeries, dropUnusedSeries, emptyPlan, findItem, markStarted, migrateLegacyQueue, movePlanItem, movePlanSeries, reconcilePlan, setItemNotBefore, setItemSeries, setPlanEnabled, suggestSeries, validatePlan, type PlanAddInput, type PlanItem, type PlanSource, type ReadingPlan } from './reading-plan.ts';
@@ -318,11 +319,12 @@ export class Library {
       writeMetadata: (value, ref) => atomicWriteJson(this.file, {
         ...this.bookStorage.prepare(value) as LibraryState, schema: 8, tasks: [], episodes: [], $history: ref,
       } as unknown as LibraryState),
-      bindHistory: (value, ref) => this.history.bind(value, ref),
-      commitHistory: ref => this.history.committed(ref),
+      publishReference: ref => { this.historyRef = ref as HistoryRef; },
+      bindHistory: (value, ref) => this.history.bind(value, ref as HistoryRef),
+      publishState: state => { this.state = state; },
+      commitHistory: ref => this.history.committed(ref as HistoryRef),
     });
-    if (committed.historyRef) this.historyRef = committed.historyRef;
-    this.state = committed.state;
+    if (committed.customWrite) this.state = committed.state;
     // State is already committed when cleanup runs; a throw here must not look
     // like a rollback, matching the previous in-memory/disk behavior.
     if (!committed.customWrite) this.bookStorage.collect(draft);
@@ -747,17 +749,27 @@ export class Library {
   }
   /** Preflight shared with autonomous acquisition; no Library or reading mutation. */
   processFile(metadata:{filename:unknown;title:unknown;author?:unknown},file:string,options:LibraryImportOptions={}) {
-    const decoded=options.decoded ?? prepareFileBestEffort(file);
+    const trace=this.options.diagnostics?.begin('import.process','imports');
+    let stage='decode';
+    let decoded:ReturnType<typeof prepareFileBestEffort>|undefined;
     try {
+      decoded=options.decoded ?? prepareFileBestEffort(file);
       const sha256=fileHash(file);
       const reusable=options.integrity;
       const stored=reusable?join(this.processor.service.options.dir,reusable.summary.reportPath):undefined;
       if(reusable && reusable.report.document.sha256===sha256 && reusable.report.rulesVersion===CONTENT_INTEGRITY_RULES_VERSION && stored && existsSync(stored) && fileHash(stored)===reusable.summary.reportSha256) {
+        stage='cache';
         const report=JSON.parse(readFileSync(stored,'utf8')) as IntegrityReport;
-        if(report.document.sha256===sha256&&report.rulesVersion===CONTENT_INTEGRITY_RULES_VERSION)return {report,summary:{...reusable.summary,...report.summary,reportId:reusable.summary.reportId},admission:assessAdmission({state:report.state,completeBookStatus:report.completeBookStatus})};
+        if(report.document.sha256===sha256&&report.rulesVersion===CONTENT_INTEGRITY_RULES_VERSION){trace?.ok('cache',{commitState:'after'});return {report,summary:{...reusable.summary,...report.summary,reportId:reusable.summary.reportId},admission:assessAdmission({state:report.state,completeBookStatus:report.completeBookStatus})};}
       }
-      return this.processor.processDirect({...options,file:decoded.canonicalFile,text:decoded.canonicalFile?undefined:decoded.text,sha256,bytes:statSync(file).size,encoding:decoded.encoding,replacements:decoded.replacements,truncatedTail:decoded.truncatedTail,source:options.source??{kind:'manual_import',id:'local_file',filename:String(metadata.filename)}});
-    } finally { if(!options.decoded&&decoded.canonicalFile&&existsSync(decoded.canonicalFile))unlinkSync(decoded.canonicalFile); }
+      stage='integrity';
+      const result=this.processor.processDirect({...options,file:decoded.canonicalFile,text:decoded.canonicalFile?undefined:decoded.text,sha256,bytes:statSync(file).size,encoding:decoded.encoding,replacements:decoded.replacements,truncatedTail:decoded.truncatedTail,source:options.source??{kind:'manual_import',id:'local_file',filename:String(metadata.filename)}});
+      trace?.ok('integrity',{commitState:'after'});
+      return result;
+    } catch(error) {
+      trace?.fail(stage,diagnosticCode(error,'import_failed'),{commitState:'before'});
+      throw error;
+    } finally { if(!options.decoded&&decoded?.canonicalFile&&existsSync(decoded.canonicalFile))unlinkSync(decoded.canonicalFile); }
   }
   private retainOriginal(file:string) {
     const dir=join(this.dir,'import-originals');mkdirSync(dir,{recursive:true});const target=join(dir,fileHash(file)+'.original');if(!existsSync(target))copyFileSync(file,target);return target;
@@ -1358,22 +1370,14 @@ export class Library {
       const entry = draft.books.find(e => e.book.key === input.bookKey);
       if (!entry?.book.remote?.serial) throw new SourceError('invalid_content', 'Serial book is missing from the library');
       const old = entry.book, oldSerial = entry.serial ?? old.remote!.serial!;
-      if (oldSerial.subscriptionRevision !== input.expectedSubscriptionRevision) throw new SourceError('cancelled', 'Serial subscription changed during the check');
-      if (oldSerial.contentVersion !== input.expectedContentVersion) throw new SourceError('cancelled', 'Serial content changed during the check');
-      if (old.remote!.catalog.hash !== input.baseCatalogHash) throw new SourceError('cancelled', 'Serial catalog changed during the check');
-      const base = old.remote!.catalog;
-      if (input.catalog.bookUrl !== base.bookUrl || input.catalog.title !== base.title || input.catalog.author !== base.author) throw new SourceError('invalid_content', 'Serial catalog identity changed');
-      if (input.catalog.chapters.length < base.chapters.length) throw new SourceError('invalid_content', 'Serial catalog shrank');
-      for (let i = 0; i < base.chapters.length; i++) {
-        const a = base.chapters[i], b = input.catalog.chapters[i];
-        if (chapterId(a) !== chapterId(b) || a.url !== b.url || (a.revision ?? null) !== (b.revision ?? null)) throw new SourceError('invalid_content', 'Serial catalog is not a strict prefix of the accepted snapshot');
-        if (a.title !== b.title) throw new SourceError('invalid_content', 'Serial chapter titles changed; this snapshot needs explicit review');
-      }
-      const start = old.remote!.cache.length;
-      if (input.chapters.length > SERIAL_PAGE_LIMIT) throw new SourceError('limit', 'Serial batch exceeds the 20-chapter limit');
-      input.chapters.forEach((chapter, i) => {
-        if (chapter.index !== start + i || chapter.index >= input.catalog.chapters.length) throw new SourceError('invalid_content', 'Serial body batch is not the next contiguous range');
+      const review = reviewSerialCommit({
+        serial: oldSerial, cachedChapters: old.remote!.cache.length, base: old.remote!.catalog,
+        expectedSubscriptionRevision: input.expectedSubscriptionRevision, expectedContentVersion: input.expectedContentVersion,
+        baseCatalogHash: input.baseCatalogHash, catalog: input.catalog, chapters: input.chapters,
       });
+      if (!review.ok) throw new SourceError(review.error, review.message);
+      const base = old.remote!.catalog;
+      const start = review.start;
       const cache = [...old.remote!.cache, ...input.chapters.map((chapter, i) => ({ ...chapter, index: start + i }))];
       const statusChanged = input.catalog.publicationStatus !== old.remote!.catalog.publicationStatus;
       const changed = input.catalog.hash !== base.hash || input.chapters.length > 0 || statusChanged;
@@ -1522,7 +1526,11 @@ export class Library {
     });
   }
   readNext(count = 1) {
+    const trace=this.options.diagnostics?.begin('reading.next','reading');
+    let stage='validate';
+    try {
     if (!Number.isSafeInteger(count) || count < 1 || count > 4) throw new Error('Batch size must be 1–4 atomic segments');
+    stage='select';
     return this.change((draft) => {
       if (draft.paused) throw new Error('Reading is paused');
       const entry = this.current(draft);
@@ -1563,6 +1571,10 @@ export class Library {
         segments: batch, batch: { count: batch.length, chars: batch.reduce((n, b) => n + (b.segment.end - b.segment.start), 0) },
         source: 'external-book-text' as const };
     });
+    } catch (error) {
+      trace?.fail(stage, diagnosticCode(error, 'read_failed'), { commitState: 'before' });
+      throw error;
+    }
   }
   /** Confirmed character offset of the next unread run, for pacing and budget display. */
   nextBatchChars(count = 1) {
@@ -1589,7 +1601,15 @@ export class Library {
     return historyFind(this.state.tasks,{id:taskId})?.bookKey;
   }
   finish(input: Record<string, unknown>,rest?:RestRecord) {
-    return this.change((draft) => this.commitConfirmation(draft, input, rest, false));
+    const trace=this.options.diagnostics?.begin('reading.finish','reading');
+    try {
+      const result=this.change((draft) => this.commitConfirmation(draft, input, rest, false));
+      trace?.ok('finish',{commitState:'after'});
+      return result;
+    } catch(error) {
+      trace?.fail('finish',diagnosticCode(error,'finish_failed'),{commitState:'before'});
+      throw error;
+    }
   }
   /**
    * Confirm an ordered run of atomic segments. Each item is committed in its own
@@ -1598,6 +1618,8 @@ export class Library {
    */
   finishMany(rawItems: unknown, rest?:RestRecord, options?:{ episode?: unknown }) {
     this.ensureOpen();
+    const trace=this.options.diagnostics?.begin('reading.finish_batch','reading');
+    try {
     if (!Array.isArray(rawItems) || rawItems.length < 1 || rawItems.length > 4) throw new Error('Batch confirmation must contain 1–4 segments in reading order');
     const before = this.current();
     // One optional episode for the whole batch. It must cite at least one segment
@@ -1643,9 +1665,14 @@ export class Library {
       }
     }
     const entry = this.current();
+    trace?.ok('finish_batch',{commitState:'after'});
     return { duplicate: receipts.length === 0 && stoppedAt === undefined, receipts, confirmed: receipts.length,
       frontier: entry.frontier, confirmedChars: entry.frontier ? entry.book.segments[entry.frontier - 1].end : 0,
       ...(stoppedAt ? { stoppedAt } : {}) };
+    } catch (error) {
+      trace?.fail('finish_batch', diagnosticCode(error, 'finish_batch_failed'), { commitState: 'before' });
+      throw error;
+    }
   }
   private commitConfirmation(draft: LibraryState, input: Record<string, unknown>, rest: RestRecord | undefined, lenientDuplicate: boolean) {
     const taskId = requiredText(input.taskId, 'taskId', 80);

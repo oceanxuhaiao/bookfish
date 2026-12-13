@@ -26,6 +26,7 @@ import type { AnnouncementView } from '../help-store.ts';
 import { mountFootprint, type FootprintHandle } from './footprint.ts';
 import { renderPlanPage } from './plan.ts';
 import { mountBatchImport } from './batch-import.ts';
+import { Disposer, LatestRequest } from './lifecycle.ts';
 
 const supportPanel={ async mount(ctx:WebUiPanelContext) {
   const en=ctx.language!=='zh'&&ctx.language!=='zh-Hant';const say=(zh:string,english:string)=>en?english:zh;
@@ -58,14 +59,15 @@ const supportPanel={ async mount(ctx:WebUiPanelContext) {
 const readingPanel={ async mount(ctx:WebUiPanelContext) {
   const en = ctx.language !== 'zh' && ctx.language !== 'zh-Hant';
   const say = (zh:string, english:string) => en ? english : zh;
-  let getRevision=0;
+  const requests=new LatestRequest(()=>disposed||ctx.signal.aborted);
+  const disposer=new Disposer();
   let footprint:FootprintHandle|undefined;
   let state:LibraryPanelState|undefined, update: (()=>Promise<void>)|undefined, disposed=false;
   const root=document.createElement('section');root.className='bf';ctx.root.append(root);
   const css=document.createElement('style');css.textContent=style+helpStyle;root.append(css);
   const body=document.createElement('div');root.append(body);
   const handle=await legacy.panels.status.mount({...ctx,root:body,invoke:async <T,>(method:string,args?:unknown[])=>{
-    const sequence=method==='get'?++getRevision:0;const result=await ctx.invoke<T>(method,args);if(method==='get'&&sequence===getRevision&&!disposed&&!ctx.signal.aborted){state=result as LibraryPanelState;await update?.();}return result;
+    const sequence=method==='get'?requests.begin():0;const result=await ctx.invoke<T>(method,args);if(method==='get'&&requests.isCurrent(sequence)){state=result as LibraryPanelState;await update?.();}return result;
   }});
   const old=body.firstElementChild as HTMLElement;old.style.cssText='';
   const heading=old.querySelector('h2')!;heading.hidden=true;heading.textContent=say('🐟 看书吧！大肥鱼','🐟 Bookfish');
@@ -117,7 +119,7 @@ const readingPanel={ async mount(ctx:WebUiPanelContext) {
   const authorLink=document.createElement('a');authorLink.href='https://github.com/oceanxuhaiao';authorLink.target='_blank';authorLink.rel='noreferrer';authorLink.textContent='oceanxuhaiao';authorLink.className='support-link';author.append(authorLink);
   el('p',say('Bookfish 扩展与运行时由 oceanxuhaiao 维护；运行时上游归属见项目 README。','Bookfish and the runtime are maintained by oceanxuhaiao; runtime upstream attribution is in the repository README.'),author);}
   let busy=false;
-  async function perform(action:()=>Promise<unknown>){if(busy||disposed||ctx.signal.aborted)return;busy=true;messages.textContent=say('正在处理…','Working…');try{await action();if(!disposed&&!ctx.signal.aborted){messages.textContent=pages.bookDetail.hidden?say('操作完成。','Done.'):'';const sequence=++getRevision;const fresh=await ctx.invoke<LibraryPanelState>('get',[]);if(sequence===getRevision){state=fresh;await update?.();}}}catch(e){if(!disposed)messages.textContent=String(e).replace(/^(?:(?:WebUiInvokeError|Error):\s*)+/,'');}finally{busy=false;await update?.();}}
+  async function perform(action:()=>Promise<unknown>){if(busy||disposed||ctx.signal.aborted)return;busy=true;messages.textContent=say('正在处理…','Working…');try{await action();if(!disposed&&!ctx.signal.aborted){messages.textContent=pages.bookDetail.hidden?say('操作完成。','Done.'):'';const sequence=requests.begin();const fresh=await ctx.invoke<LibraryPanelState>('get',[]);if(requests.isCurrent(sequence)){state=fresh;await update?.();}}}catch(e){if(!disposed)messages.textContent=String(e).replace(/^(?:(?:WebUiInvokeError|Error):\s*)+/,'');}finally{busy=false;await update?.();}}
   function button(parent:HTMLElement,label:string,fn:()=>Promise<unknown>){const b=el('button',label,parent);b.type='button';b.addEventListener('click',()=>void perform(fn),{signal:ctx.signal});return b;}
   function details(parent:HTMLElement,label:string){const d=el('details','',parent);el('summary',label,d);return d;}
   const advanced=details(pages.shelf,say('书架数据管理','Bookshelf data management'));advanced.querySelector('summary')!.append(helpButton(ctx,say,'backup-restore',say('书架数据管理','Bookshelf data management')));
@@ -212,6 +214,7 @@ const readingPanel={ async mount(ctx:WebUiPanelContext) {
 
   selectImportMethod('file');
   let novelPollTimer:ReturnType<typeof setTimeout>|undefined;const novelSeenComplete=new Set<string>();let novelRefreshPending=false;
+  disposer.add(()=>{if(novelPollTimer!==undefined){clearTimeout(novelPollTimer);novelPollTimer=undefined;}});
   const novelStateLabel:Record<string,string>={queued:say('排队中','Queued'),fetching:say('正在获取','Fetching'),validating:say('正在校验','Validating'),complete:say('已加入书架','Added to shelf'),failed:say('获取失败','Failed'),cancelled:say('已取消','Cancelled')};
   const issueText:Record<string,string>={
     catalog_duplicate_number:say('书源目录存在重复章节编号','Duplicate chapter numbers in the source catalog'),
@@ -581,7 +584,7 @@ const readingPanel={ async mount(ctx:WebUiPanelContext) {
     renderPlanPage({page:planContent,say,state,invoke:<T,>(method:string,args?:unknown[])=>ctx.invoke<T>(method,args),
       confirm:options=>ctx.ui.confirm(options),onAdd:()=>{planDrawer?.dispose();navigate('shelf');messages.textContent=say('打开一本书，将它加入阅读顺序。','Open a book and add it to the reading order.');},
       refresh:refreshState});}
-  async function refreshState(){const sequence=++getRevision;const fresh=await ctx.invoke<LibraryPanelState>('get',[]);if(disposed||ctx.signal.aborted||sequence!==getRevision)return;state=fresh;await update?.();}
+  async function refreshState(){const sequence=requests.begin();const fresh=await ctx.invoke<LibraryPanelState>('get',[]);if(!requests.isCurrent(sequence))return;state=fresh;await update?.();}
   const recommendBody=document.createElement('section');recommendBody.className='bf bf-recommend-drawer';
   const recommendCss=document.createElement('style');recommendCss.textContent=style;recommendBody.append(recommendCss);
   recommendBody.append(recommend);recommend.className='recommend-content';recommendBody.hidden=true;root.append(recommendBody);
@@ -665,7 +668,7 @@ const readingPanel={ async mount(ctx:WebUiPanelContext) {
   };
   void helpView.prime(true).then(result=>{if(result.announcement)showAnnouncement(result.announcement);});
   const initialPanel=ctx.panelId==='shelf'?'shelf':ctx.panelId==='trail'?'trail':ctx.panelId==='support'?'support':'home';if(initialPanel==='support')buildSupport();page(initialPanel);await update();
-  return {dispose(){disposed=true;planDrawer?.dispose();recommendDrawer?.dispose();batchImport.dispose();footprint?.dispose();helpView.dispose();if(novelPollTimer!==undefined){clearTimeout(novelPollTimer);novelPollTimer=undefined;}handle.dispose();}};
+  return {dispose(){disposed=true;requests.invalidate();planDrawer?.dispose();recommendDrawer?.dispose();batchImport.dispose();footprint?.dispose();helpView.dispose();disposer.dispose();handle.dispose();}};
 } } satisfies WebUiClientBundle['panels'][string];
 
 const helpPanel={ async mount(ctx:WebUiPanelContext){

@@ -25,7 +25,8 @@ const PACKAGE_ROOT = resolve(HERE, '..');
 export interface BoundaryViolation {
   code: 'new_legacy_edge' | 'expanded_cycle' | 'new_runtime_cycle' | 'browser_node_dependency'
     | 'webui_runtime_dependency' | 'feature_layer_dependency' | 'storage_layer_dependency'
-    | 'host_layer_dependency' | 'diagnostics_layer_dependency' | 'unresolved_relative' | 'missing_baseline';
+    | 'host_layer_dependency' | 'diagnostics_layer_dependency' | 'cross_feature_private_import'
+    | 'import_policy_violation' | 'baseline_would_grow' | 'unresolved_relative' | 'missing_baseline';
   detail: string;
   from?: string;
   to?: string;
@@ -74,7 +75,12 @@ const RUNTIME_SERVER_PREFIX = [
   'src/content-processing/', 'src/content-integrity/', 'src/story/', 'src/voice/', 'src/novel-runtime/',
 ];
 const FEATURE_FORBIDDEN = ['src/world.ts', 'src/library.ts', 'src/webui/', 'src/host/', 'src/storage/'];
-const STORAGE_FORBIDDEN = ['src/features/', 'src/webui/', 'src/world.ts', 'src/host/'];
+const STORAGE_FORBIDDEN = [
+  'src/features/', 'src/webui/', 'src/world.ts', 'src/host/',
+  'src/scheduler.ts', 'src/selection.ts', 'src/sharing.ts', 'src/review-flow.ts',
+  'src/novel-fetch.ts', 'src/sources.ts', 'src/voice/', 'src/story/',
+  'src/import-batches.ts', 'src/import-batch.ts', 'src/content-integrity/',
+];
 const HOST_FORBIDDEN = ['src/webui/'];
 const DIAGNOSTICS_FORBIDDEN = ['src/features/', 'src/storage/', 'src/host/', 'src/webui/', 'src/world.ts', 'src/library.ts'];
 
@@ -247,6 +253,10 @@ function isRuntimeServer(file: string): boolean {
   return RUNTIME_SERVER.includes(file) || startsWithAny(file, RUNTIME_SERVER_PREFIX) !== undefined;
 }
 
+function featureDomain(file: string): string | undefined {
+  return /^src\/features\/([^/]+)\//u.exec(file)?.[1];
+}
+
 function browserNodeViolations(records: ImportRecord[], browsers: Set<string>): BoundaryViolation[] {
   const valueEdges = records.filter(record => !record.typeOnly && record.to);
   const adjacency = new Map<string, string[]>();
@@ -275,6 +285,12 @@ function browserNodeViolations(records: ImportRecord[], browsers: Set<string>): 
 function layerViolations(records: ImportRecord[]): BoundaryViolation[] {
   const violations: BoundaryViolation[] = [];
   for (const record of records) {
+    if ((record.from === 'src/import-batch.ts' || record.from.startsWith('src/features/imports/'))
+      && record.builtin && ['node:fs', 'node:child_process', 'node:worker_threads'].includes(record.builtin)) {
+      violations.push({ code: 'import_policy_violation', from: record.from, detail: `${record.from}:${record.line} must stay pure scheduling and must not own files/workers` });
+    }
+  }
+  for (const record of records) {
     if (!record.to) continue;
     const from = record.from;
     const to = record.to;
@@ -289,6 +305,16 @@ function layerViolations(records: ImportRecord[]): BoundaryViolation[] {
     if (from.startsWith('src/features/')) {
       const hit = startsWithAny(to, FEATURE_FORBIDDEN);
       if (hit) violations.push({ code: 'feature_layer_dependency', from, to, detail: `${from}:${record.line} imports ${hit} from a feature module` });
+      const fromDomain = featureDomain(from), toDomain = featureDomain(to);
+      if (fromDomain && toDomain && fromDomain !== toDomain && !to.endsWith('/index.ts')) {
+        violations.push({ code: 'cross_feature_private_import', from, to, detail: `${from}:${record.line} deep-imports ${toDomain} private path; use src/features/${toDomain}/index.ts` });
+      }
+    }
+    if (from === 'src/import-batch.ts' || from.startsWith('src/features/imports/')) {
+      const forbiddenFile = /(?:^|\/)(?:import-job|import-worker|import-batches)\.ts$/u.test(to);
+      if (forbiddenFile) {
+        violations.push({ code: 'import_policy_violation', from, to, detail: `${from}:${record.line} must stay pure scheduling and must not own files/workers` });
+      }
     }
     if (from.startsWith('src/storage/')) {
       const hit = startsWithAny(to, STORAGE_FORBIDDEN);
@@ -327,7 +353,7 @@ function cycleViolations(current: string[][], baseline: Baseline, kind: 'all' | 
   return violations;
 }
 
-export function analyzeBoundaries(options: { root?: string; baselinePath?: string; configs?: string[]; writeBaseline?: boolean } = {}): BoundaryResult {
+export function analyzeBoundaries(options: { root?: string; baselinePath?: string; configs?: string[]; writeBaseline?: boolean; pruneBaseline?: boolean } = {}): BoundaryResult {
   const root = options.root ?? PACKAGE_ROOT;
   const configs = options.configs ?? ['tsconfig.json', 'tsconfig.web.json'];
   const records: ImportRecord[] = [];
@@ -361,6 +387,31 @@ export function analyzeBoundaries(options: { root?: string; baselinePath?: strin
 
   if (!existsSync(baselinePath)) {
     violations.push({ code: 'missing_baseline', detail: `missing ${relativeFile(root, baselinePath)}; run with --write-baseline once` });
+  } else if (options.pruneBaseline) {
+    const baseline = JSON.parse(readFileSync(baselinePath, 'utf8')) as Baseline;
+    const baselineFiles = new Set(baseline.files);
+    const baselineEdges = new Set(baseline.edges.map(([from, to]) => `${from}\u0000${to}`));
+    const currentLegacy = edges.filter(([from, to]) => baselineFiles.has(from) && baselineFiles.has(to));
+    const currentKeys = new Set(currentLegacy.map(([from, to]) => `${from}\u0000${to}`));
+    const added = currentLegacy.filter(([from, to]) => !baselineEdges.has(`${from}\u0000${to}`));
+    if (added.length) {
+      violations.push({ code: 'baseline_would_grow', detail: `refusing to add legacy edges: ${added.map(([from, to]) => `${from} -> ${to}`).join(', ')}` });
+    }
+    const currentLegacyCycles = cycles.filter(cycle => cycle.every(file => baselineFiles.has(file)));
+    const expanded = currentLegacyCycles.filter(cycle => !baseline.cycles.some(base => cycle.every(file => base.includes(file))));
+    if (expanded.length) {
+      violations.push({ code: 'baseline_would_grow', detail: `refusing to add or expand cycles: ${expanded.map(cycle => cycle.join(', ')).join(' | ')}` });
+    }
+    const currentLegacyRuntime = runtimeCycles.filter(cycle => cycle.every(file => baselineFiles.has(file)));
+    const expandedRuntime = currentLegacyRuntime.filter(cycle => !baseline.runtimeCycles.some(base => cycle.every(file => base.includes(file))));
+    if (expandedRuntime.length) {
+      violations.push({ code: 'baseline_would_grow', detail: `refusing to add runtime cycles: ${expandedRuntime.map(cycle => cycle.join(', ')).join(' | ')}` });
+    }
+    if (!added.length && !expanded.length && !expandedRuntime.length) {
+      const keptEdges = baseline.edges.filter(([from, to]) => currentKeys.has(`${from}\u0000${to}`));
+      const payload: Baseline = { version: 1, files: baseline.files, edges: keptEdges, cycles: currentLegacyCycles, runtimeCycles: currentLegacyRuntime };
+      writeFileSync(baselinePath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+    }
   } else {
     const baseline = JSON.parse(readFileSync(baselinePath, 'utf8')) as Baseline;
     const baselineFiles = new Set(baseline.files);
@@ -392,7 +443,8 @@ if (isMain()) {
   const baselineIndex = args.indexOf('--baseline');
   const baselinePath = baselineIndex >= 0 ? resolve(args[baselineIndex + 1] ?? '') : undefined;
   const writeBaseline = args.includes('--write-baseline');
-  const result = analyzeBoundaries({ root, baselinePath, writeBaseline });
+  const pruneBaseline = args.includes('--prune-baseline');
+  const result = analyzeBoundaries({ root, baselinePath, writeBaseline, pruneBaseline });
   if (args.includes('--json')) {
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   } else {

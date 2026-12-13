@@ -40,7 +40,7 @@ describe('B1 library transaction sequence', () => {
     expect(original.tasks[0]!.id).toBe('task-1');
   });
 
-  it('runs prepare → before → metadata → bind → committed in order', () => {
+  it('runs prepare → before → metadata → publishRef → bind → publishState → committed in order', () => {
     const calls: string[] = [];
     const draft = createLibraryDraft(state(), rows => structuredClone(rows));
     const result = commitLibraryState(draft, {
@@ -48,13 +48,31 @@ describe('B1 library transaction sequence', () => {
       prepareHistory: () => { calls.push('prepare'); return REF; },
       beforeMetadataCommit: () => { calls.push('before'); },
       writeMetadata: () => { calls.push('write'); },
+      publishReference: () => { calls.push('publishRef'); },
       bindHistory: value => { calls.push('bind'); return value; },
+      publishState: () => { calls.push('publishState'); },
       commitHistory: () => { calls.push('committed'); },
     });
-    expect(calls).toEqual(['prepare', 'before', 'write', 'bind', 'committed']);
+    expect(calls).toEqual(['prepare', 'before', 'write', 'publishRef', 'bind', 'publishState', 'committed']);
     expect(result.customWrite).toBe(false);
     expect(result.historyRef).toBe(REF);
     expect(result.state).toBe(draft);
+  });
+
+  it('keeps both published values when history cleanup throws after the commit', () => {
+    let publishedRef = false, publishedState = false;
+    const draft = createLibraryDraft(state(), rows => structuredClone(rows));
+    expect(() => commitLibraryState(draft, {
+      file: 'library.json',
+      prepareHistory: () => REF,
+      writeMetadata: () => {},
+      publishReference: () => { publishedRef = true; },
+      bindHistory: value => value,
+      publishState: () => { publishedState = true; },
+      commitHistory: () => { throw new Error('cleanup failed'); },
+    })).toThrow('cleanup failed');
+    expect(publishedRef).toBe(true);
+    expect(publishedState).toBe(true);
   });
 
   it('uses the custom write branch without touching history or metadata', () => {
@@ -96,10 +114,12 @@ describe('B1 library transaction sequence', () => {
       file: 'library.json',
       prepareHistory: () => { calls.push('prepare'); return REF; },
       writeMetadata: () => { calls.push('write'); },
+      publishReference: () => { calls.push('publishRef'); },
       bindHistory: () => { calls.push('bind'); throw new Error('bind failed'); },
+      publishState: () => { calls.push('publishState'); },
       commitHistory: () => { calls.push('committed'); },
     })).toThrow('bind failed');
-    expect(calls).toEqual(['prepare', 'write', 'bind']);
+    expect(calls).toEqual(['prepare', 'write', 'publishRef', 'bind']);
   });
 
   it('returns a clone of the plain result', () => {
