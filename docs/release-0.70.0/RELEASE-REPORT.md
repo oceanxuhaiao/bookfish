@@ -1,55 +1,71 @@
 # BookFish 0.70.0 发布记录
 
-候选准备日期：2026-12-23（Asia/Shanghai）
-当前状态：**S1 候选与本地提交完成；发布前被 GitHub/GCM 凭据阻塞，未发布**
-候选提交：`108d3fdb58ce43c7f46f6062026640a3dc996a5b`（分支 `codex/bookfish-069-clean`）
-npm：尚未发布（`cortico-world-bookfish@0.70.0` 未执行 `npm publish`）
-GitHub Release / tag：尚未创建（未执行 `git push` 或 GitHub API 写操作）
-扩展市场：尚未同步、未创建 sync issue
+发布日期：2026-12-23（Asia/Shanghai）
+发布提交：`b6bb4c3abe933748971524399408489194bff9c2`（`main`，分支 `codex/bookfish-069-clean`）
+标签：`v0.70.0`（annotated tag，目标 `b6bb4c3abe933748971524399408489194bff9c2`）
+npm：`cortico-world-bookfish@0.70.0`（latest）
+GitHub Release：<https://github.com/oceanxuhaiao/bookfish/releases/tag/v0.70.0>
+市场同步 issue：<https://github.com/Pal-AI-Lab/cortico-extensions/issues/1470>
 
-## 一、S1 候选
+## 一、发布结果
 
-- 版本：`package.json` 升到 `0.70.0`，`cortico.webUiClient` 与 `files` 指向最终资产 `lib/webui-reading-order-0c860c36b051.js`。
-- WebUI：`corepack pnpm build:webui` 生成 `lib/webui.js` 与 `lib/webui-reading-order-0c860c36b051.js`，SHA-256 均为 `0c860c36b0513d3f2cbbebcd45e915c63be1a38708c8cc3c8c99e723544cb0cd`，与真实宿主 `E:\zcdfy\Coopanion\data\local-extensions\bookfish-0.69.0-trail-0c860c36b051-20261221` 当前加载文件一致。
-- 发布材料：`CHANGELOG.md` 新增 `## 0.70.0`；`announcements.json` 顶部新增唯一 id `2026-12-23-0.70.0-midbook-switch-panel-performance` 与 `version: "0.70.0"`，旧条目全部保留；`assets/help/releases.json` 新增 `0.70.0` 记录并更新 `currentVersion`/`updatedAt`；`docs/release-0.70.0/RELEASE-NOTES.md` 已准备。
-- 候选差异：默认关闭的「允许大肥鱼中途换书」开关及未读完书保护；书架/正在读/阅读计划/阅读足迹面板的状态合并、轮询优化、质量报告摘要与按需加载、`journal_open` 合并、标签页内存缓存、批量维护筛选。
-- 中间试验资产 `lib/webui-reading-order-74ba98dbde1f.js`、`lib/webui-reading-order-037f746361b2.js`、`lib/webui-reading-order-387b11358284.js` 已移出工作树，备份在工单目录 `backup/intermediate-webui-assets/`，未进入 Git 或 npm 包。
-- 未修改 Coopanion 程序、用户数据、其他项目或其他工单。
+| 项 | 结果 |
+|---|---|
+| npm 版本 | 0.70.0，latest |
+| npm 版本时间（registry） | 2026-12-23T03:03:33.924Z |
+| npm shasum | `b912c88dba7008f2837d24063ad9a9c92ff3d8ed` |
+| npm integrity | `sha512-Y8DGQIcSjjZS2KzNvgGS2+3ubMQt+C6hB7U+Z/hU7oZyGpY/dc+yUcyzp/X4aFthpZWk1Sj8A7vKRQ9YEoJWrw==` |
+| npm 文件数 | 178 |
+| 候选/下载 tarball SHA-256 | `44e2d9cf2edf3030f75c4c9b12b7397cc805ab9bac8efe127f0bbed9018f4e66` |
+| npm 注册表 tarball 下载复算 | 与候选逐字节一致；shasum、integrity、文件数、package.json 版本与 WebUI 均匹配 |
+| 发布提交 | `b6bb4c3abe933748971524399408489194bff9c2`（main 从 `b7e6aef` 快进推送） |
+| GitHub Release | 公开，非 draft、非 prerelease；ID `493941512`，published_at `2026-12-23T03:06:35Z` |
+| Release 资产 | `cortico-world-bookfish-0.70.0.tgz`（1,893,319 B）、`SHA256SUMS`（100 B）、`RELEASE-NOTES.md`（3,591 B），均已上传并经 API 下载复核一致 |
+| 在线动态 | Raw `announcements.json` HTTP 200，包含 `2026-12-23-0.70.0-midbook-switch-panel-performance` / `0.70.0` |
+| 扩展市场 | issue #1470 已由 `github-actions[bot]` 自动添加 `sync` 标签、评论“已同步一次。/ Synced.”并关闭（completed）；Raw 索引已为 `0.70.0` |
+| 扩展市场索引 | `packages/cortico-world-bookfish.json` version `0.70.0`（SHA-256 `a4039db1c1bfc9c8ca4944c8af725b8a3a65ba67b826ede49654d55e4d4589ca`） |
 
-## 二、门禁与原始证据
+## 二、验证
 
-| 命令 | 退出码 | 日志 |
-|---|---|---|
-| `corepack pnpm build:webui` | 0 | `logs/s1-build-webui.log` |
-| `corepack pnpm describe:extension <bookfish>`（Cortico checkout） | 0 | `logs/s1-cortico-describe-extension.log` |
-| `corepack pnpm typecheck` | 0 | `logs/s1-typecheck.log` |
-| `corepack pnpm check:boundaries` | 0 | `logs/s1-check-boundaries.log` |
-| `corepack pnpm check:help` | 0 | `logs/s1-check-help.log` |
-| `corepack pnpm check:ssm --accept-review "用户于 2026-12-23 要求将当前真实宿主版本发布到 npm、GitHub 和扩展市场，批准当前候选共享区段用于本次发布"` | 0 | `logs/s1-check-ssm.log` |
-| `corepack pnpm check:extension <bookfish>`（Cortico checkout） | 0 | `logs/s1-cortico-check-extension.log` |
-| `corepack pnpm run verify:world -- --zip <runtime-1.12.0-bf1> --no-fetch` | 0 | `logs/s1-verify-world-no-fetch.log` |
-| `corepack pnpm test -- --maxWorkers=2 --minWorkers=1` | 0 | `logs/s1-test.log` |
-| `npm pack --json --pack-destination <workorder>/artifacts` | 0 | `logs/s1-npm-pack.json` |
-| `npm whoami --registry=https://registry.npmjs.org` | 0 | `logs/s1-npm-whoami.log` |
-| GitHub/GCM 凭据安全重检（只读/不写入） | 128 | `logs/s2-credential-recheck.log` |
+- 最终发布提交：WebUI 产物 `lib/webui-reading-order-0c860c36b051.js` SHA-256 `0c860c36b0513d3f2cbbebcd45e915c63be1a38708c8cc3c8c99e723544cb0cd`，与真实宿主当前加载文件一致。
+- 全量测试：161 个测试文件、1528 条通过（`--maxWorkers=2 --minWorkers=1`）；全量测试后只补充了 `CHANGELOG.md` 与发布说明的验证文字，未改代码、配置、动态或内置版本记录。
+- 两套 TypeScript 检查、`check:boundaries`、`check:help` 通过。
+- `check:ssm --accept-review`（工单指定理由）：`blocked=0 review=6`，放行 6 个共享文件。
+- Cortico 官方 `describe:extension`、`check:extension` 与 `verify:world --no-fetch` 通过。
+- 发布前 S1 候选本地提交：`108d3fdb58ce43c7f46f6062026640a3dc996a5b`；候选校验与包清单提交：`b6bb4c3abe933748971524399408489194bff9c2`。
+- 远端 `main` 推送前核对为 `b7e6aef7d34968b7a27a9aa061e652d0b704e580`（无新提交，是发布提交祖先），普通快进推送，无强制推送。
+- npm 注册表 tarball 下载复算一致；GitHub Release 三个资产 API 下载 SHA-256 与本地一致（见下）。
 
-- 全量测试：161 个测试文件、1528 条测试通过（`--maxWorkers=2 --minWorkers=1`）。全量测试后只补充了 `CHANGELOG.md` 与发布说明中的验证文字，未改代码、配置、动态或内置版本记录。
-- `check:ssm`：`blocked=0 review=6 allowed=85`，按工单指定理由放行 `describe.json`、`src/config.ts`、`src/history.ts`、`src/library.ts`、`src/world.ts`、`tests/security/untrusted-book-content.test.ts`。
-- `check:extension`：扩展检查通过，版本 0.70.0、WebUI `lib/webui-reading-order-0c860c36b051.js`，发布 URL 为 `/assets/extensions/cortico-world-bookfish/0.70.0/webui-reading-order-0c860c36b051.js`。
-- `verify:world --no-fetch`：使用内置清单对应的 `bookfish-novel-runtime-1.12.0-bf1-win32-x64.zip`（SHA-256 `b9f16f858150a8370fb59a2c4df582b99f133b2b60419434c579d7485060b71e`），引擎/运行时可用，搜索步骤通过。
+### GitHub Release 资产复核
 
-## 三、npm pack 候选
+| 资产 | 大小 | SHA-256 | asset id |
+|---|---|---|---|
+| `cortico-world-bookfish-0.70.0.tgz` | 1,893,319 B | `44e2d9cf2edf3030f75c4c9b12b7397cc805ab9bac8efe127f0bbed9018f4e66` | `925423846` |
+| `RELEASE-NOTES.md` | 3,591 B | `17d45d04efe9824cd0e973b21e52f823a212cebe683777bf6f4f39a1bb5430e4` | `925428740` |
+| `SHA256SUMS` | 100 B | `5fc46a0804d8229b5a1064a2db608588804f9477b85036272daafa98e521a931` | `925428227` |
 
-- 候选文件：工单目录 `artifacts/cortico-world-bookfish-0.70.0.tgz`
-- tarball SHA-256：`44e2d9cf2edf3030f75c4c9b12b7397cc805ab9bac8efe127f0bbed9018f4e66`
-- npm shasum：`b912c88dba7008f2837d24063ad9a9c92ff3d8ed`
-- npm integrity：`sha512-Y8DGQIcSjjZS2KzNvgGS2+3ubMQt+C6hB7U+Z/hU7oZyGpY/dc+yUcyzp/X4aFthpZWk1Sj8A7vKRQ9YEoJWrw==`
-- 包大小：1,893,319 bytes；解包大小：3,983,257 bytes；文件数：178
-- 包内包含 `lib/webui-reading-order-0c860c36b051.js`；不包含中间试验资产、旧 WebUI bundle、`lib/webui.js`、测试、docs 或 evidence。
+### 市场同步细节
 
-## 四、阻塞与未完成项
+- 市场索引初次读取为 `0.69.0`，因此按工单创建 `[sync] cortico-world-bookfish` issue #1470（正文含 `package: cortico-world-bookfish`、`version: 0.70.0`、原因）。
+- 直接使用授权凭据给 issue 追加标签的 API 请求返回 HTTP 403 `Must have admin rights to Repository.`（`Pal-AI-Lab/cortico-extensions` 无仓库管理权），已如实记录；随后 `github-actions[bot]` 于 `2026-12-23T03:12:55Z` 自动添加 `sync` 标签，并于 `03:15:48Z` 评论“已同步一次。/ Synced. - cortico-world-bookfish: 已收录 0.70.0 / Listed at 0.70.0”后关闭为 `completed`。
+- 最终 issue 状态：`closed` / `state_reason: completed`，`labels: ["sync"]`，`closed_by: github-actions[bot]`。
+- `https://raw.githubusercontent.com/Pal-AI-Lab/cortico-extensions/main/packages/cortico-world-bookfish.json` 最终核验（`2026-12-23T03:22:26Z`）为 `0.70.0`；此前 Raw CDN 短暂返回缓存的 `0.69.0`，GitHub Contents API 已显示 `0.70.0`。
 
-- S2 前安全重检 GitHub 凭据（`git push --dry-run`，设置 `GIT_TERMINAL_PROMPT=0` / `GCM_INTERACTIVE=never`，未写入）返回 `fatal: could not read Username for 'https://github.com': terminal prompts disabled`，退出码 128；本机 Git credential helper 为 `manager`，未安装 `gh`。未读取或输出任何凭据内容。
-- 按 TASKBOOK 与用户指令停在发布前：未执行 `git push`、`npm publish`、tag、GitHub Release、扩展市场索引检查或 sync issue 创建；未生成 `complete.json`。
-- 待凭据可用后按顺序继续：S2 先核对远端 `main` 无新提交、推送发布提交并验证 Raw `announcements.json` 含 0.70.0；S3 发布 npm 并复核 tarball、创建 `v0.70.0` tag 与 GitHub Release；S4 核验市场索引或创建 `[sync] cortico-world-bookfish` issue。
-- npm registry 凭据已确认可用（`npm whoami` 返回 `oceanxuhaiao`）；当前唯一发布阻塞是 GitHub/GCM 凭据缺失。
+## 三、产物与证据
+
+- 工单证据：`runs/BF-RELEASE-20261223-01/evidence.json`、`progress.json`、`logs/`、`artifacts/`
+- npm 元数据：`docs/release-0.70.0/npm-published.json`
+- npm 下载复算：`docs/release-0.70.0/npm-download-verified.json`
+- GitHub Release：`docs/release-0.70.0/github-release.json`
+- GitHub 资产：`docs/release-0.70.0/github-asset-*.json`
+- 在线动态快照：`docs/release-0.70.0/online-announcements.json`
+- 市场索引快照：`docs/release-0.70.0/market-package.json`
+- 市场同步 issue/评论：`docs/release-0.70.0/market-sync.json`、`docs/release-0.70.0/market-sync-comment.json`
+- 发布摘要：`docs/release-0.70.0/release-summary.json`
+- 候选与 SHA256SUMS：`docs/release-0.70.0/candidate-sha256.txt`、`docs/release-0.70.0/SHA256SUMS`、`docs/release-0.70.0/npm-pack-files.txt`
+
+## 四、说明与剩余项
+
+- 未修改 Coopanion 程序、用户数据、其他项目或其他工单；未读取或记录任何凭据/token；未使用强制推送；未覆盖已发布的 npm 0.70.0。
+- 实施端未自审；等待桌面独立审核写 `review.json` / `review_rounds.jsonl`。
+- 无公开操作阻塞；市场索引已核验为 `0.70.0`，无待同步项。

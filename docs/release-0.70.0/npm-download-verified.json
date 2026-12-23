@@ -1,0 +1,32 @@
+{
+  "name": "cortico-world-bookfish",
+  "version": "0.70.0",
+  "dist": {
+    "tarball": "https://registry.npmjs.org/cortico-world-bookfish/-/cortico-world-bookfish-0.70.0.tgz",
+    "shasum": "b912c88dba7008f2837d24063ad9a9c92ff3d8ed",
+    "integrity": "sha512-Y8DGQIcSjjZS2KzNvgGS2+3ubMQt+C6hB7U+Z/hU7oZyGpY/dc+yUcyzp/X4aFthpZWk1Sj8A7vKRQ9YEoJWrw==",
+    "fileCount": 178,
+    "unpackedSize": 3983257
+  },
+  "downloaded": {
+    "path": "artifacts/registry/cortico-world-bookfish-0.70.0.tgz",
+    "bytes": 1893319,
+    "sha256": "44e2d9cf2edf3030f75c4c9b12b7397cc805ab9bac8efe127f0bbed9018f4e66",
+    "sha1": "b912c88dba7008f2837d24063ad9a9c92ff3d8ed",
+    "sha512_base64": "Y8DGQIcSjjZS2KzNvgGS2+3ubMQt+C6hB7U+Z/hU7oZyGpY/dc+yUcyzp/X4aFthpZWk1Sj8A7vKRQ9YEoJWrw=="
+  },
+  "matches": {
+    "shasum": true,
+    "integrity": true,
+    "file_count": true,
+    "identical_to_candidate": true
+  },
+  "package_json": {
+    "version": "0.70.0",
+    "webUiClient": "lib/webui-reading-order-0c860c36b051.js",
+    "files_includes_asset": true
+  },
+  "file_list_count": 178,
+  "has_final_asset": true,
+  "excluded_bad_files": []
+}
