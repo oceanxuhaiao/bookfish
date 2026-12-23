@@ -8,12 +8,16 @@ type BrowseResult = ReturnType<Library['journalBrowse']>;
 type BooksResult = ReturnType<Library['journalBooks']>;
 type ProbeResult = ReturnType<Library['journalProbe']>;
 type NewResult = ReturnType<Library['journalNew']>;
+type OpenResult = ReturnType<Library['journalOpen']>;
 type Order = 'desc' | 'asc';
 type Limit = 5 | 10 | 20 | 50;
 
 const STORAGE_KEY = 'browse-v1';
 const STORAGE_VERSION = 1;
+const CACHE_SESSION_KEY = 'browse-cache-session';
 const LIMITS: readonly Limit[] = [5, 10, 20, 50];
+const MAX_CACHED_PAGES = 12;
+const MAX_CACHE_SESSIONS = 8;
 
 interface BrowseState {
   v: number;
@@ -32,6 +36,52 @@ export interface FootprintHandle {
   deactivate(): void;
   selectScope(bookKey: string): void;
   dispose(): void;
+}
+
+/**
+ * In-memory, per-tab reuse of the last valid footprint snapshot. It only lives
+ * in the page bundle: nothing about journal content is written to storage.
+ * A random session token stored in the panel memo separates unrelated tabs /
+ * test worlds while surviving panel remounts inside the same tab.
+ */
+interface FootprintMemory {
+  books: BooksResult | null;
+  booksSignature: string;
+  pages: Map<string, BrowseResult>;
+}
+const memories = new Map<string, FootprintMemory>();
+
+function cacheToken(memo: WebUiMemo | undefined): string {
+  try {
+    const saved = memo?.get<unknown>(CACHE_SESSION_KEY, '');
+    if (typeof saved === 'string' && saved.length >= 8 && saved.length <= 80) return saved;
+    const token = typeof globalThis.crypto?.randomUUID === 'function'
+      ? globalThis.crypto.randomUUID()
+      : `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+    memo?.set(CACHE_SESSION_KEY, token);
+    return token;
+  } catch {
+    return 'ephemeral';
+  }
+}
+function memoryFor(memo: WebUiMemo | undefined): FootprintMemory {
+  const token = cacheToken(memo);
+  let memory = memories.get(token);
+  if (!memory) {
+    memory = { books: null, booksSignature: '', pages: new Map() };
+    memories.set(token, memory);
+    while (memories.size > MAX_CACHE_SESSIONS) memories.delete(memories.keys().next().value!);
+  }
+  return memory;
+}
+
+function booksSignatureOf(result: BooksResult): string {
+  return JSON.stringify([result.total, result.books.map((book) => [book.bookKey, book.id, book.revision, book.title, book.author, book.count])]);
+}
+function pageSignatureOf(result: BrowseResult, scope: string, language: string): string {
+  return JSON.stringify([scope, language, result.scope, result.order, result.limit, result.query, result.total, result.position,
+    result.hasPrev, result.hasNext, result.items.map((item) => [item.id, item.sequence, item.recordedAt, item.kind, item.trigger,
+      item.interpretation, item.mood, item.chapters, item.bookKey, item.bookTitle, item.bookAuthor, item.bookRevision])]);
 }
 
 function defaults(): BrowseState {
@@ -71,17 +121,26 @@ function loadState(memo: WebUiMemo | undefined): BrowseState {
   } catch { return base; }
 }
 
-export function mountFootprint(ctx: WebUiPanelContext, say: Say): FootprintHandle {
+export function mountFootprint(ctx: WebUiPanelContext, say: Say, options?: { onFirstSettled?: () => void }): FootprintHandle {
   const memo = ctx.memo;
+  const memory = memoryFor(memo);
   let state = loadState(memo);
   let books: BooksResult = { total: 0, books: [] };
+  let booksSignature = '';
   let page: BrowseResult | null = null;
+  let pageSignature = '';
   let banner: number | null = null;
+  let bannerLastText = '';
   let preview: { items: BrowseItem[]; count: number; maxSequence: number; truncated: boolean } | null = null;
+  let previewSignature = '';
   let active = false, disposed = false, probeBusy = false;
   let epoch = 0;
+  let firstSettled = false;
+  let bookOptionsSignature = '';
+  let lastMessage = '';
+  let listScrollTop = 0;
 
-  const el = (tag: keyof HTMLElementTagNameMap, text = '', parent?: HTMLElement): HTMLElement => {
+  const el = (tag: keyof HTMLElementTagNameMap, text = '', parent?: HTMLElement | DocumentFragment): HTMLElement => {
     const node = document.createElement(tag); if (text) node.textContent = text; parent?.append(node); return node;
   };
   const root = document.createElement('section'); root.className = 'bf-footprint';
@@ -145,6 +204,16 @@ export function mountFootprint(ctx: WebUiPanelContext, say: Say): FootprintHandl
   const detail = el('section', '', root) as HTMLElement; detail.className = 'bf-fp-detail'; detail.hidden = true;
   detail.setAttribute('aria-label', say('足迹详情', 'Footprint detail'));
 
+  function setText(node: HTMLElement, text: string): void { if (node.textContent !== text) node.textContent = text; }
+  function setHidden(node: HTMLElement, hidden: boolean): void { if (node.hidden !== hidden) node.hidden = hidden; }
+  function setDisabled(node: HTMLButtonElement, disabled: boolean): void { if (node.disabled !== disabled) node.disabled = disabled; }
+  function setListScroll(target: number): void {
+    // Avoid a synchronous layout (forced style/layout) when the list is already at the target offset.
+    if (target === listScrollTop) return;
+    list.scrollTop = target;
+    listScrollTop = target;
+  }
+
   function scopeArg(scope = state.scope): string | { bookKey: string } { return scope === 'all' ? 'all' : { bookKey: scope }; }
   function boundary(scope = state.scope): number | undefined {
     const value = scope === 'all' ? state.lastPresented.all : state.lastPresented.books[scope];
@@ -158,19 +227,26 @@ export function mountFootprint(ctx: WebUiPanelContext, say: Say): FootprintHandl
     state.savedAt = Date.now();
     try { memo?.set(STORAGE_KEY, state); } catch { /* storage refused: keep the in-memory state */ }
   }
-  function setMessage(text: string): void { message.textContent = text; }
+  function setMessage(text: string): void {
+    if (text === lastMessage) return;
+    lastMessage = text;
+    message.textContent = text;
+  }
 
   function bookLabelOf(book: BooksResult['books'][number]): string {
     const author = book.author ? ` · ${book.author}` : '';
     const version = book.revision ? ` · v${book.revision.slice(0, 8)}` : '';
     return `${book.title}${author}${version}（${book.count}）`;
   }
-  function renderBookOptions(): void {
+  function renderBookOptions(force = false): void {
     const keyword = search.value.trim().normalize('NFKC').toLowerCase();
     const matches = books.books.filter((book) => !keyword
       || book.title.normalize('NFKC').toLowerCase().includes(keyword)
       || (book.author ?? '').normalize('NFKC').toLowerCase().includes(keyword)
       || book.revision.toLowerCase().startsWith(keyword));
+    const signature = JSON.stringify([books.total, books.books.map((book) => [book.bookKey, book.id, book.revision, book.title, book.author, book.count]), keyword, state.scope]);
+    if (!force && signature === bookOptionsSignature) return;
+    bookOptionsSignature = signature;
     bookSelect.replaceChildren();
     const all = document.createElement('option'); all.value = ''; all.textContent = say(`全部书籍（${books.total}）`, `All books (${books.total})`);
     bookSelect.append(all);
@@ -187,7 +263,7 @@ export function mountFootprint(ctx: WebUiPanelContext, say: Say): FootprintHandl
     bookSelect.value = state.scope === 'all' ? '' : state.scope;
     if (keyword && !matches.length) setMessage(say('没有匹配的书籍，换个关键词试试。', 'No matching book; try another keyword.'));
     else if (!books.books.length) setMessage(say('还没有可浏览的阅读足迹。', 'No footprints to browse yet.'));
-    else if (message.textContent?.startsWith(say('没有匹配', 'No matching'))) setMessage('');
+    else if (lastMessage.startsWith(say('没有匹配', 'No matching'))) setMessage('');
   }
 
   /** True while the list already shows the newest end of the current order, so a reminder would point at its own page. */
@@ -197,23 +273,33 @@ export function mountFootprint(ctx: WebUiPanelContext, say: Say): FootprintHandl
     return state.order === 'desc' ? page.position.start <= 1 : !page.hasNext;
   }
   function renderBanner(): void {
-    bannerBox.hidden = !active || preview !== null || banner === null || onNewestPage();
+    const hidden = !active || preview !== null || banner === null || onNewestPage();
+    setHidden(bannerBox, hidden);
     if (banner === null) return;
-    bannerText.textContent = say(`大肥鱼新增了 ${banner} 条足迹`, `New footprints: ${banner}`);
-    bannerOpen.textContent = say('查看新增', 'View new');
+    const text = say(`大肥鱼新增了 ${banner} 条足迹`, `New footprints: ${banner}`);
+    if (text !== bannerLastText) { bannerLastText = text; bannerText.textContent = text; }
+    setText(bannerOpen, say('查看新增', 'View new'));
   }
   function renderPreview(): void {
-    previewBox.hidden = preview === null;
-    if (!preview) { previewList.replaceChildren(); return; }
+    const hidden = preview === null;
+    setHidden(previewBox, hidden);
+    if (!preview) {
+      if (previewSignature !== '') { previewSignature = ''; previewList.replaceChildren(); }
+      return;
+    }
+    const signature = JSON.stringify([preview.count, preview.truncated, preview.items.map((item) => [item.id, item.sequence]), state.scope, ctx.language]);
+    if (signature === previewSignature) return;
+    previewSignature = signature;
     previewTitle.textContent = preview.truncated
       ? say(`本次新增 ${preview.count} 条，显示 ${preview.items.length} 条`, `${preview.count} new; showing ${preview.items.length}`)
       : say(`本次新增 ${preview.count} 条`, `${preview.count} new`);
-    previewList.replaceChildren();
-    for (const item of preview.items) card(item, previewList);
-    if (!preview.items.length) el('p', say('没有可预览的记录。', 'Nothing to preview.'), previewList);
+    const fragment = document.createDocumentFragment();
+    for (const item of preview.items) card(item, fragment);
+    if (!preview.items.length) el('p', say('没有可预览的记录。', 'Nothing to preview.'), fragment);
+    previewList.replaceChildren(fragment);
   }
 
-  function card(item: BrowseItem, parent: HTMLElement): HTMLElement {
+  function card(item: BrowseItem, parent: HTMLElement | DocumentFragment): HTMLElement {
     const row = document.createElement('article'); row.className = 'bf-fp-card';
     const when = new Date(item.recordedAt);
     const time = el('small', `${when.toLocaleString(ctx.language)} · ${kindLabel(item.kind)}${state.scope === 'all' ? ` · 《${item.bookTitle}》` : ''}`, row);
@@ -257,37 +343,96 @@ export function mountFootprint(ctx: WebUiPanelContext, say: Say): FootprintHandl
   function currentQuery(): string {
     return footprintSearch.value.trim();
   }
-  function renderList(restoreScroll = false): void {
-    list.replaceChildren();
-    if (!page) { el('p', say('正在载入阅读足迹…', 'Loading footprints…'), list); return; }
-    if (!page.items.length) {
-      const text = page.query.length
-        ? say(`没有匹配「${page.query.join(' ')}」的阅读足迹。`, `No footprints match “${page.query.join(' ')}”.`)
-        : say('当前筛选范围没有可显示的阅读足迹。', 'No footprints in this range.');
-      el('p', text, list);
-    } else {
-      for (const item of page.items) card(item, list);
+  function filterKey(scope = state.scope, order = state.order, limit = state.limit, query = currentQuery()): string {
+    return JSON.stringify([scope, order, limit, query]);
+  }
+  function rememberPage(result: BrowseResult, key = filterKey()): void {
+    memory.pages.delete(key);
+    memory.pages.set(key, result);
+    while (memory.pages.size > MAX_CACHED_PAGES) memory.pages.delete(memory.pages.keys().next().value!);
+  }
+  function lookupCachedPage(): BrowseResult | null {
+    const cached = memory.pages.get(filterKey());
+    if (!cached) return null;
+    if (state.anchor === null) return cached.position.start <= 1 ? cached : null;
+    const first = cached.page.firstSequence;
+    return first !== null && first === state.anchor ? cached : null;
+  }
+  function applyBooks(next: BooksResult, fromCache = false): void {
+    books = next;
+    const signature = booksSignatureOf(next);
+    if (!fromCache) {
+      memory.books = next;
+      memory.booksSignature = signature;
     }
+    if (state.scope !== 'all' && !next.books.some((book) => book.bookKey === state.scope)) {
+      state.scope = 'all'; state.anchor = null; save();
+    }
+    if (signature === booksSignature) return;
+    booksSignature = signature;
+    renderBookOptions(true);
+  }
+  function applyProbeResult(scope: string, result: ProbeResult, since: number | undefined, refreshFromBooks: boolean): void {
+    if (since === undefined) {
+      setBoundary(scope, result.headSequence ?? 0); save();
+      if (banner !== null) { banner = null; renderBanner(); }
+    } else {
+      const next = result.count > 0 ? result.count : null;
+      const changed = next !== banner;
+      banner = next;
+      if (next !== null && changed && !refreshFromBooks) void refreshBooks();
+      renderBanner();
+    }
+  }
+  function applyPage(result: BrowseResult, restoreScroll: boolean): void {
+    rememberPage(result);
+    const signature = pageSignatureOf(result, state.scope, ctx.language);
+    const changed = signature !== pageSignature || !list.firstElementChild;
+    page = result;
+    state.anchor = result.page.firstSequence;
+    save();
+    if (changed) renderList(restoreScroll);
+    else if (restoreScroll) setListScroll(state.scrollTop);
+    renderBanner();
+    setMessage('');
+  }
+
+  function renderList(restoreScroll = false): void {
+    const signature = page ? pageSignatureOf(page, state.scope, ctx.language) : 'empty';
+    const contentChanged = signature !== pageSignature || !list.firstElementChild;
+    pageSignature = signature;
+    if (contentChanged) {
+      const fragment = document.createDocumentFragment();
+      if (!page) { el('p', say('正在载入阅读足迹…', 'Loading footprints…'), fragment); }
+      else if (!page.items.length) {
+        const text = page.query.length
+          ? say(`没有匹配「${page.query.join(' ')}」的阅读足迹。`, `No footprints match “${page.query.join(' ')}”.`)
+          : say('当前筛选范围没有可显示的阅读足迹。', 'No footprints in this range.');
+        el('p', text, fragment);
+      } else {
+        for (const item of page.items) card(item, fragment);
+      }
+      list.replaceChildren(fragment);
+    }
+    if (!page) return;
     const start = page.position.start, total = page.total, limit = page.limit;
     const pageIndex = Math.floor((Math.max(start, 1) - 1) / limit) + 1;
     const pageCount = Math.max(1, Math.ceil(total / limit));
-    if (page.query.length) {
-      pagerText.textContent = total === 0
+    const text = page.query.length
+      ? (total === 0
         ? say(`匹配「${page.query.join(' ')}」0 条`, `No match for “${page.query.join(' ')}”`)
-        : say(`匹配 ${total} 条 · 第 ${pageIndex} / ${pageCount} 页`, `Matches ${total} · page ${pageIndex} / ${pageCount}`);
-    } else {
-      pagerText.textContent = total === 0
+        : say(`匹配 ${total} 条 · 第 ${pageIndex} / ${pageCount} 页`, `Matches ${total} · page ${pageIndex} / ${pageCount}`))
+      : (total === 0
         ? say('共 0 条', '0 records')
-        : say(`第 ${pageIndex} / ${pageCount} 页 · 共 ${total} 条`, `Page ${pageIndex} / ${pageCount} · ${total} records`);
-    }
-    prevButton.disabled = !page.hasPrev;
-    nextButton.disabled = !page.hasNext;
-    latestButton.disabled = !page.items.length;
-    if (restoreScroll) list.scrollTop = state.scrollTop;
-    else list.scrollTop = 0;
+        : say(`第 ${pageIndex} / ${pageCount} 页 · 共 ${total} 条`, `Page ${pageIndex} / ${pageCount} · ${total} records`));
+    setText(pagerText, text);
+    setDisabled(prevButton, !page.hasPrev);
+    setDisabled(nextButton, !page.hasNext);
+    setDisabled(latestButton, !page.items.length);
+    if (contentChanged) setListScroll(restoreScroll ? state.scrollTop : 0);
   }
 
-  async function browse(filters: { cursor?: BrowseResult['nextCursor']; anchor?: number | null } = {}, restoreScroll = false): Promise<void> {
+  async function loadPage(filters: { cursor?: BrowseResult['nextCursor']; anchor?: number | null } = {}, restoreScroll = false): Promise<void> {
     const ticket = ++epoch;
     const usedAnchor = filters.anchor !== undefined && filters.anchor !== null;
     try {
@@ -299,33 +444,65 @@ export function mountFootprint(ctx: WebUiPanelContext, say: Say): FootprintHandl
       const result = await ctx.invoke<BrowseResult>('journal_browse', [args]);
       if (disposed || ticket !== epoch) return;
       if (usedAnchor && result.items.length === 0 && result.total > 0) {
-        // The anchored record is gone and no older neighbour exists; show the first page instead.
-        await browse({}, restoreScroll);
+        await loadPage({}, restoreScroll);
         return;
       }
-      page = result;
-      state.anchor = result.page.firstSequence;
-      save();
-      renderList(restoreScroll);
-      renderBanner();
-      setMessage('');
+      applyPage(result, restoreScroll);
     } catch (error) {
       if (disposed || ticket !== epoch) return;
-      if (usedAnchor) { await browse({}, restoreScroll); return; }
-      page = null; renderList(false);
+      if (usedAnchor) { await loadPage({}, restoreScroll); return; }
+      page = null; pageSignature = ''; renderList(false);
       setMessage(String(error));
     }
+  }
+  // Compatibility name used by the event handlers and tests.
+  const browse = loadPage;
+
+  async function openInitial(restoreScroll = true, fallback = false): Promise<void> {
+    const ticket = ++epoch;
+    const scope = state.scope;
+    const query = currentQuery();
+    const anchor = state.anchor;
+    const since = boundary(scope);
+    const args: Record<string, unknown> = { scope: scopeArg(scope), order: state.order, limit: state.limit, probeSince: since ?? null };
+    if (query) args.query = query;
+    if (anchor !== null) args.anchorSequence = anchor;
+    try {
+      const result = await ctx.invoke<OpenResult>('journal_open', [args]);
+      if (disposed || ticket !== epoch) return;
+      if (anchor !== null && result.browse.items.length === 0 && result.browse.total > 0 && !fallback) {
+        applyBooks(result.books);
+        applyProbeResult(scope, result.probe, since, true);
+        state.anchor = null; save();
+        await openInitial(restoreScroll, true);
+        return;
+      }
+      applyBooks(result.books);
+      applyProbeResult(scope, result.probe, since, true);
+      applyPage(result.browse, restoreScroll);
+      settleFirst();
+    } catch (error) {
+      if (disposed || ticket !== epoch) return;
+      if (anchor !== null && !fallback) {
+        state.anchor = null; save();
+        await openInitial(restoreScroll, true);
+        return;
+      }
+      setMessage(String(error));
+      settleFirst();
+    }
+  }
+  function settleFirst(): void {
+    if (firstSettled || disposed) return;
+    firstSettled = true;
+    try { options?.onFirstSettled?.(); } catch { /* secondary loading must never break the journal */ }
   }
 
   async function refreshBooks(): Promise<void> {
     try {
       const result = await ctx.invoke<BooksResult>('journal_books', []);
       if (disposed) return;
-      books = result;
-      if (state.scope !== 'all' && !result.books.some((book) => book.bookKey === state.scope)) {
-        state.scope = 'all'; state.anchor = null; save();
-      }
-      renderBookOptions();
+      applyBooks(result);
     } catch { /* the next activation retries */ }
   }
 
@@ -337,13 +514,7 @@ export function mountFootprint(ctx: WebUiPanelContext, say: Say): FootprintHandl
       const since = boundary(scope);
       const result = await ctx.invoke<ProbeResult>('journal_probe', [{ scope: scopeArg(scope), since: since ?? null }]);
       if (disposed || !active || scope !== state.scope) return;
-      if (since === undefined) {
-        setBoundary(scope, result.headSequence ?? 0); save(); banner = null;
-      } else {
-        banner = result.count > 0 ? result.count : null;
-        if (banner !== null) void refreshBooks();
-      }
-      renderBanner();
+      applyProbeResult(scope, result, since, false);
     } catch { /* a probe failure never advances the boundary and retries next tick */ }
     finally { probeBusy = false; }
   }
@@ -384,8 +555,9 @@ export function mountFootprint(ctx: WebUiPanelContext, say: Say): FootprintHandl
     state.scope = value === '' ? 'all' : value;
     state.anchor = null; preview = null; banner = null;
     renderPreview(); renderBanner(); save();
-    void browse();
-    void probe();
+    const cached = lookupCachedPage();
+    if (cached) { page = cached; renderList(true); setMessage(''); }
+    void openInitial();
   }, { signal: ctx.signal });
   orderSelect.addEventListener('change', () => {
     state.order = orderSelect.value === 'asc' ? 'asc' : 'desc';
@@ -411,10 +583,11 @@ export function mountFootprint(ctx: WebUiPanelContext, say: Say): FootprintHandl
   latestButton.addEventListener('click', () => { if (page) void browse({ anchor: page.headSequence }); }, { signal: ctx.signal });
   let scrollTimer: ReturnType<typeof setTimeout> | undefined;
   list.addEventListener('scroll', () => {
+    listScrollTop = list.scrollTop;
     if (scrollTimer) clearTimeout(scrollTimer);
-    scrollTimer = setTimeout(() => { if (disposed) return; state.scrollTop = list.scrollTop; save(); }, 250);
+    scrollTimer = setTimeout(() => { if (disposed) return; state.scrollTop = listScrollTop; save(); }, 250);
   }, { signal: ctx.signal });
-  const flush = () => { state.scrollTop = list.scrollTop; save(); };
+  const flush = () => { state.scrollTop = listScrollTop; save(); };
   globalThis.addEventListener?.('pagehide', flush, { signal: ctx.signal });
 
   // The lightweight probe shares the existing 2s cadence and only runs while trail is visible.
@@ -425,12 +598,18 @@ export function mountFootprint(ctx: WebUiPanelContext, say: Say): FootprintHandl
     activate() {
       if (disposed || active) return;
       active = true;
-      void (async () => {
-        await refreshBooks();
-        if (disposed || !active) return;
-        await browse(state.anchor === null ? {} : { anchor: state.anchor }, true);
-        await probe();
-      })();
+      if (memory.books) applyBooks(memory.books, true);
+      const cached = lookupCachedPage();
+      if (cached) {
+        page = cached;
+        renderList(true);
+        renderBanner();
+        setMessage('');
+        void openInitial(true);
+        settleFirst();
+        return;
+      }
+      void openInitial(true);
     },
     deactivate() {
       active = false;
@@ -441,8 +620,21 @@ export function mountFootprint(ctx: WebUiPanelContext, say: Say): FootprintHandl
       state.scope = bookKey; state.anchor = null; preview = null; banner = null;
       save(); renderPreview(); renderBanner();
       if (!active) { active = true; }
-      void (async () => { await refreshBooks(); bookSelect.value = bookKey; await browse(); await probe(); })();
+      if (memory.books) applyBooks(memory.books, true);
+      bookSelect.value = bookKey;
+      const cached = lookupCachedPage();
+      if (cached) {
+        page = cached;
+        renderList(true);
+        setMessage('');
+      }
+      void openInitial(true);
     },
-    dispose() { disposed = true; active = false; if (scrollTimer) clearTimeout(scrollTimer); if (searchTimer) clearTimeout(searchTimer); flush(); },
+    dispose() {
+      disposed = true; active = false;
+      if (scrollTimer) clearTimeout(scrollTimer);
+      if (searchTimer) clearTimeout(searchTimer);
+      flush();
+    },
   };
 }

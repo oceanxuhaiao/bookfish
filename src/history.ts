@@ -149,6 +149,17 @@ export class HistoryStore{
   const row=this.sql.prepare('SELECT MIN(sequence) AS tail, MAX(sequence) AS head FROM history WHERE '+conditions.join(' AND ')+' AND '+search.sql).get(...args,...search.args) as any;
   return {head:row?.head===null||row?.head===undefined?null:Number(row.head),tail:row?.tail===null||row?.tail===undefined?null:Number(row.tail)};
  }
+ /** Existing episode ids with their book revisions for maintenance filters; one indexed query. */
+ existingEpisodeBooks(version:number,ids:readonly string[]):Array<{id:string;bookKey:string}>{
+  if(!ids.length)return [];
+  const out:Array<{id:string;bookKey:string}>=[];
+  for(let offset=0;offset<ids.length;offset+=400){
+   const chunk=ids.slice(offset,offset+400);
+   const placeholders=chunk.map(()=>'?').join(',');
+   for(const r of this.sql.prepare('SELECT id, bookKey FROM history WHERE kind=? AND id IN ('+placeholders+') AND '+visibility).iterate('episodes',...chunk,version,version))out.push({id:String(r.id),bookKey:String(r.bookKey)});
+  }
+  return out;
+ }
  /** Per-book footprint counts in one aggregate query (no per-book list query). */
  bookAggregates(version:number,filter:HistoryFilter={}):Array<{bookKey:string;count:number;head:number;tail:number}>{
   const {conditions,args}=this.clauses('episodes',version,filter);

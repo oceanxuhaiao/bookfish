@@ -59,6 +59,25 @@ function world(options: { title?: string } = {}) {
   return { ctx, world: instance, host };
 }
 
+it('protects an unfinished book from tool switches while leaving manual selection available', async () => {
+  const { key, invoke, tool } = await mount();
+  const other = await invoke('status', 'import', [{
+    filename: 'second.txt', title: '第二本', author: '测试作者',
+    base64: Buffer.from(bookText().replaceAll('灯塔', '海岸') + '另一段故事。').toString('base64'),
+  }]) as { book: { key: string } };
+  const second = other.book.key;
+  expect(second).not.toBe(key);
+  await invoke('status', 'select', [key]);
+  const pick = (bookKey: string) => tool('bookfish_select_book', { bookKey });
+  expect(await pick(second)).toMatchObject({ ok: false, error: expect.stringContaining('未允许中途换书') });
+  expect((await invoke('status', 'get', []) as any).status.library.current.key).toBe(key);
+  await invoke('status', 'select', [second]);
+  await invoke('settings', 'save', [{ allowAutonomousBookSwitch: true }]);
+  expect((await pick(key)).ok).toBe(true);
+  await invoke('settings', 'save', [{ allowAutonomousBookSwitch: false }]);
+  expect((await pick(second)).ok).toBe(false);
+});
+
 async function mount(options: { title?: string } = {}) {
   const parts = world(options);
   mounted.push(parts.world as unknown as { stop: () => Promise<void> });

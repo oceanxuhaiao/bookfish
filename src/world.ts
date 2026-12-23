@@ -211,6 +211,8 @@ export class BookfishWorld implements World {
   status(
     novelFetch: ReturnType<NovelFetches['status']> = this.novelFetches.status(),
     libraryStatus: ReturnType<Library['status']> = this.library.status(),
+    selectionSummary?: ReturnType<SelectionCoordinator['compact']>,
+    planView?: ReturnType<Library['planView']>,
   ): BookfishStatus {
     const available = this.host?.cognition !== undefined;
     return {
@@ -221,8 +223,8 @@ export class BookfishWorld implements World {
       output: 'persona-mediated', sharing: this.sharing.status(), reviewError: this.reviewFlow.error, networkEnabled: this.opts.cfg.allowNetwork, library: libraryStatus,
       novelFetch,
       serial: this.serialSync.status(),
-      selection: this.host ? this.selection.compact() : this.selection.detached(),
-      plan: this.planSummary(),
+      selection: selectionSummary ?? (this.host ? this.selection.compact() : this.selection.detached()),
+      plan: this.planSummary(planView),
     };
   }
   envPromptVars(): Record<string, string> { return {}; }
@@ -231,9 +233,9 @@ export class BookfishWorld implements World {
    * capability dumps, storage probes and ownership details that never change a
    * reading decision, because every field here is resent on each model request.
    */
-  private planSummary() {
+  private planSummary(planView?: ReturnType<Library['planView']>) {
     if (!this.host) return { enabled: false, revision: 0, total: 0, completed: 0, current: null, next: null, seriesCount: 0, deferred: 0, missing: 0 };
-    const view = this.library.planView();
+    const view = planView ?? this.library.planView();
     const now = Date.now();
     return {
       enabled: view.enabled, revision: view.revision, total: view.total, completed: view.completedCount,
@@ -276,7 +278,22 @@ export class BookfishWorld implements World {
       bookfish_claim_share: args => this.sharing.claim(args), bookfish_report_share: args => this.sharing.report(args),
       bookfish_drop_share: args => this.sharing.drop(args.shareId),
       bookfish_get_status: () => this.modelStatus(), bookfish_list_books: () => this.library.list(),
-      bookfish_select_book: (args) => { const result = this.library.select(args.bookKey); this.scheduler.changed(); this.selection.onSelectionChanged(String(args.bookKey)); void this.voice.revalidate(); return result; },
+      bookfish_select_book: (args) => {
+        const target = requiredText(args.bookKey, 'bookKey', 150);
+        const current = this.library.status().current;
+        // First selection, continuing after genuine completion and same-revision
+        // requests stay open; an unfinished/paused/caught-up current book does not.
+        // Refuse before touching the library or scheduler so progress and in-flight
+        // reading stay intact unless the user opted into autonomous mid-book switches.
+        if (current && !current.complete && current.key !== target && this.opts.cfg.allowAutonomousBookSwitch !== true) {
+          throw new Error('当前书还没读完，用户未允许中途换书。请保留当前书目，不要重试。');
+        }
+        const result = this.library.select(target);
+        this.scheduler.changed();
+        this.selection.onSelectionChanged(String(args.bookKey));
+        void this.voice.revalidate();
+        return result;
+      },
       bookfish_read_next: async (args, signal) => {
         this.scheduler.authorize(args.opportunityId);
         const current = this.library.status().current;
@@ -445,13 +462,13 @@ export class BookfishWorld implements World {
     return readFileSync(join(PROTOCOL_DIR, `${name}.md`), 'utf8');
   }
   private readingLamp(en: boolean): WorldLamp {
-    const status = this.library.status();
     const label = en ? 'Reading' : '阅读';
     if (!this.host) return { label, state: 'offline', hint: en ? 'Bookfish is not mounted' : '扩展未挂载' };
-    if (status.textStore?.error) return { label, state: 'error', hint: en ? `Full-text folder unavailable: ${status.textStore.error}` : `全文目录不可用：${status.textStore.error}` };
+    const status = this.library.lampState();
+    if (status.textStoreError) return { label, state: 'error', hint: en ? `Full-text folder unavailable: ${status.textStoreError}` : `全文目录不可用：${status.textStoreError}` };
     if (status.paused) return { label, state: 'offline', hint: en ? 'Reading is paused' : '阅读已暂停' };
-    if (!status.current) return { label, state: 'online', hint: en ? 'No current book' : '书架空着，没有正在读的书' };
-    return { label, state: 'online', hint: en ? `Reading “${status.current.title}”` : `正在读《${status.current.title}》` };
+    if (!status.currentTitle) return { label, state: 'online', hint: en ? 'No current book' : '书架空着，没有正在读的书' };
+    return { label, state: 'online', hint: en ? `Reading “${status.currentTitle}”` : `正在读《${status.currentTitle}》` };
   }
   webUi(language?: Language): WorldWebUiDecl {
     const en = language !== undefined && language !== 'zh' && language !== 'zh-Hant';
@@ -578,24 +595,36 @@ export class BookfishWorld implements World {
         if (method === 'get' && args.length === 0) {
           // The panel polls this every couple of seconds. Resolve each snapshot
           // once: novel status scans resumable folders, and library.status()
-          // probes storage and story state.
+          // probes storage and story state. The same bounded book views feed
+          // selection, plan and status so one poll never rebuilds them three times.
           const novel = this.novelFetches.status();
-          const libraryStatus = this.host ? this.library.status() : undefined;
+          const libraryStatus = this.host ? this.library.status(false) : undefined;
+          const books = this.host ? this.library.panelBooks() : [];
+          const bookMap = new Map(books.map(book => [book.key, book]));
+          const selection = this.host ? this.selection.view(bookMap) : this.selection.detachedView();
+          const selectionSummary = this.host ? this.selection.compact(selection) : this.selection.detached();
+          const plan = this.host ? this.library.planView(bookMap) : null;
           return {
             discussions: this.discussions.list(), config: { ...this.opts.cfg },
-            status: libraryStatus ? this.status(novel, libraryStatus) : this.status(novel),
-            books: this.host ? this.library.list() : [],
+            status: libraryStatus ? this.status(novel, libraryStatus, selectionSummary, plan ?? undefined) : this.status(novel, undefined, selectionSummary, plan ?? undefined),
+            books,
             journal: this.host && libraryStatus!.current ? this.library.journal() : null,
             reviews: this.host && libraryStatus!.current ? this.library.reviews() : null,
             novel,
             serial: this.serialSync.status(),
-            selection: this.host ? this.selection.view() : this.selection.detachedView(),
-            plan: this.host ? this.library.planView() : null,
+            selection,
+            plan,
             importBatches: this.host ? this.library.importBatches() : [],
           };
         }
         if (!this.host) throw new Error('Bookfish is not mounted');
-        if (method === 'book' && args.length === 1) { const key = requiredText(args[0], 'bookKey', 150); const book = this.library.list().find(b=>b.key===key); if (!book) throw new Error('Book not found'); return { book, journal: this.library.journal(key), reviews: this.library.reviews(key) }; }
+        if (method === 'book' && args.length === 1) { const key = requiredText(args[0], 'bookKey', 150); const book = this.library.panelBook(key); if (!book) throw new Error('Book not found'); return { book, journal: this.library.journal(key), reviews: this.library.reviews(key) }; }
+        if (method === 'book_quality' && args.length === 1) {
+          const key = requiredText(args[0], 'bookKey', 150);
+          const detail = this.library.qualityReport(key);
+          if (!detail) throw new Error('Book not found');
+          return detail;
+        }
         if (method === 'timeline' && args.length === 1) { const o = args[0] as { bookKey?: unknown; before?: unknown }; if (!o || typeof o !== 'object') throw new Error('Invalid timeline request'); return this.library.timeline(o.bookKey, o.before); }
         if (method === 'novel_status' && args.length === 0) return this.novelFetches.status();
         if (method === 'selection_summary' && args.length <= 1) return this.selection.summary(args[0]);
@@ -732,6 +761,7 @@ export class BookfishWorld implements World {
         if (method === 'episode' && args.length === 1) return this.library.episode(args[0]);
         // Read-only footprint browser for the WebUI. It never writes and never touches the model tools.
         if (method === 'journal_browse' && args.length === 1) return this.library.journalBrowse(args[0]);
+        if (method === 'journal_open' && args.length === 1) return this.library.journalOpen(args[0]);
         if (method === 'journal_books' && args.length === 0) return this.library.journalBooks();
         if (method === 'journal_probe' && args.length === 1) return this.library.journalProbe(args[0]);
         if (method === 'journal_new' && args.length === 1) return this.library.journalNew(args[0]);

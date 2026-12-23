@@ -39,3 +39,15 @@ it('omits retired browser controls and rejects their settings writes',async()=>{
  await expect(world.webUi!().invoke!('settings','save',[{browserBridgeEnabled:true}])).rejects.toThrow(/Unsupported/);
  expect(field('allowNetwork')).not.toBeNull();
 });
+
+it('defaults the mid-book autonomous switch off for legacy configs and persists an explicit toggle',async()=>{
+ delete context.cfg.allowAutonomousBookSwitch;
+ await mount();
+ expect(field('allowAutonomousBookSwitch')).not.toBeNull();
+ expect(field('allowAutonomousBookSwitch').checked).toBe(false);
+ expect(root.textContent).toContain('允许大肥鱼中途换书');
+ await expect(world.webUi!().invoke!('settings','save',[{allowAutonomousBookSwitch:'true'}])).rejects.toThrow();
+ change('allowAutonomousBookSwitch',true);submit();
+ await vi.waitFor(()=>expect(root.textContent).toContain('已保存，下次'));
+ expect(context.cfg.allowAutonomousBookSwitch).toBe(true);
+});

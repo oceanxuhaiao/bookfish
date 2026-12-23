@@ -1,8 +1,9 @@
-import type { CompletenessProof, IntegrityAnomaly, IntegrityReport, IntegritySummary } from '../content-integrity/model.ts';
+import type { CompletenessProof, IntegrityAnomaly, IntegrityReport, IntegrityReportDigest, IntegritySummary } from '../content-integrity/model.ts';
 
 type QualityBook = {
   integrity?: unknown;
   qualityReport?: unknown;
+  qualityReportDigest?: unknown;
   integrityUnavailable?: unknown;
   identity?: unknown;
   importSource?: unknown;
@@ -40,11 +41,14 @@ const proofLabels: Array<[keyof CompletenessProof, string, string]> = [
 ];
 
 /** Display persisted evidence only; never infer whole-book proof from a clean scan. */
-export function renderQuality(parent: HTMLElement, book: QualityBook, say: (zh: string, en: string) => string): void {
+export function renderQuality(parent: HTMLElement, book: QualityBook, say: (zh: string, en: string) => string, loadReport?: () => Promise<unknown>): void {
   const candidate = book.qualityReport as IntegrityReport | undefined;
   const report = candidate && typeof candidate === 'object' && candidate.coverage && candidate.summary ? candidate : undefined;
+  const digestRaw = book.qualityReportDigest;
+  const digest = !report && digestRaw && typeof digestRaw === 'object' && typeof (digestRaw as { state?: unknown }).state === 'string'
+    ? digestRaw as IntegrityReportDigest : undefined;
   const stored = book.integrity && typeof book.integrity === 'object' ? book.integrity as Partial<IntegritySummary> : undefined;
-  const summary = mergeSummary(report?.summary, stored);
+  const summary = mergeSummary(report?.summary ?? digest?.summary, stored);
   const unavailable = book.integrityUnavailable && typeof book.integrityUnavailable === 'object' ? book.integrityUnavailable as Record<string, unknown> : undefined;
   const section = document.createElement('details'); section.className = 'bf-quality'; parent.append(section);
   const heading = document.createElement('summary');
@@ -72,7 +76,7 @@ export function renderQuality(parent: HTMLElement, book: QualityBook, say: (zh: 
   if (summary.state === 'N0_NORMAL') line(say('未发现异常只代表当前审查范围；不代表已经证明全本完整。', 'No anomaly only means the reviewed scope; it does not prove the whole book is complete.'));
 
   sub(say('完整性', 'Completeness'));
-  const proof = report?.completenessProof;
+  const proof = (report?.completenessProof ?? digest?.completenessProof) as Partial<CompletenessProof> | undefined;
   const proofVerified = Boolean(proof && proof.catalogVerified && proof.bodyCoverageVerified && proof.versionConsistent
     && proof.externalCrossCheck && proof.externalCoverageVerified === true && proof.catalogFingerprintVerified === true
     && proof.declaredTotalVerified === true && proof.noUnexplainedConflicts !== false);
@@ -93,26 +97,66 @@ export function renderQuality(parent: HTMLElement, book: QualityBook, say: (zh: 
   if (summary.reviewTotal !== undefined) {
     line(say('复核队列：待处理 ', 'Review queue: pending ') + (summary.reviewPending ?? 0) + say('；已应用 ', '; applied ') + (summary.reviewApplied ?? 0) + say('；需人工 ', '; manual ') + (summary.reviewManual ?? 0) + say('；状态 ', '; status ') + (summary.reviewStatus ?? 'unknown') + (summary.reviewUpdatedAt ? say('；更新 ', '; updated ') + summary.reviewUpdatedAt : ''));
   } else line(say('复核队列：尚未记录', 'Review queue: not recorded'));
-  if (report?.coverage && (report.coverage.anomaliesDetected !== summary.anomalies || report.coverage.reportTruncated)) {
-    line(say('报告记录：检出 ' + report.coverage.anomaliesDetected + '，保留 ' + report.coverage.anomaliesRetained + (report.coverage.reportTruncated ? '；明细已截限' : ''), 'Report detected ' + report.coverage.anomaliesDetected + ', retained ' + report.coverage.anomaliesRetained + (report.coverage.reportTruncated ? '; details capped' : '')));
+  const coverage = report?.coverage ?? digest?.coverage;
+  if (coverage && coverage.anomaliesDetected !== undefined && (coverage.anomaliesDetected !== summary.anomalies || coverage.reportTruncated)) {
+    line(say('报告记录：检出 ' + coverage.anomaliesDetected + '，保留 ' + coverage.anomaliesRetained + (coverage.reportTruncated ? '；明细已截限' : ''), 'Report detected ' + coverage.anomaliesDetected + ', retained ' + coverage.anomaliesRetained + (coverage.reportTruncated ? '; details capped' : '')));
   }
 
+  const anomalyCount = report ? report.anomalies.length : (digest?.anomalyCount ?? 0);
   if (report?.anomalies.length) {
     const details = document.createElement('details'); details.className = 'bf-quality-anomalies'; section.append(details);
     const summaryEl = document.createElement('summary'); summaryEl.textContent = say('查看异常与证据', 'View anomalies and evidence'); details.append(summaryEl);
-    for (const anomaly of report.anomalies.slice(0, 20)) renderAnomaly(details, anomaly, report, say);
-    if (report.anomalies.length > 20) { const more = document.createElement('p'); more.textContent = say('其余异常已截限；完整数量见上方统计。', 'More anomalies are capped; see the totals above.'); details.append(more); }
+    appendAnomalies(details, report, say);
+  } else if (!report && digest && anomalyCount > 0) {
+    // The compact snapshot carries counts only; the full anomaly detail is
+    // fetched on demand the first time the user opens this section.
+    const details = document.createElement('details'); details.className = 'bf-quality-anomalies'; section.append(details);
+    const summaryEl = document.createElement('summary'); summaryEl.textContent = say('查看异常与证据', 'View anomalies and evidence'); details.append(summaryEl);
+    let loading = false, loaded = false;
+    if (!loadReport) {
+      const note = document.createElement('p'); note.textContent = say('完整报告未加载。', 'Full report not loaded.'); details.append(note);
+    } else {
+      details.addEventListener('toggle', () => {
+        if (!details.open || loading || loaded) return;
+        loading = true;
+        void (async () => {
+          try {
+            const full = await loadReport();
+            if (!section.parentNode || !details.parentNode) return;
+            const loadedReport = full && typeof full === 'object' && Array.isArray((full as IntegrityReport).anomalies)
+              ? full as IntegrityReport : undefined;
+            if (loadedReport) {
+              loaded = true;
+              details.replaceChildren(summaryEl);
+              appendAnomalies(details, loadedReport, say);
+            } else {
+              const note = document.createElement('p'); note.textContent = say('完整质量报告不可用。', 'The full quality report is unavailable.'); details.append(note);
+            }
+          } catch (error) {
+            if (!section.parentNode || !details.parentNode) return;
+            const note = document.createElement('p'); note.textContent = say('无法加载完整质量报告：', 'Could not load the full quality report: ') + String(error).replace(/^(?:(?:WebUiInvokeError|Error):\s*)+/u, ''); details.append(note);
+          } finally { loading = false; }
+        })();
+      });
+    }
   }
 
   sub(say('来源与报告', 'Source and report'));
-  if (report?.source) {
-    line(say('来源：', 'Source: ') + report.source.kind + ' · ' + report.source.id + (report.source.sourceUrl ? ' · ' + report.source.sourceUrl : ''));
-    if (report.source.declaredTitle || report.source.declaredAuthor) line(say('来源声明：', 'Declared: ') + [report.source.declaredTitle, report.source.declaredAuthor].filter(Boolean).join(' / '));
+  const source = report?.source ?? digest?.source;
+  if (source) {
+    line(say('来源：', 'Source: ') + source.kind + ' · ' + source.id + (source.sourceUrl ? ' · ' + source.sourceUrl : ''));
+    if (source.declaredTitle || source.declaredAuthor) line(say('来源声明：', 'Declared: ') + [source.declaredTitle, source.declaredAuthor].filter(Boolean).join(' / '));
   } else line(say('来源：未记录', 'Source: not recorded'));
-  line(say('身份：', 'Identity: ') + identityText(book.identity, report, say));
+  const identityConflict = report ? report.anomalies.some(item => item.type === 'identity_mismatch') : digest?.identityConflict === true;
+  line(say('身份：', 'Identity: ') + identityText(book.identity, identityConflict, say));
   line(say('审查时间：', 'Reviewed at: ') + (summary.createdAt ?? say('未记录', 'not recorded')) + say('；规则版本：', '; rules: ') + (summary.rulesVersion ?? 'unknown'));
   line(say('报告 ID：', 'Report ID: ') + summary.reportId);
   line(say('质量审查不代表已经阅读，不改变阅读进度。', 'Quality review is not reading and does not change reading progress.'));
+}
+
+function appendAnomalies(container: HTMLElement, report: IntegrityReport, say: (zh: string, en: string) => string): void {
+  for (const anomaly of report.anomalies.slice(0, 20)) renderAnomaly(container, anomaly, report, say);
+  if (report.anomalies.length > 20) { const more = document.createElement('p'); more.textContent = say('其余异常已截限；完整数量见上方统计。', 'More anomalies are capped; see the totals above.'); container.append(more); }
 }
 
 function mergeSummary(reportSummary: IntegritySummary | undefined, stored: Partial<IntegritySummary> | undefined): IntegritySummary | undefined {
@@ -120,8 +164,7 @@ function mergeSummary(reportSummary: IntegritySummary | undefined, stored: Parti
   return typeof value.state === 'string' && typeof value.reportId === 'string' ? value as IntegritySummary : undefined;
 }
 
-function identityText(identity: unknown, report: IntegrityReport | undefined, say: (zh: string, en: string) => string): string {
-  const conflict = report?.anomalies.some(item => item.type === 'identity_mismatch') ?? false;
+function identityText(identity: unknown, conflict: boolean, say: (zh: string, en: string) => string): string {
   if (conflict) return say('来源声明与目标身份存在不一致；不能视为已确认身份。', 'Source declaration conflicts with the target identity; identity is not confirmed.');
   if (identity && typeof identity === 'object') return say('已有身份记录；仍需独立核验，不能从 N0 推导身份已确认。', 'An identity record exists; independent verification is still required and N0 does not confirm identity.');
   return say('未提供独立身份确认。', 'No independent identity confirmation is available.');

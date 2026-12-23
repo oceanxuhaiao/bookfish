@@ -7,9 +7,10 @@ import { describeImportError } from '../import-errors.ts';
 export default {
   panels: {
     status: {
-      async mount(ctx) {
+      async mount(ctx, options?: { managedPolling?: boolean; deferInitial?: boolean; skipLegacyShelf?: boolean }) {
         const en = ctx.language !== 'zh' && ctx.language !== 'zh-Hant';
         const say = (zh: string, english: string) => en ? english : zh;
+        const setText = (node: HTMLElement, text: string) => { if (node.textContent !== text) node.textContent = text; };
         const sourceLabel = (status: string) => en ? status : ({ partial: '部分章节已缓存', cached: '目录内章节已缓存', needs_login: '需要登录', restricted: '站点拒绝访问或需要验证',
           missing: '章节或分页缺失', temporary: '获取或保存暂时失败', invalid_content: '页面结构或正文不匹配', limit: '达到缓存或请求限制', cancelled: '获取已取消', unsupported: '暂未适配' }[status] ?? status);
         const section = document.createElement('section');
@@ -30,6 +31,7 @@ export default {
         let disposed = false;
         let working = false;
         let request = 0;
+        let importRevision = 0;
         let shelfRevision = '';
         let state: LibraryPanelState | undefined;
         let journalBefore: number | undefined;
@@ -195,10 +197,11 @@ export default {
         let uploadId:string|undefined,selectedImportId:string|undefined,cancelledUpload=false;
         cancelImport.addEventListener('click',()=>{void(async()=>{if(!uploadId)return;cancelledUpload=true;cancelImport.disabled=true;try{await ctx.invoke('transfer_cancel',[uploadId]);importText.textContent=say('已取消导入，书架保持原样。','Import cancelled; bookshelf unchanged.');}catch(e){importText.textContent=String(e);}finally{await refreshImport();}})();},{signal:ctx.signal});
         async function refreshImport(){
-          try{const job=await ctx.invoke<{id:string;state:string;stage:string;percent:number;error?:string;result?:{duplicate?:boolean;book?:{title:string;author:string}}}|null>('transfer_status',[]);if(disposed||ctx.signal.aborted||!job)return;
+          const revision=++importRevision;
+          try{const job=await ctx.invoke<{id:string;state:string;stage:string;percent:number;error?:string;result?:{duplicate?:boolean;book?:{title:string;author:string}}}|null>('transfer_status',[]);if(disposed||ctx.signal.aborted||revision!==importRevision||!job)return;
             uploadId=job.id;importStatus.hidden=false;importProgress.value=job.percent;if(job.state==='done'&&job.id===selectedImportId&&job.result?.book){metadataResult.hidden=false;metadataTitle.textContent=job.result.book.title;metadataAuthor.textContent=job.result.book.author||say('未识别到作者','Author not found');}
             const labels:Record<string,string>={normalize:say('正在整理正文','Normalizing text'),index:say('正在建立章节索引','Building chapter index'),validate:say('正在完整校验正文','Validating source'),commit:say('正在加入书架','Adding to bookshelf')};
-            importText.textContent=job.state==='done'?(job.result?.duplicate?say('这个版本已在书架，进度已保留。','Revision already exists; progress preserved.'):say('导入完成，已加入书架。','Import complete; added to bookshelf.')):job.state==='failed'?say('导入失败：','Import failed: ')+describeImportError(job.error??'',say):job.state==='cancelled'?say('已取消导入。','Import cancelled.'):(labels[job.stage]??job.stage)+' · '+job.percent+'%';cancelImport.hidden=!['processing','committing'].includes(job.state);cancelImport.disabled=job.state!=='processing';
+            setText(importText,job.state==='done'?(job.result?.duplicate?say('这个版本已在书架，进度已保留。','Revision already exists; progress preserved.'):say('导入完成，已加入书架。','Import complete; added to bookshelf.')):job.state==='failed'?say('导入失败：','Import failed: ')+describeImportError(job.error??'',say):job.state==='cancelled'?say('已取消导入。','Import cancelled.'):(labels[job.stage]??job.stage)+' · '+job.percent+'%');if(cancelImport.hidden!==!['processing','committing'].includes(job.state))cancelImport.hidden=!['processing','committing'].includes(job.state);if(cancelImport.disabled!==(job.state!=='processing'))cancelImport.disabled=job.state!=='processing';
           }catch(e){if(!disposed)importText.textContent=say('暂时无法查询导入进度，可刷新页面重试。','Progress unavailable; refresh to retry.');}
         }
         async function uploadFile(selected:File,kind:'book'|'backup',meta:Record<string,unknown>){
@@ -280,13 +283,15 @@ export default {
                 if (['accepted', 'unknown', 'reserved'].includes(item.state) && !item.visibleAt) button(say('我已看到这条分享', 'I saw this share'), async () => { await ctx.invoke('share_visible', [item.id]); }, row);
               }
             }
-            status.textContent = current
+            setText(status, current
               ? `${current.title} · ${current.chapter} · ${(current.progress * 100).toFixed(1)}% ${current.source ? say('（章节进度）', '(chapters)') : ''} · ${say('已确认', 'Confirmed')} ${current.confirmedSegments}/${current.totalSegments} ${current.source ? say('个缓存段落', 'cached segments') : ''} · ${say('已提供正文', 'Provided text')} ${lib.providedChars}/${current.totalChars} ${current.source ? say('个缓存字符', 'cached characters') : ''} · ${lib.paused ? say('已暂停', 'Paused') : say('可继续', 'Ready')}${current.source?.error ? ` · ${sourceLabel(current.source.error.code)}: ${current.source.error.message}` : ''}`
-              : say('尚未选择书籍。导入后点击“开始读这本”。', 'No book selected. Import and select a book.');
-            pause.textContent = lib.paused ? say('继续阅读', 'Resume') : say('暂停阅读', 'Pause');
+              : say('尚未选择书籍。导入后点击“开始读这本”。', 'No book selected. Import and select a book.'));
+            setText(pause, lib.paused ? say('继续阅读', 'Resume') : say('暂停阅读', 'Pause'));
             const run = state.status.scheduler;
             const reasons: Record<string, string> = { routine:'按作息暂停阅读', stopped: '未运行', waiting_for_host_idle: '等待宿主报告空闲', disabled: '自主阅读未开启', paused: '已暂停', no_book: '尚未选书', complete: '已全部确认', resting: '正在休息', daily_goal: '今天的章节目标已完成',chapter_goal_unavailable:'本书章节未识别，无法按章安排', awaiting_model: '等待模型处理', chat_priority: '聊天优先，等待空闲30秒', waiting: '等待下次机会', waiting_voice: '等待语音读完下一段', failed: '运行失败' };
-            schedule.textContent = `${say('自主阅读', 'Automatic reading')}: ${en ? run.reason : reasons[run.reason] ?? run.reason} · ${state.status.selectedMode} · ${say('今日提供', 'Supplied today')} ${run.budget.tasks} ${say('段', 'tasks')}, ${run.budget.chars} ${say('字符', 'characters')} · ${say('下次最早', 'Next earliest')} ${run.nextAt ? new Date(run.nextAt).toLocaleString() : '—'}${run.error ? ` · ${run.error}` : ''}`;
+            setText(schedule, `${say('自主阅读', 'Automatic reading')}: ${en ? run.reason : reasons[run.reason] ?? run.reason} · ${state.status.selectedMode} · ${say('今日提供', 'Supplied today')} ${run.budget.tasks} ${say('段', 'tasks')}, ${run.budget.chars} ${say('字符', 'characters')} · ${say('下次最早', 'Next earliest')} ${run.nextAt ? new Date(run.nextAt).toLocaleString() : '—'}${run.error ? ` · ${run.error}` : ''}`);
+            // The newer shelf grid replaces the legacy list; do not build a hidden duplicate.
+            if (options?.skipLegacyShelf) { if (working) setDisabled(true); return; }
             const signature = JSON.stringify([state.books, current?.key]);
             if (signature === shelfRevision) { if (working) setDisabled(true); return; }
             shelfRevision = signature;
@@ -310,9 +315,20 @@ export default {
           } catch (error) { if (!disposed && !ctx.signal.aborted && revision === request) messages.textContent = String(error); }
         }
         section.append(searchForm);
-        await refresh();await refreshImport();
-        ctx.interval(() => { if (!working){void refresh();void refreshImport();} }, 2000);
-        return { dispose() { disposed = true; request++; } };
+        let initialPromise: Promise<unknown> | undefined;
+        const startInitial = () => {
+          if (!initialPromise) initialPromise = Promise.allSettled([refresh(), refreshImport()]);
+          return initialPromise;
+        };
+        if (!options?.deferInitial) await startInitial();
+        if (!options?.managedPolling) ctx.interval(() => { if (!working){void refresh();void refreshImport();} }, 2000);
+        return { dispose() { disposed = true; request++; importRevision++; },
+          startInitial,
+          poll: async () => {
+            if (disposed || ctx.signal.aborted || working) return;
+            if (!initialPromise) { await startInitial(); return; }
+            await Promise.allSettled([refresh(), refreshImport()]);
+          } };
       },
     },
   },

@@ -63,9 +63,11 @@ describe('library panel with real World data plane', () => {
     const librarySpy=vi.spyOn((world as any).library,'status');
     await invoke('shelf','get',[]);
     // The novel status used to be resolved twice (status().novelFetch plus
-    // get().novel); read-only sharing still probes the library once of its own.
+    // get().novel); sharing now reuses the lightweight lamp facts, so one
+    // bounded library status snapshot serves the whole get.
     expect(novelSpy).toHaveBeenCalledTimes(1);
-    expect(librarySpy).toHaveBeenCalledTimes(2);
+    expect(librarySpy).toHaveBeenCalledTimes(1);
+    expect(librarySpy).toHaveBeenCalledWith(false);
   });
   it('opens unconfirmed local text with a directory without changing pet selection or progress',async()=>{
     const invoke=world.webUi!().invoke!;const imported:any=await invoke('status','import',[{filename:'reader.md',title:'用户阅读样本',base64:Buffer.from('# 第一章 海边\n'+'风吹过海面。\n'.repeat(1800)+'\n# 第二章 回家\n小鱼回来了。').toString('base64')}]);

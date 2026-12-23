@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { renderQuality } from '../../src/webui/quality.ts';
-import type { IntegrityReport, IntegritySummary } from '../../src/content-integrity/model.ts';
+import { digestIntegrityReport, type IntegrityReport, type IntegritySummary } from '../../src/content-integrity/model.ts';
 
 const say = (zh: string) => zh;
 const proof = (overrides: Record<string, unknown> = {}) => ({
@@ -111,4 +111,51 @@ it('keeps missing reports explicitly unverified', () => {
   renderQuality(root, {}, say);
   expect(root.textContent).toContain('尚无有效质量报告');
   expect(root.textContent).not.toContain('N0');
+});
+
+it('renders the compact digest without the full report and lazily loads anomaly detail when expanded', async () => {
+  const anomaly = { id: 'an1', type: 'duplicate_chapter_number', severity: 'suspected', unitIds: ['u1'], evidenceIds: ['ev1'], detail: '第12章在同一卷出现两次', status: 'unexplained', needsAdjudication: true, clusterKey: 'number' };
+  const evidence = { id: 'ev1', type: 'catalog_entry', strength: 'structural', value: '两章编号相同但正文哈希不同' };
+  const full = report({ state: 'N2_UNCERTAIN', anomalies: [anomaly as never], evidence: [evidence as never], completenessProof: proof({ status: 'UNVERIFIED', catalogVerified: false, externalCoverageVerified: false }) as IntegrityReport['completenessProof'] });
+  const digest = digestIntegrityReport(full);
+  expect(JSON.stringify(digest)).not.toContain('第12章在同一卷出现两次');
+  const root = document.createElement('div');
+  let loads = 0;
+  renderQuality(root, {
+    integrity: summary({ state: 'N2_UNCERTAIN', anomalies: 1, anomalyTypes: { duplicate_chapter_number: 1 } }),
+    qualityReportDigest: digest,
+  }, say, async () => { loads++; return full; });
+  expect(root.textContent).toContain('章节编号重复');
+  expect(root.textContent).toContain('结论：尚未证实');
+  expect(root.textContent).toContain('目录验证：未验证');
+  expect(root.textContent).toContain('来源：novel_engine · 5');
+  expect(root.textContent).toContain('report-1');
+  expect(root.textContent).not.toContain('第12章在同一卷出现两次');
+  const details = root.querySelector('details.bf-quality-anomalies') as HTMLDetailsElement;
+  expect(details).toBeTruthy();
+  expect(loads).toBe(0);
+  details.open = true;
+  details.dispatchEvent(new Event('toggle'));
+  await vi.waitFor(() => expect(root.textContent).toContain('第12章在同一卷出现两次'));
+  expect(root.textContent).toContain('两章编号相同但正文哈希不同');
+  expect(loads).toBe(1);
+  details.dispatchEvent(new Event('toggle'));
+  await new Promise(resolve => setTimeout(resolve, 10));
+  expect(loads).toBe(1);
+});
+
+it('does not append a lazy report after its book section was replaced', async () => {
+  const anomaly = { id: 'an1', type: 'identity_mismatch', severity: 'suspected', unitIds: [], evidenceIds: [], detail: '来源声明与目标不一致', status: 'unexplained', needsAdjudication: true, clusterKey: 'identity' };
+  const full = report({ anomalies: [anomaly as never] });
+  let resolveLoad!: (value: IntegrityReport) => void;
+  const pending = new Promise<IntegrityReport>(resolve => { resolveLoad = resolve; });
+  const root = document.createElement('div'); document.body.append(root);
+  renderQuality(root, { integrity: summary(), qualityReportDigest: digestIntegrityReport(full) }, say, () => pending);
+  const details = root.querySelector('details.bf-quality-anomalies') as HTMLDetailsElement;
+  details.open = true; details.dispatchEvent(new Event('toggle'));
+  root.replaceChildren();
+  resolveLoad(full);
+  await new Promise(resolve => setTimeout(resolve, 10));
+  expect(details.textContent).not.toContain('来源声明与目标不一致');
+  root.remove();
 });

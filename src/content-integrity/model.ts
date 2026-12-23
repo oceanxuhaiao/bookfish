@@ -422,6 +422,83 @@ export interface IntegritySummary {
   reviewUpdatedAt?: string;
 }
 
+/**
+ * Compact, bounded projection of an integrity report for list/snapshot surfaces.
+ *
+ * The full report retains units, anomalies, evidence and adjudications (~hundreds
+ * of KB). Regular panel snapshots and model book lists only need the summary,
+ * proof/coverage counts and source metadata; the full report is fetched on demand
+ * via the dedicated per-book detail method.
+ */
+export interface IntegrityReportDigest {
+  state: IntegrityState;
+  completeBook: boolean;
+  completeBookStatus: CompleteBookStatus;
+  rulesVersion: string;
+  createdAt: string;
+  summary?: IntegritySummary;
+  completenessProof?: Pick<CompletenessProof,
+    'sourceDeclaredComplete' | 'catalogVerified' | 'bodyCoverageVerified' | 'versionConsistent'
+    | 'externalCrossCheck' | 'externalCoverageVerified' | 'catalogFingerprintVerified'
+    | 'declaredTotalVerified' | 'noUnexplainedConflicts' | 'status' | 'missingEvidence'>;
+  coverage?: Pick<IntegrityCoverage,
+    'wholeWorkScanned' | 'unitsScanned' | 'unitsRetained' | 'anomaliesDetected'
+    | 'anomaliesRetained' | 'reportTruncated' | 'scanComplete'>;
+  source?: Pick<ContentSource, 'kind' | 'id' | 'sourceUrl' | 'declaredTitle' | 'declaredAuthor'>;
+  anomalyCount: number;
+  identityConflict: boolean;
+}
+
+const digestCache = new WeakMap<IntegrityReport, IntegrityReportDigest>();
+
+export function digestIntegrityReport(report: IntegrityReport): IntegrityReportDigest {
+  const cached = digestCache.get(report);
+  if (cached) return cached;
+  const proof = report.completenessProof;
+  const coverage = report.coverage;
+  const source = report.source;
+  const digest: IntegrityReportDigest = {
+    state: report.state,
+    completeBook: report.completeBook,
+    completeBookStatus: report.completeBookStatus,
+    rulesVersion: report.rulesVersion,
+    createdAt: report.createdAt,
+    ...(report.summary ? { summary: report.summary } : {}),
+    ...(proof ? { completenessProof: {
+      sourceDeclaredComplete: proof.sourceDeclaredComplete,
+      catalogVerified: proof.catalogVerified,
+      bodyCoverageVerified: proof.bodyCoverageVerified,
+      versionConsistent: proof.versionConsistent,
+      externalCrossCheck: proof.externalCrossCheck,
+      ...(proof.externalCoverageVerified !== undefined ? { externalCoverageVerified: proof.externalCoverageVerified } : {}),
+      ...(proof.catalogFingerprintVerified !== undefined ? { catalogFingerprintVerified: proof.catalogFingerprintVerified } : {}),
+      ...(proof.declaredTotalVerified !== undefined ? { declaredTotalVerified: proof.declaredTotalVerified } : {}),
+      ...(proof.noUnexplainedConflicts !== undefined ? { noUnexplainedConflicts: proof.noUnexplainedConflicts } : {}),
+      status: proof.status,
+      ...(proof.missingEvidence ? { missingEvidence: [...proof.missingEvidence] } : {}),
+    } } : {}),
+    ...(coverage ? { coverage: {
+      wholeWorkScanned: coverage.wholeWorkScanned,
+      ...(coverage.unitsScanned !== undefined ? { unitsScanned: coverage.unitsScanned } : {}),
+      ...(coverage.unitsRetained !== undefined ? { unitsRetained: coverage.unitsRetained } : {}),
+      ...(coverage.anomaliesDetected !== undefined ? { anomaliesDetected: coverage.anomaliesDetected } : {}),
+      ...(coverage.anomaliesRetained !== undefined ? { anomaliesRetained: coverage.anomaliesRetained } : {}),
+      ...(coverage.reportTruncated !== undefined ? { reportTruncated: coverage.reportTruncated } : {}),
+      ...(coverage.scanComplete !== undefined ? { scanComplete: coverage.scanComplete } : {}),
+    } } : {}),
+    ...(source ? { source: {
+      kind: source.kind, id: source.id,
+      ...(source.sourceUrl ? { sourceUrl: source.sourceUrl } : {}),
+      ...(source.declaredTitle ? { declaredTitle: source.declaredTitle } : {}),
+      ...(source.declaredAuthor ? { declaredAuthor: source.declaredAuthor } : {}),
+    } } : {}),
+    anomalyCount: Array.isArray(report.anomalies) ? report.anomalies.length : 0,
+    identityConflict: Array.isArray(report.anomalies) && report.anomalies.some(item => item.type === 'identity_mismatch'),
+  };
+  digestCache.set(report, digest);
+  return digest;
+}
+
 export function emptyTokenUsage(model: string | null, budgetNormal: number, budgetHard: number): IntegrityTokenUsage {
   return { model, calls: 0, inputTokens: 0, outputTokens: 0, tokensEstimated: false, budgetNormal, budgetHard, budgetExceeded: false, cacheHits: 0, clusters: 0, anomaliesConsidered: 0, anomaliesAdjudicated: 0 };
 }

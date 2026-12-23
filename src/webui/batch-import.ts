@@ -10,11 +10,12 @@ import type { WebUiPanelContext } from 'cortico/web/shared/client-panel.ts';
 import type { ImportBatch, ImportBatchSummary, ImportBatchView } from './batch-types.ts';
 import { fileSha256Hex } from './sha256.ts';
 
-export interface BatchImportHandle { root: HTMLElement; showHistory(show: boolean):void; dispose(): void }
+export interface BatchImportHandle { root: HTMLElement; showHistory(show: boolean):void; start(): void; dispose(): void }
 interface BatchImportOptions {
   onChange?(summaries:ImportBatchSummary[]):Promise<void>;
   onOrder?():void;
   onDone?():void;
+  deferInitial?:boolean;
 }
 
 const ZIP = /\.zip$/iu;
@@ -560,9 +561,15 @@ export function mountBatchImport(ctx: WebUiPanelContext, say: Say, options:Batch
   }
 
   // Reopening the panel must never lose the way back into a half-finished batch.
-  void refreshSummaries().catch(fail);
+  let started = false;
+  const start = () => {
+    if (started || disposed) return;
+    started = true;
+    void refreshSummaries().catch(fail);
+  };
+  if (!options.deferInitial) start();
 
-  return { root,
+  return { root, start,
     showHistory(show:boolean){showingHistory=show;if(!show&&!state.busy){state.batch=null;state.view=null;choosingPlan=false;state.error=null;}render();void refreshSummaries().catch(fail);},
     dispose() {
       disposed = true;

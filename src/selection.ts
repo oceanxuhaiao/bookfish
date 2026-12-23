@@ -56,6 +56,8 @@ interface SelectionOptions {
   now?: () => number;
 }
 
+type SelectionBook = ReturnType<Library['panelBooks']>[number];
+
 function clampText(value: unknown, name: string, max: number): string {
   if (typeof value !== 'string' || !value.trim() || value.length > max) throw new Error(`Invalid ${name}`);
   return value.trim();
@@ -146,27 +148,36 @@ export class SelectionCoordinator {
     } finally { this.suppressingEvents = false; }
   }
 
+  private bookMap() {
+    const map = new Map<string, SelectionBook>();
+    for (const book of this.options.library.panelBooks()) map.set(book.key, book);
+    return map;
+  }
+
   private bookExists(bookKey: string): boolean {
-    return this.options.library.list().some((book) => book.key === bookKey);
+    return this.options.library.panelBooks().some((book) => book.key === bookKey);
   }
 
   private bookView(bookKey: string) {
-    return this.options.library.list().find((book) => book.key === bookKey);
+    return this.options.library.panelBooks().find((book) => book.key === bookKey);
   }
 
   private existingWork(intent: SelectionIntent) {
     const title = normalizeIdentity(intent.title), author = normalizeAuthor(intent.author);
-    return this.options.library.list().find((book) => normalizeIdentity(book.title) === title && normalizeAuthor(book.author) === author);
+    return this.options.library.panelBooks().find((book) => normalizeIdentity(book.title) === title && normalizeAuthor(book.author) === author);
   }
 
   /** Refresh derived commitment/queue facts. Writes only when a meaning changed. */
-  refresh(): SelectionState {
+  refresh(books?: Map<string, SelectionBook>): SelectionState {
     const before = this.state();
+    if (!before.intents.some((intent) => intent.bookKey)) return before;
+    let lookup = books;
     let changed = false;
     const next = structuredClone(before);
     for (const intent of next.intents) {
       if (!intent.bookKey) continue;
-      const book = this.bookView(intent.bookKey);
+      lookup ??= this.bookMap();
+      const book = lookup.get(intent.bookKey);
       if (!book) {
         if (!TERMINAL_INTENTS.has(intent.status)) {
           intent.status = 'abandoned'; changed = true;
@@ -196,19 +207,23 @@ export class SelectionCoordinator {
     });
   }
 
-  private commitment(state: SelectionState): SelectionState['intents'][number] | undefined {
-    return state.intents.find((intent) =>
-      !!intent.bookKey && ['fulfilled', 'reading'].includes(intent.status) && !this.bookView(intent.bookKey)?.complete);
+  private commitment(state: SelectionState, books?: Map<string, SelectionBook>): SelectionState['intents'][number] | undefined {
+    if (!state.intents.some((intent) => !!intent.bookKey && ['fulfilled', 'reading'].includes(intent.status))) return undefined;
+    const lookup = books ?? this.bookMap();
+    return state.intents.find((intent) => {
+      if (!intent.bookKey || !['fulfilled', 'reading'].includes(intent.status)) return false;
+      return !lookup.get(intent.bookKey)?.complete;
+    });
   }
 
-  private baseGate(): SelectionGate {
+  private baseGate(state?: SelectionState, books?: Map<string, SelectionBook>): SelectionGate {
     if (!this.cfg.autonomousAcquisition) return { allowed: false, code: 'autonomous_disabled', message: '自主找书开关未开启。' };
     if (!this.cfg.allowNetwork) return { allowed: false, code: 'network_disabled', message: '小说书源网络访问已关闭，自主找书暂停。' };
-    if (this.options.library.status().paused) return { allowed: false, code: 'reading_paused', message: '阅读已暂停；自主找书也会暂停，不会用获取成功解除暂停。' };
-    const state = this.refresh();
-    const commitment = this.commitment(state);
+    if (this.options.library.isPaused()) return { allowed: false, code: 'reading_paused', message: '阅读已暂停；自主找书也会暂停，不会用获取成功解除暂停。' };
+    const snapshot = state ?? this.refresh(books);
+    const commitment = this.commitment(snapshot, books);
     if (commitment) return { allowed: false, code: 'self_selected_unfinished', message: `自选书《${commitment.title}》还没读完，暂不找下一本；排队、暂停、临时切书和连载追平都不解除。` };
-    const round = state.round;
+    const round = snapshot.round;
     const today = round?.day === this.day();
     if (round?.status === 'paused' && today) return { allowed: false, code: 'round_paused', message: '上一轮因全局原因暂停，未自动换书；请稍后重新开始。' };
     if (round?.status === 'succeeded' && today) return { allowed: false, code: 'round_exhausted', message: '今天已经成功找到一本自选书；先读完它，或明天再找。' };
@@ -769,23 +784,34 @@ export class SelectionCoordinator {
     }
   }
 
-  view(): SelectionView {
-    const state = this.refresh();
-    const commitment = this.commitment(state);
-    const gate = this.gate();
+  private commitmentView(commitment: SelectionState['intents'][number] | undefined, books: Map<string, SelectionBook>): SelectionView['commitment'] {
+    if (!commitment || !commitment.bookKey) return null;
+    const book = books.get(commitment.bookKey);
+    return { intentId: commitment.id, bookKey: commitment.bookKey, title: book?.title ?? commitment.title,
+      readiness: book?.readiness ?? null, complete: !!book?.complete };
+  }
+
+  private roundView(state: SelectionState): SelectionView['round'] {
+    return state.round ? { day: state.round.day, attempts: state.round.workKeys.length, status: state.round.status,
+      cooldownUntil: state.round.cooldownUntil, workTitles: state.intents.filter((intent) => state.round!.workKeys.includes(workKey(intent.title, intent.author))).map((intent) => intent.title) } : null;
+  }
+
+  view(providedBooks?: Map<string, SelectionBook>): SelectionView {
+    const books = providedBooks ?? this.bookMap();
+    const state = this.refresh(books);
+    const commitment = this.commitment(state, books);
+    const gate = this.baseGate(state, books);
     const meaningful = this.cfg.autonomousAcquisition && !gate.allowed &&
       ['self_selected_unfinished', 'cooldown', 'round_paused', 'round_exhausted'].includes(gate.code);
     return {
       enabled: !!this.cfg.autonomousAcquisition, mode: this.cfg.autonomousAcquisitionMode ?? 'auto', gate,
       intents: state.intents.slice(-10).reverse().map((intent) => this.viewIntent(intent)),
       queue: state.queue.map((item) => {
-        const book = this.bookView(item.bookKey);
+        const book = books.get(item.bookKey);
         return { ...item, bookExists: !!book, bookComplete: !!book?.complete, ...(book ? { sourceTitle: book.title } : {}) };
       }),
-      commitment: commitment ? { intentId: commitment.id, bookKey: commitment.bookKey!, title: this.bookView(commitment.bookKey!)?.title ?? commitment.title,
-        readiness: this.bookView(commitment.bookKey!)?.readiness ?? null, complete: !!this.bookView(commitment.bookKey!)?.complete } : null,
-      round: state.round ? { day: state.round.day, attempts: state.round.workKeys.length, status: state.round.status,
-        cooldownUntil: state.round.cooldownUntil, workTitles: state.intents.filter((intent) => state.round!.workKeys.includes(workKey(intent.title, intent.author))).map((intent) => intent.title) } : null,
+      commitment: this.commitmentView(commitment, books),
+      round: this.roundView(state),
       cooldownUntil: state.round?.cooldownUntil ?? null,
       lastOpportunityDay: state.lastOpportunityDay ?? null,
       notice: meaningful ? gate.message : null,
@@ -820,14 +846,16 @@ export class SelectionCoordinator {
   }
 
   summary(intentId?: unknown): SelectionSummary {
-    const state = this.refresh();
+    const books = this.bookMap();
+    const state = this.refresh(books);
     const intent = intentId === undefined ? state.intents.at(-1) : state.intents.find((entry) => entry.id === intentId);
+    const commitment = this.commitment(state, books);
     return {
-      enabled: !!this.cfg.autonomousAcquisition, mode: this.cfg.autonomousAcquisitionMode ?? 'auto', gate: this.gate(),
+      enabled: !!this.cfg.autonomousAcquisition, mode: this.cfg.autonomousAcquisitionMode ?? 'auto', gate: this.baseGate(state, books),
       intent: intent ? this.viewIntent(intent) : null,
       queue: state.queue.map((item) => ({ intentId: item.intentId, title: item.title, bookKey: item.bookKey, status: item.status, notBefore: item.notBefore ?? null })),
-      commitment: this.view().commitment,
-      round: this.view().round,
+      commitment: this.commitmentView(commitment, books),
+      round: this.roundView(state),
     };
   }
 
@@ -854,7 +882,22 @@ export class SelectionCoordinator {
       commitment: null, round: null, cooldownUntil: null, lastOpportunityDay: null, notice: null };
   }
 
-  compact(): SelectionSummary {
+  compact(view?: SelectionView): SelectionSummary {
+    if (view) {
+      const intent = view.intents[0] ?? null;
+      return {
+        enabled: view.enabled, mode: view.mode, gate: view.gate,
+        intent: intent ? { id: intent.id, title: intent.title, author: intent.author,
+          reason: intent.reason, status: intent.status, candidateCount: intent.candidateCount,
+          createdAt: intent.createdAt, updatedAt: intent.updatedAt,
+          ...(intent.bookKey ? { bookKey: intent.bookKey } : {}),
+          ...(intent.failure ? { failure: intent.failure } : {}) } : null,
+        queue: view.queue.slice(-3).map((item) => ({ intentId: item.intentId, title: item.title, bookKey: item.bookKey,
+          status: item.status, notBefore: item.notBefore ?? null })),
+        commitment: view.commitment,
+        round: view.round,
+      };
+    }
     const full = this.summary();
     return {
       ...full,

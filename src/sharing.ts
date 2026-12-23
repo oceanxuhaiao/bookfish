@@ -60,7 +60,8 @@ export class ReadingSharing {
   private maintain(remount = false) {
     const draft = structuredClone(this.ledger); const day = this.day();
     if (day > draft.day) { draft.day = day; draft.attempts = 0; }
-    draft.items = draft.items.filter(i => { try { this.lib.episode(i.episodeId); return true; } catch { return false; } });
+    const live = this.lib.liveEpisodeIds(draft.items.map(i => i.episodeId));
+    draft.items = draft.items.filter(i => live.has(i.episodeId));
     for (const item of draft.items) {
       if (item.state === 'reserved' && (remount || this.now() - item.claimedAt! > 60000)) { item.state = 'unknown'; item.note = 'No reliable result after reservation; never automatically retry'; }
       if (item.state === 'candidate' && item.expiresAt <= this.now()) { item.state = 'dropped'; item.note = 'Expired; no catch-up delivery'; }
@@ -99,15 +100,15 @@ export class ReadingSharing {
     }
   }
   private gate() {
-    const status = this.lib.status();
+    const live = this.lib.lampState();
     const candidate = this.ledger.items.find(i => i.state === 'candidate');
     return sharingGate({
       mounted: !!this.host,
       enabled: !!this.cfg.automaticSharing,
       quiet: this.quiet(),
-      paused: status.paused,
+      paused: live.paused,
       candidate: candidate ? { bookKey: candidate.bookKey, textFits: this.fits(candidate.text) } : null,
-      currentBookKey: status.current?.key ?? null,
+      currentBookKey: live.currentKey,
       lastAttempt: this.ledger.lastAttempt,
       now: this.now(),
       cooldownMs: sharingLimits(this.cfg).cooldownMs,
@@ -203,8 +204,9 @@ export class ReadingSharing {
   }
   status() { if (this.host) this.maintain();
     const reserved = this.ledger.items.find(i => i.state === 'reserved');
-    const outputPermit = reserved ? { shareId: reserved.id, claimId: reserved.claimId!, expiresAt: Math.min(reserved.claimedAt! + 15000, this.queued?.deadline ?? 0),
-      allowed: this.fits(reserved.text) && !!this.host && !!this.cfg.automaticSharing && !this.quiet() && !this.lib.status().paused && this.lib.status().current?.key === reserved.bookKey && this.queued?.id === reserved.id &&
+    const live = reserved ? this.lib.lampState() : null;
+    const outputPermit = reserved && live ? { shareId: reserved.id, claimId: reserved.claimId!, expiresAt: Math.min(reserved.claimedAt! + 15000, this.queued?.deadline ?? 0),
+      allowed: this.fits(reserved.text) && !!this.host && !!this.cfg.automaticSharing && !this.quiet() && !live.paused && live.currentKey === reserved.bookKey && this.queued?.id === reserved.id &&
         this.queued.generation === this.lib.generation() && this.now() < Math.min(reserved.claimedAt! + 15000, this.queued.deadline) } : null;
     return { enabled: !!this.cfg.automaticSharing, reason: this.gate() ?? this.reason, error: this.error, outputPermit,
     quiet: this.quiet(), timezone: this.timezone, limits: sharingLimits(this.cfg), budget: { day: this.ledger.day, attempts: this.ledger.attempts, lastAttempt: this.ledger.lastAttempt },

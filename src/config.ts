@@ -4,6 +4,7 @@ export interface BookfishConfigSection {
   enabled: boolean;
   readingMode: 'auto' | 'main';
   allowNetwork: boolean;
+  allowAutonomousBookSwitch?: boolean;
   automaticReading: boolean;
   /** Optional read-aloud module. Off by default; enabling it sends cached text to cloud TTS. */
   voiceOutputEnabled?: boolean;
@@ -50,7 +51,7 @@ export interface BookfishConfigSection {
 
 }
 export const BOOKFISH_DEFAULTS: BookfishConfigSection = { enabled: false, readingMode: 'auto', allowNetwork: true,
-  automaticReading: true, voiceOutputEnabled: false, voiceReadingMode: 'voice', autonomousAcquisition: false, autonomousAcquisitionMode: 'auto', autonomousSourceIds: '', autonomousDiskBudgetMb: 1024, textStoreDir: '',
+  allowAutonomousBookSwitch: false, automaticReading: true, voiceOutputEnabled: false, voiceReadingMode: 'voice', autonomousAcquisition: false, autonomousAcquisitionMode: 'auto', autonomousSourceIds: '', autonomousDiskBudgetMb: 1024, textStoreDir: '',
   dailyChapterGoal:0, readingSessionMinutes:10,realRoutineEnabled:true, speed: 'normal', readingCharsPerMinute: 0, dailyTasks: 40, dailyChars: 48000,
   readingBatchSegments:2, dailyReadingCap:0,
   automaticSharing: true, automaticReview: true, storyMemoryEnabled: false, shareCooldownMinutes: 60, shareQuietEnabled: true, shareQuietStart: 22, shareQuietEnd: 8, shareMaxSentenceChars: 80, shareQuietStartMinute: -1, shareQuietEndMinute: -1 };
@@ -88,6 +89,7 @@ export function bookfishConfigGroup(english: boolean): ConfigGroup {
         'worlds.bookfish.shareQuietEnabled': { type: 'boolean', title: english ? 'Quiet hours for automatic shares' : '主动分享安静时段', 'x-hot': true },
         'worlds.bookfish.shareQuietStart': { type: 'integer', minimum: 0, maximum: 23, title: english ? 'Quiet start hour' : '安静开始小时（部署时区）', 'x-hot': true },
         'worlds.bookfish.shareQuietEnd': { type: 'integer', minimum: 0, maximum: 23, title: english ? 'Quiet end hour (equal = all day)' : '安静结束小时（与开始相同为全天安静）', 'x-hot': true },
+        'worlds.bookfish.allowAutonomousBookSwitch': { type: 'boolean', title: english ? 'Allow switching unfinished books' : '允许大肥鱼中途换书', description: english ? 'Off by default. You can still switch manually.' : '默认关闭。你仍可手动换书，读完后照常按阅读顺序接读。', 'x-hot': true },
         'worlds.bookfish.automaticReading': { type: 'boolean', title: english ? 'Automatic reading' : '自主阅读', description: english ? 'Offers one segment while idle. On by default; existing explicit settings are preserved.' : '空闲时按目标字速逐段阅读；新配置默认开启，保留已有显式开关。', 'x-hot': true },
         'worlds.bookfish.voiceOutputEnabled': { type: 'boolean', title: english ? 'Read aloud with cloud TTS (experimental)' : '语音朗读（实验）', description: english ? 'Off by default. When on, cached novel text is sent to Xiaomi MiMo TTS only after you click Start, and the model may only receive segments the voice has already fully played. Turning it off restores ordinary silent reading immediately. Not offline TTS.' : '默认关闭。开启并点击“开始朗读”后，已缓存的小说正文会发送给小米 MiMo 云端合成；模型只能取得语音已完整播放的段落。关闭开关立即恢复原有默读。不是本地离线朗读。', 'x-hot': true },
         'worlds.bookfish.voiceReadingMode': { type: 'string', enum: ['read', 'voice'], title: english ? 'Reading vs read-aloud mode' : '阅读 / 朗读模式', description: english ? 'Only applies while read-aloud is enabled. In read mode the voice gate is off and ordinary reading resumes; in voice mode confirmations are limited to fully played segments. The reading/voice toggle in the reading page writes this.' : '仅在启用语音朗读时有效。阅读模式下不启用语音门控，按原阅读节奏进行；朗读模式下只允许确认已完整播放的段落。正在读页的切换按钮会写入此项。', 'x-hot': true },
@@ -121,7 +123,7 @@ export function bookfishConfigGroup(english: boolean): ConfigGroup {
 
 export function bookfishConfigGroups(english: boolean): ConfigGroup[] {
   const all=bookfishConfigGroup(english);const fields=all.schema.properties;
-  const main=['realRoutineEnabled','automaticReading','voiceOutputEnabled','voiceReadingMode','autonomousAcquisition','autonomousAcquisitionMode','autonomousSourceIds','autonomousDiskBudgetMb','speed','readingCharsPerMinute','dailyChapterGoal','readingSessionMinutes','readingBatchSegments','dailyReadingCap','automaticSharing','shareCooldownMinutes','shareMaxSentenceChars','shareQuietEnabled','shareQuietStartMinute','shareQuietEndMinute'];
+  const main=['realRoutineEnabled','automaticReading','allowAutonomousBookSwitch','voiceOutputEnabled','voiceReadingMode','autonomousAcquisition','autonomousAcquisitionMode','autonomousSourceIds','autonomousDiskBudgetMb','speed','readingCharsPerMinute','dailyChapterGoal','readingSessionMinutes','readingBatchSegments','dailyReadingCap','automaticSharing','shareCooldownMinutes','shareMaxSentenceChars','shareQuietEnabled','shareQuietStartMinute','shareQuietEndMinute'];
   const advanced=['automaticReview','storyMemoryEnabled','allowNetwork','readingMode','textStoreDir'];
   const pick=(names:string[])=>Object.fromEntries(names.map(k=>['worlds.bookfish.'+k,fields['worlds.bookfish.'+k]]));
   return [{...all,schema:{...all.schema,title:english?'Reading and sharing':'阅读与分享',properties:pick(main)}},{...all,id:'world:bookfish:advanced',schema:{...all.schema,title:english?'Advanced reading limits':'高级阅读限制',properties:pick(advanced)}}];

@@ -19,10 +19,10 @@ import type { BestEffortDecoded } from './stream-import.ts';
 import { ContentProcessor, assessAdmission, type DirectTextInput, type ProcessedContent } from './content-processing/index.ts';
 import { ContentIntegrityService, type IntegrityAttach } from './content-integrity/service.ts';
 import { boundedReport } from './content-integrity/store.ts';
-import { CONTENT_INTEGRITY_RULES_VERSION } from './content-integrity/model.ts';
+import { CONTENT_INTEGRITY_RULES_VERSION, digestIntegrityReport } from './content-integrity/model.ts';
 import { verifyUnusableSource } from './content-integrity/adapters.ts';
 import { integrityUnavailable } from './content-integrity/failure.ts';
-import type { IntegritySummary, IntegrityReport, IntegrityUnavailable, IntegrityState, CompleteBookStatus } from './content-integrity/model.ts';
+import type { IntegritySummary, IntegrityReport, IntegrityReportDigest, IntegrityUnavailable, IntegrityState, CompleteBookStatus } from './content-integrity/model.ts';
 import { searchReading, readingContext } from './retrieval.ts';
 import { beginReview, reviewMaterials, finishReview, failReview, validateReviews, type BookReview, type ReviewJob } from './reviews.ts';
 import { normalizeEpisode, validateEpisodes, evidenceView, record, MAX_EPISODES, type ReadingEpisode } from './journal.ts';
@@ -458,7 +458,7 @@ export class Library {
     const items = all.slice(0, 5000).map((chapter) => ({ title: chapter.title, segment: chapter.segment }));
     return { bookKey: entry.book.key, total: all.length, truncated: all.length > items.length, items };
   }
-  private view(entry: BookEntry) {
+  private viewFields(entry: BookEntry) {
     const b = entry.book;
     const skip = entry.skip ?? 0;
     const serial = serialSummary(b, entry.frontier, entry.serial, skip);
@@ -480,8 +480,9 @@ export class Library {
     while(!span && hi+1<b.segments.length && b.segments[hi+1].chapter===b.segments[chapterIndex].chapter)hi++;
     const chapterProgress=entry.frontier>skip && b.segments.length ? (positionChars-b.segments[lo].start)/(b.segments[hi].end-b.segments[lo].start) : 0;
     const totalChapters=serial?.total ?? (b.remote?b.remote.catalog.chapters.length:0);
-    return { ...(entry.integrity?{integrity:entry.integrity}:{}),...(entry.qualityReport?{qualityReport:entry.qualityReport}:{}),...(entry.completeness?{completeness:entry.completeness}:{}),...(entry.integrityUnavailable?{integrityUnavailable:entry.integrityUnavailable}:{}),...(entry.identity?{identity:entry.identity}:{}),...(entry.source?{importSource:entry.source}:{}),chapterProgress, key: b.key, id: b.id, revision: b.revision, title: b.title, author: b.author,
-      identifiedChapters:serial?serial.total:b.remote?b.remote.catalog.chapters.length:chapterEndIds(b).size,chapterGoalSupported:!!b.remote||chapterEndIds(b).size>0,
+    const chapterEnds = b.remote ? null : chapterEndIds(b);
+    return { chapterProgress, key: b.key, id: b.id, revision: b.revision, title: b.title, author: b.author,
+      identifiedChapters:serial?serial.total:b.remote?b.remote.catalog.chapters.length:chapterEnds!.size,chapterGoalSupported:!!b.remote||chapterEnds!.size>0,
       totalChars: b.totalChars, totalSegments: b.segments.length, confirmedSegments: entry.frontier - skip,
       confirmedChars, priorReadingSegments: skip, positionSegments: entry.frontier, positionChars,
       progress: serial ? (serial.total ? serial.positionChapters / serial.total : 0) : b.remote ? completedChapters / b.remote.catalog.chapters.length : positionChars / b.totalChars,
@@ -502,7 +503,50 @@ export class Library {
         status: serial?.serial.lastCheck?.status ?? b.remote.lastError?.code ?? (loaded === b.remote.catalog.chapters.length ? 'cached' : 'partial'),
         error: b.remote.lastError ?? null, lastFetchedAt: layout?layout.lastFetchedAt:b.remote.cache[loaded - 1]?.fetchedAt ?? null } : null };
   }
+  private view(entry: BookEntry, includeQualityReport = true): ReturnType<Library['viewFields']> & {
+    integrity?: IntegritySummary & { reportPath: string; reportSha256: string };
+    qualityReport?: IntegrityReport;
+    qualityReportDigest?: IntegrityReportDigest;
+    completeness?: { state: IntegrityState | 'UNKNOWN'; completeBookStatus: CompleteBookStatus; completeBook: boolean; partial: boolean };
+    integrityUnavailable?: IntegrityUnavailable;
+    identity?: unknown;
+    importSource?: unknown;
+  } {
+    return {
+      ...(entry.integrity ? { integrity: entry.integrity } : {}),
+      ...(entry.qualityReport ? (includeQualityReport ? { qualityReport: entry.qualityReport } : { qualityReportDigest: digestIntegrityReport(entry.qualityReport) }) : {}),
+      ...(entry.completeness ? { completeness: entry.completeness } : {}),
+      ...(entry.integrityUnavailable ? { integrityUnavailable: entry.integrityUnavailable } : {}),
+      ...(entry.identity ? { identity: entry.identity } : {}),
+      ...(entry.source ? { importSource: entry.source } : {}),
+      ...this.viewFields(entry),
+    };
+  }
   list() { this.ensureOpen(); return this.state.books.map((entry) => this.view(entry)); }
+  /** Bounded panel/model snapshot: summary + report digest, never the full quality report. */
+  panelBooks() { this.ensureOpen(); return this.state.books.map((entry) => this.view(entry, false)); }
+  panelBook(key: unknown) {
+    this.ensureOpen();
+    const entry = this.state.books.find((candidate) => candidate.book.key === key);
+    return entry ? this.view(entry, false) : undefined;
+  }
+  /** On-demand full quality report for one book; never part of regular snapshots. */
+  qualityReport(key: unknown) {
+    this.ensureOpen();
+    const entry = this.state.books.find((candidate) => candidate.book.key === key);
+    if (!entry) return undefined;
+    return { bookKey: entry.book.key, qualityReport: entry.qualityReport ?? null };
+  }
+  isPaused() { this.ensureOpen(); return this.state.paused; }
+  /** Completion fact for the plan queue projection without building a full book view. */
+  private entryComplete(entry: BookEntry) {
+    const b = entry.book;
+    const skip = entry.skip ?? 0;
+    const serial = serialSummary(b, entry.frontier, entry.serial, skip);
+    if (serial) return serial.complete;
+    const loaded = b.remote?.cache.length ?? 0;
+    return entry.frontier === b.segments.length && (!b.remote || (loaded === b.remote.catalog.chapters.length && b.remote.catalog.publicationStatus === 'finished'));
+  }
   /**
    * Read-only metadata for the optional voice module. It never creates a task,
    * advances progress, changes the generation or writes to disk.
@@ -557,11 +601,16 @@ export class Library {
       generation: task.generation, expiresAt: task.expiresAt,
     }));
   }
-  status() {
+  /** Lightweight reading lamp facts for the host WebUI shell; never builds a full book view. */
+  lampState() {
+    const entry = this.state.books.find((e) => e.book.key === this.state.selected);
+    return { paused: this.state.paused, textStoreError: this.textStoreError, currentKey: entry ? entry.book.key : null, currentTitle: entry ? entry.book.title : null };
+  }
+  status(includeQualityReport = true) {
     const entry = this.state.books.find((e) => e.book.key === this.state.selected);
     const task = this.opened ? historySelect(this.state.tasks,{status:'pending'}).find(t=>t.expiresAt>this.now()) : undefined;
     const offered=entry?historyPage(this.state.tasks,{bookKey:entry.book.key},1):[];
-    return { mounted: this.opened, paused: this.state.paused, current: entry ? this.view(entry) : null,
+    return { mounted: this.opened, paused: this.state.paused, current: entry ? this.view(entry, includeQualityReport) : null,
       providedChars: offered.length?entry!.book.segments[offered[0].segmentId].end:0,
       pending: task ? { taskId: task.id, bookKey: task.bookKey, segmentId: task.segmentId, expiresAt: task.expiresAt } : null,
       textStore: this.textStoreStatus(), story: this.storyStatus() };
@@ -908,9 +957,9 @@ export class Library {
     // Only genuinely readable entries are projected. A finished revision is
     // already recorded in the plan archive, so listing it as `queued` would let
     // the pet offer text for a book it has completed.
-    const readable = new Map(this.state.books.map((entry) => [entry.book.key, this.view(entry)]));
+    const readable = new Map(this.state.books.map((entry) => [entry.book.key, this.entryComplete(entry)]));
     state.queue = this.state.plan.items
-      .filter((item) => readable.has(item.bookKey) && !readable.get(item.bookKey)!.complete)
+      .filter((item) => readable.get(item.bookKey) === false)
       .map((item) => ({
         id: item.id, intentId: item.intentId ?? '', bookKey: item.bookKey, title: item.title,
         source: item.source === 'persona' ? 'pet' as const : 'user' as const,
@@ -1011,10 +1060,10 @@ export class Library {
     return this.change((draft) => action(draft.plan));
   }
   /** Display projection: real shelf progress joined with plan order. Never a second progress store. */
-  planView() {
+  planView(views?: Map<string, { key: string; title: string; author: string; complete: boolean; progress: number; progressUnit: 'chapters' | 'characters'; chapter: string }>) {
     this.ensureOpen();
     const plan = this.state.plan, selected = this.state.selected;
-    const views = new Map(this.state.books.map((entry) => [entry.book.key, this.view(entry)]));
+    if (!views) views = new Map(this.panelBooks().map((entry) => [entry.key, entry]));
     const names = new Map(plan.series.map((group) => [group.id, group.name]));
     const items = plan.items.map((item, index) => {
       const book = views.get(item.bookKey);
@@ -1860,6 +1909,30 @@ export class Library {
     const rests=(this.state.rests??[]).filter(r=>r.bookKey===bookKey&&r.startedAt>=lower&&r.startedAt<upper).slice(-50).reverse();
     return { bookKey, rests, pageChars: 600, items: page.map(t => { const segment = entry.book.segments[t.segmentId]; const episode = historyFind(this.state.episodes,{id:t.receipt!.episodeId,taskId:t.id,bookKey,kind:'reading'}); return { mood: episode?.content.mood ? { ...episode.content.mood } : null, id: t.id, segmentId: t.segmentId, confirmedAt: t.receipt!.confirmedAt ?? null, chapter: segment.chapter, startPage: Math.floor(segment.start/600)+1, endPage: Math.ceil(segment.end/600), summary: t.receipt!.understanding, episodeId: t.receipt!.episodeId ?? null }; }), nextBefore: all.length > page.length ? page.at(-1)!.segmentId : null };
   }
+  /** Existence-only check for maintenance filters; never clones the episode. */
+  hasEpisode(id: unknown): boolean {
+    this.ensureOpen();
+    const episode = historyFind(this.state.episodes,{id});
+    return !!episode && this.state.books.some(e => e.book.key === episode.bookKey);
+  }
+  /** Batch existence filter for maintenance lists; returns only episodes pointing at live book revisions. */
+  liveEpisodeIds(ids: readonly string[]): Set<string> {
+    this.ensureOpen();
+    const wanted = new Set(ids);
+    const liveBooks = new Set(this.state.books.map(e => e.book.key));
+    const found = new Set<string>();
+    if (!wanted.size) return found;
+    if (this.historyRef) {
+      for (const row of this.history.existingEpisodeBooks(this.historyRef.version, [...wanted])) {
+        if (liveBooks.has(row.bookKey)) found.add(row.id);
+      }
+    } else {
+      for (const episode of historySelect(this.state.episodes)) {
+        if (wanted.has(episode.id) && liveBooks.has(episode.bookKey)) found.add(episode.id);
+      }
+    }
+    return found;
+  }
   episode(id: unknown) {
     this.ensureOpen();
     const episode = historyFind(this.state.episodes,{id});
@@ -1874,6 +1947,20 @@ export class Library {
   journalBrowse(input: unknown): BrowsePage {
     this.ensureOpen();
     return browseFootprint(input, this.footprintPort(), this.options.diagnostics);
+  }
+  /** One panel-open round trip: book selector, first page and new-footprint probe share one snapshot. */
+  journalOpen(input: unknown): { books: BrowseBooks; browse: BrowsePage; probe: BrowseProbe } {
+    this.ensureOpen();
+    const browse = browseFootprint(input, this.footprintPort(), this.options.diagnostics);
+    this.requireBookScope(browse.scope.bookKey);
+    const raw = input && typeof input === 'object' && !Array.isArray(input) ? input as Record<string, unknown> : {};
+    const sinceInput = raw.probeSince;
+    let since: number | null = null;
+    if (sinceInput !== undefined && sinceInput !== null) {
+      if (!Number.isSafeInteger(sinceInput) || (sinceInput as number) < 0) throw new Error('probeSince must be an integer of at least 0');
+      since = sinceInput as number;
+    }
+    return { books: this.journalBooks(), browse, probe: this.probeScope(browse.scope.bookKey, since) };
   }
   /** Read-only adapter from Library state to the footprint query port. */
   private footprintPort(): FootprintHistoryPort {
@@ -1914,11 +2001,14 @@ export class Library {
     this.ensureOpen();
     const query = parseProbeQuery(input);
     this.requireBookScope(query.bookKey);
-    const filter: HistoryFilter = query.bookKey ? { bookKey: query.bookKey } : {};
+    return this.probeScope(query.bookKey, query.since);
+  }
+  private probeScope(bookKey: string | null, since: number | null): BrowseProbe {
+    const filter: HistoryFilter = bookKey ? { bookKey } : {};
     const extremes = this.episodeExtremes(filter);
     return {
       total: this.countEpisodes(filter), headSequence: extremes.head, tailSequence: extremes.tail,
-      count: query.since === null ? 0 : this.countEpisodes({ ...filter, after: query.since }),
+      count: since === null ? 0 : this.countEpisodes({ ...filter, after: since }),
     };
   }
   /** One new-footprint batch for the temporary preview; the batch boundary is fixed at query time. */

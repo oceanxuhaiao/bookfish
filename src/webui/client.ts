@@ -56,25 +56,30 @@ const supportPanel={ async mount(ctx:WebUiPanelContext) {
   return { dispose(){ root.remove(); } };
 } };
 
+const setText=(node:HTMLElement,text:string)=>{if(node.textContent!==text)node.textContent=text;};
+const setHidden=(node:HTMLElement,hidden:boolean)=>{if(node.hidden!==hidden)node.hidden=hidden;};
+
 const readingPanel={ async mount(ctx:WebUiPanelContext) {
   const en = ctx.language !== 'zh' && ctx.language !== 'zh-Hant';
   const say = (zh:string, english:string) => en ? english : zh;
+  const trailStart = ctx.panelId === 'trail';
   const requests=new LatestRequest(()=>disposed||ctx.signal.aborted);
   const disposer=new Disposer();
   let footprint:FootprintHandle|undefined;
   let state:LibraryPanelState|undefined, update: (()=>Promise<void>)|undefined, disposed=false;
+  let currentPage='home';
   const root=document.createElement('section');root.className='bf';ctx.root.append(root);
   const css=document.createElement('style');css.textContent=style+helpStyle;root.append(css);
   const body=document.createElement('div');root.append(body);
   const handle=await legacy.panels.status.mount({...ctx,root:body,invoke:async <T,>(method:string,args?:unknown[])=>{
     const sequence=method==='get'?requests.begin():0;const result=await ctx.invoke<T>(method,args);if(method==='get'&&requests.isCurrent(sequence)){state=result as LibraryPanelState;await update?.();}return result;
-  }});
+  }},{managedPolling:true,deferInitial:trailStart,skipLegacyShelf:trailStart});
   const old=body.firstElementChild as HTMLElement;old.style.cssText='';
   const heading=old.querySelector('h2')!;heading.hidden=true;heading.textContent=say('🐟 看书吧！大肥鱼','🐟 Bookfish');
   const nav=document.createElement('nav');nav.hidden=true;nav.setAttribute('aria-label',say('阅读导航','Reading navigation'));heading.after(nav);
   const messages=old.querySelector('[role=status]') as HTMLElement;messages.className='messages';nav.after(messages);
   const pages:Record<string,HTMLElement>={};for(const id of ['home','shelf','trail','support','bookDetail','reader']){const el=document.createElement('section');el.dataset.page=id;old.append(el);pages[id]=el;}
-  function page(id:string){for(const[key,el]of Object.entries(pages))el.hidden=key!==id;for(const b of nav.querySelectorAll('button'))b.setAttribute('aria-current',(b.dataset.page===id||id==='bookDetail'&&b.dataset.page==='shelf')?'page':'false');if(id==='trail')footprint?.activate();else footprint?.deactivate();}
+  function page(id:string,suppressUpdate=false){for(const[key,el]of Object.entries(pages))el.hidden=key!==id;for(const b of nav.querySelectorAll('button'))b.setAttribute('aria-current',(b.dataset.page===id||id==='bookDetail'&&b.dataset.page==='shelf')?'page':'false');currentPage=id;if(id==='trail')footprint?.activate();else footprint?.deactivate();if(!suppressUpdate&&state&&!disposed&&(id==='home'||id==='shelf'))void update?.();}
   function navigate(id:'home'|'shelf'){
     const base='#/provider/'+encodeURIComponent('world:bookfish');
     const target=base+(id==='home'?'':'/shelf');
@@ -152,6 +157,7 @@ const readingPanel={ async mount(ctx:WebUiPanelContext) {
   const runtimeHost=document.createElement('div');runtimeHost.className='runtime-guide';runtimeHost.hidden=true;novelForm.before(runtimeHost);
   let runtimeCard:{dispose:()=>void;refresh:()=>Promise<void>}|undefined;
   function showRuntimeGuide(show:boolean){
+    if(runtimeHost.hidden===!show&&!!runtimeCard===!!show)return;
     runtimeHost.hidden=!show;
     if(show&&!runtimeCard)runtimeCard=mountRuntimeCard(runtimeHost,ctx,{compact:true,onHelp:()=>void openGuideDrawer(ctx,say,'novel-engine'),onReady:()=>{void perform(async()=>{await pollNovel();});}});
     if(!show&&runtimeCard){runtimeCard.dispose();runtimeCard=undefined;runtimeHost.replaceChildren();}
@@ -295,14 +301,18 @@ const readingPanel={ async mount(ctx:WebUiPanelContext) {
       button(card,completeDownload?say('重新校验','Recheck'):say('继续下载','Continue download'),()=>resumeUnfinished(entry));
     }
   }
+  let novelTasksSignature:string|undefined;
   function renderNovelTasks(status:NovelFetchStatus|undefined){
     if(!status)return;
+    const signature=JSON.stringify([status.available,status.reason,status.tasks,status.resumable,state?.books.map(book=>book.key)]);
+    if(signature===novelTasksSignature)return;
+    novelTasksSignature=signature;
     renderResumable(status);
     const enabled=status.available;
-    novelGate.hidden=enabled;
+    setHidden(novelGate,enabled);
     showRuntimeGuide(!enabled);
-    for(const node of novelForm.querySelectorAll<HTMLInputElement|HTMLButtonElement>('input,button'))node.disabled=!enabled;
-    novelNote.textContent=enabled?say('引擎可用。先搜索，选择明确匹配的版本。','Engine ready. Search first and choose an exact match.'):say('小说引擎未安装：','Novel engine unavailable: ')+(status.reason??'')+say('。可在下方安装或导入离线运行时包；已导入书籍仍可阅读。',' You can install below or import an offline runtime ZIP; shelf books remain readable.');
+    for(const node of novelForm.querySelectorAll<HTMLInputElement|HTMLButtonElement>('input,button')){const next=!enabled;if(node.disabled!==next)node.disabled=next;}
+    setText(novelNote,enabled?say('引擎可用。先搜索，选择明确匹配的版本。','Engine ready. Search first and choose an exact match.'):say('小说引擎未安装：','Novel engine unavailable: ')+(status.reason??'')+say('。可在下方安装或导入离线运行时包；已导入书籍仍可阅读。',' You can install below or import an offline runtime ZIP; shelf books remain readable.'));
     novelTasks.replaceChildren();
     for(const task of status.tasks.slice(0,3)){
       const card=document.createElement('article');card.className='novel-task';novelTasks.append(card);
@@ -332,8 +342,8 @@ const readingPanel={ async mount(ctx:WebUiPanelContext) {
   function startNovelPoll(){if(disposed||novelPollTimer!==undefined)return;novelPollTimer=setTimeout(()=>{novelPollTimer=undefined;void pollNovel();},1800);}
   // While the engine is missing, refresh the compact install card so progress
   // started in another tab becomes visible; its onReady callback refreshes the
-  // novel status exactly once when the engine becomes usable.
-  ctx.interval(()=>{if(!disposed&&state?.novel&&!state.novel.available)void runtimeCard?.refresh();},4000);
+  // novel status exactly once when the engine becomes usable. The merged poll
+  // below triggers this every second tick (4s cadence).
   novelForm.addEventListener('submit',(event)=>{event.preventDefault();void perform(async()=>{
     const title=novelTitleInput.value.trim(),author=novelAuthorInput.value.trim();
     if(!title&&!author)throw Error(say('请至少填写书名或作者。','Enter a title or an author.'));
@@ -414,7 +424,7 @@ const readingPanel={ async mount(ctx:WebUiPanelContext) {
     const detailInfo=el('div','',detailHead);detailInfo.className='detail-info';
     el('h2',data.book.title,detailInfo);el('small',data.book.author||say('作者未识别','Author unknown'),detailInfo);
     el('p',say('已读 '+Math.ceil(data.book.confirmedChars/600)+' 页','Read '+Math.ceil(data.book.confirmedChars/600)+' pages')+(data.book.priorReadingSegments?say('（从「'+data.book.chapter+'」开始，此前在别处读过）',' (starts at “'+data.book.chapter+'”, read elsewhere before)'):''),detailInfo);
-    renderQuality(bookDetail,data.book,say);
+    renderQuality(bookDetail,data.book,say,async()=>{const detail=await ctx.invoke<{qualityReport?:unknown}>('book_quality',[key]);return detail?.qualityReport;});
     const detailActions=el('div','',detailInfo);detailActions.className='detail-actions';
     button(detailActions,say('阅读正文','Read the novel'),async()=>{page('reader');await humanReader.open(key);}).className='primary';
     if(state?.status.library.current?.key===key)button(detailActions,say('回到正在读','Back to reading'),async()=>navigate('home'));
@@ -504,7 +514,7 @@ const readingPanel={ async mount(ctx:WebUiPanelContext) {
   }
   trailChoice.addEventListener('change',()=>{trailKey=trailChoice.value;const different=trailKey!==state?.status.library.current?.key;notebook.hidden=different;episodeDetail.hidden=different;searchForm.hidden=different;otherTrail.hidden=!different;if(different)void perform(()=>showOtherTrail(trailKey!));},{signal:ctx.signal});
   legacyTrail.append(notebook);
-  footprint=mountFootprint(ctx,say);pages.trail.prepend(footprint.el);
+  footprint=mountFootprint(ctx,say,trailStart?{onFirstSettled:startDeferredSecondary}:undefined);pages.trail.prepend(footprint.el);
   const discussLatest=button(thought,say('聊聊这一段','Discuss this passage'),async()=>{const e=state?.journal?.items[0];if(e)await discuss(e.id,e.interpretation);});button(thought,say('查看阅读足迹 →','View journal →'),async()=>page('trail'));
   for(const b of [...controls.querySelectorAll('button')]){const t=b.textContent;if(t===say('暂停阅读','Pause')||t===say('继续阅读','Resume')||t===say('结束休息','End rest'))continue;if(t===say('请求写一版全书读后感','Request a full-book review'))reviews.append(b);else advanced.append(b);}
   for(const child of [...old.children]){if(child===heading||child===nav||child===messages||Object.values(pages).includes(child as HTMLElement))continue;advanced.append(child);}
@@ -518,7 +528,7 @@ const readingPanel={ async mount(ctx:WebUiPanelContext) {
 
   function paintCover(parent:HTMLElement,book:LibraryPanelState['books'][number]){const design=coverDesign(book);parent.classList.add('book-cover');parent.dataset.palette=String(design.palette);parent.replaceChildren();const mark=document.createElement('span');mark.className='cover-mark';mark.textContent=design.mark;mark.setAttribute('aria-hidden','true');const copy=document.createElement('span');copy.className='cover-copy';const title=document.createElement('span');title.className='cover-title';title.textContent=design.title||say('未命名','Untitled');const rule=document.createElement('span');rule.className='cover-rule';rule.setAttribute('aria-hidden','true');const author=document.createElement('span');author.className='cover-author';author.textContent=design.author||say('作者未识别','Author unknown');copy.append(title,rule,author);const foot=document.createElement('span');foot.className='cover-foot';foot.textContent=design.sourceHost??(design.hasSource?say('网络书源','Online source'):say('本地导入','Local file'));parent.append(mark,copy,foot);}
   const hero=el('div','',current);hero.className='reading-hero';current.prepend(hero);current.prepend(readingState);const heroCover=button(hero,say('查看当前书籍详情','View current book'),async()=>{if(state?.status.library.current)await showBook(state.status.library.current.key);});heroCover.className='cover-button';heroCover.setAttribute('aria-label',say('查看当前书籍详情','View current book'));const heroInfo=el('div','',hero);heroInfo.append(title,chapter,meter,meterLabel);const heroFooter=el('div','',heroInfo);heroFooter.className='hero-footer';heroFooter.append(pageText);const heroActions=el('div','',heroFooter);heroActions.className='hero-actions';const viewBookButton=button(heroActions,say('查看这本书 ↗','View this book ↗'),async()=>{if(state?.status.library.current)await showBook(state.status.library.current.key);});const emptyRecommend=button(heroActions,say('＋ 推荐书籍','＋ Recommend books'),async()=>{if(state?.books.length)navigate('shelf');else addBook.click();});emptyRecommend.className='primary';emptyRecommend.hidden=true;heroActions.append(help);
-  let voiceEnabled=false,voiceMode=false,voiceBusy=false,voiceStatus:any=null;
+  let voiceEnabled=false,voiceMode=false,voiceBusy=false,voiceStatus:any=null,voiceRevision=0;
   const modeBtn=document.createElement('button');modeBtn.type='button';modeBtn.className='mode-btn';modeBtn.textContent=say('阅读模式','Read');modeBtn.setAttribute('aria-pressed','false');modeBtn.title=say('切换阅读 / 朗读模式','Toggle read / read-aloud');modeBtn.hidden=true;heroActions.prepend(modeBtn);
   let manualUiError='';
   async function requestReading(key:string){manualUiError='';readNow.disabled=true;readNotice.textContent=say('正在发送阅读请求…','Sending a reading request…');try{return await ctx.invoke('read_now',[key]);}catch(error){manualUiError=String(error).replace(/^(?:(?:WebUiInvokeError|Error):\s*)+/,'');readNotice.textContent=manualUiError;throw error;}}
@@ -541,12 +551,30 @@ const readingPanel={ async mount(ctx:WebUiPanelContext) {
     const detail=s&&s.error?String(s.error):(s&&s.title?('《'+s.title+'》'+(Number.isSafeInteger(s.segmentId)?say(' 第 '+(s.segmentId+1)+' 段',' · segment '+(s.segmentId+1)):'')+(Number.isSafeInteger(s.voicedUpTo)&&Number.isSafeInteger(s.totalSegments)?say(' · 已完整播放至第 '+(s.voicedUpTo+1)+' 段，共 '+s.totalSegments+' 段',' · voiced through '+(s.voicedUpTo+1)+' of '+s.totalSegments):'')):'');
     stateLabel.textContent=label;stateDetail.textContent=detail;
   }
-  async function refreshVoice(){try{const v=await ctx.invoke<{config:{voiceOutputEnabled:boolean;voiceReadingMode?:'read'|'voice'};status:any}>('voice_status',[]);voiceEnabled=v.config.voiceOutputEnabled===true;voiceStatus=v.status;voiceMode=voiceEnabled&&v.config.voiceReadingMode!=='read';paintMode();applyModeToControls();}catch{}}
+  async function refreshVoice(){const revision=++voiceRevision;try{const v=await ctx.invoke<{config:{voiceOutputEnabled:boolean;voiceReadingMode?:'read'|'voice'};status:any}>('voice_status',[]);if(disposed||ctx.signal.aborted||revision!==voiceRevision)return;voiceEnabled=v.config.voiceOutputEnabled===true;voiceStatus=v.status;voiceMode=voiceEnabled&&v.config.voiceReadingMode!=='read';paintMode();applyModeToControls();}catch{}}
   // The mode is persisted host-side so the reading scheduler knows whether the
   // voice gate applies; a session-only flag would silently keep blocking reads.
   async function setVoiceMode(on:boolean){if(!voiceEnabled||voiceBusy||on===voiceMode)return;voiceBusy=true;try{const v=await ctx.invoke<{config:{voiceOutputEnabled:boolean;voiceReadingMode?:'read'|'voice'};status:any}>('voice_reading_mode',[on?'voice':'read']);voiceStatus=v.status;voiceMode=v.config.voiceOutputEnabled===true&&v.config.voiceReadingMode!=='read';}catch{}finally{voiceBusy=false;paintMode();applyModeToControls();void refreshVoice();void update?.();}}
   modeBtn.addEventListener('click',()=>{void setVoiceMode(!voiceMode);},{signal:ctx.signal});
-  ctx.interval(()=>{void refreshVoice();},2000);void refreshVoice();
+  // One merged cadence replaces the separate 2s get/transfer_status, 2s voice
+  // status and 4s runtime card timers. Ticks pause while the page is hidden
+  // and refresh immediately when it becomes visible again.
+  let pollCount=0,pollInFlight=false;
+  async function pollTick(){
+    if(disposed||ctx.signal.aborted||(typeof document!=='undefined'&&document.visibilityState==='hidden')||pollInFlight)return;
+    pollInFlight=true;
+    try{
+      pollCount++;
+      const tasks:Promise<unknown>[]=[handle.poll(),refreshVoice()];
+      if(pollCount%2===0&&!disposed&&state?.novel&&!state.novel.available)tasks.push(runtimeCard?.refresh()??Promise.resolve());
+      await Promise.allSettled(tasks);
+    }finally{pollInFlight=false;}
+  }
+  ctx.interval(()=>pollTick(),2000);
+  const onVisibilityChange=()=>{if(disposed||ctx.signal.aborted)return;if(typeof document==='undefined'||document.visibilityState!=='hidden')void pollTick();};
+  if(typeof document!=='undefined'&&typeof document.addEventListener==='function')document.addEventListener('visibilitychange',onVisibilityChange);
+  disposer.add(()=>{if(typeof document!=='undefined'&&typeof document.removeEventListener==='function')document.removeEventListener('visibilitychange',onVisibilityChange);});
+  if(!trailStart)void refreshVoice();
   const shelfToolbar=el('div','',pages.shelf);shelfToolbar.className='shelf-toolbar';pages.shelf.prepend(shelfToolbar);const search=el('input','',shelfToolbar);search.type='search';search.placeholder=say('搜索书名或作者','Search title or author');search.setAttribute('aria-label',say('搜索书架','Search bookshelf'));const filter=el('select','',shelfToolbar);filter.setAttribute('aria-label',say('书架筛选','Filter bookshelf'));for(const[value,label]of [['all',say('全部','All')],['unfinished',say('未读完','Unfinished')],['finished',say('已读完','Finished')]]){const option=el('option',label,filter);option.value=value;}const sort=el('select','',shelfToolbar);sort.setAttribute('aria-label',say('书架排序','Sort bookshelf'));for(const[value,label]of [['added',say('最近入架','Recently added')],['title',say('书名排序','Title')]]){const option=el('option',label,sort);option.value=value;}
   const coverGrid=el('div','',pages.shelf);coverGrid.className='cover-grid';
   const addBook=el('button',say('＋ 推荐书籍','＋ Recommend books'),shelfToolbar);addBook.type='button';addBook.className='primary';addBook.setAttribute('aria-controls',recommend.id);addBook.setAttribute('aria-expanded','false');
@@ -599,11 +627,17 @@ const readingPanel={ async mount(ctx:WebUiPanelContext) {
   importHistory.addEventListener('click',()=>openRecommend(true),{signal:ctx.signal});
   const batchNotice=el('button','',pages.shelf);batchNotice.type='button';batchNotice.className='batch-notice';batchNotice.hidden=true;shelfToolbar.after(batchNotice);
   batchNotice.addEventListener('click',()=>openRecommend(true),{signal:ctx.signal});
+  let batchSummariesReady=false,batchSummariesSignature='';
   const batchImport=mountBatchImport(ctx,say,{
+    deferInitial:trailStart,
     onChange:async(summaries)=>{
       const running=summaries.filter(row=>row.status==='running');
       batchNotice.hidden=!running.length;
       batchNotice.textContent=say('正在导入 '+running.reduce((n,row)=>n+row.completed,0)+'/'+running.reduce((n,row)=>n+row.total,0)+' 本 · 查看详情','Importing '+running.reduce((n,row)=>n+row.completed,0)+'/'+running.reduce((n,row)=>n+row.total,0)+' · View details');
+      const signature=JSON.stringify(summaries.map(row=>[row.id,row.status,row.completed,row.failed,row.cancelled,row.needsReselect,row.total,row.updatedAt]));
+      if(!batchSummariesReady){batchSummariesReady=true;batchSummariesSignature=signature;return;}
+      if(signature===batchSummariesSignature)return;
+      batchSummariesSignature=signature;
       await refreshState();
     },
     onOrder:()=>openOrder(),onDone:()=>{recommendDrawer?.dispose();navigate('shelf');}
@@ -613,14 +647,24 @@ const readingPanel={ async mount(ctx:WebUiPanelContext) {
   function renderShelf(){if(!state)return;const signature=JSON.stringify([state.books,state.status.library.current?.key,search.value,filter.value,sort.value]);if(signature===shelfSignature)return;shelfSignature=signature;coverGrid.replaceChildren();const q=search.value.trim().toLocaleLowerCase();const books=[...state.books].reverse().filter(b=>(!q||(b.title+' '+b.author).toLocaleLowerCase().includes(q))&&(filter.value==='all'||(filter.value==='finished'?b.complete:!b.complete)));if(sort.value==='title')books.sort((a,b)=>a.title.localeCompare(b.title,en?undefined:'zh-Hans-CN',{numeric:true,sensitivity:'base'})||a.key.localeCompare(b.key));for(const b of books){const card=el('article','',coverGrid);const open=button(card,say('查看这本书：','View book: ')+b.title,async()=>showBook(b.key));open.className='cover-button';open.setAttribute('aria-label',say('查看这本书：','View book: ')+b.title);open.textContent='';const cover=el('span','',open);paintCover(cover,b);el('strong',b.title,card);el('small',b.key===state.status.library.current?.key?say('正在读','Reading'):b.serial?(b.readiness==='caught_up'?say('已追平','Caught up'):b.readiness==='waiting_content'?say('等待正文','Waiting for text'):b.readiness==='conflict'?say('目录冲突','Catalog conflict'):b.readiness==='finished'?say('已完结','Finished'):say('连载中','Serial')):b.complete?say('已读完','Finished'):b.priorReadingSegments&&!b.confirmedChars?say('从中途开始','Started mid-book'):b.confirmedChars?say('读过一些','Started'):say('未开始','Not started'),card);const more=details(card,'⋯');button(more,say('书籍详情与管理','Book details and management'),async()=>showBook(b.key));}if(!books.length)el('p',say('没有符合条件的书。','No matching books.'),coverGrid);}
   search.addEventListener('input',renderShelf,{signal:ctx.signal});filter.addEventListener('change',renderShelf,{signal:ctx.signal});sort.addEventListener('change',renderShelf,{signal:ctx.signal});
 
-  update=async()=>{if(!state||disposed||ctx.signal.aborted)return;const c=state.status.library.current;const empty=!c;hero.classList.toggle('is-empty',empty);viewBookButton.hidden=empty;emptyRecommend.hidden=!empty;readActions.hidden=empty;readNow.hidden=empty;pauseReading.hidden=empty;reviews.hidden=empty;log.hidden=empty;renderShelf();renderSelection();renderPlan();renderNovelTasks(state.novel);const selection=state.selection;selectionNotice.hidden=!selection?.notice;selectionNotice.textContent=selection?.notice??'';if(state.novel.tasks.some(task=>['queued','fetching','validating'].includes(task.state)))startNovelPoll();heroCover.replaceChildren();if(c){const cover=el('span','',heroCover);paintCover(cover,c);}heroCover.hidden=!c;
-    const messagesForEpisode=state.discussions.filter(d=>d.episodeId===discussionEpisode);const latest=messagesForEpisode.at(-1);if(latest?.delivery==='spoken'&&latest.segments.length)context.textContent=say('大肥鱼在桌面上回了你，记录同步在这里。','She replied on the desktop; the transcript is mirrored here.');else if(latest?.delivery==='unavailable'&&latest.segments.length)context.textContent=say('大肥鱼只说了一部分，已经说出的句子和中断原因都记录在这里。','Only part of the reply was spoken; the spoken lines and the interruption are recorded here.');else if(latest?.delivery==='unavailable')context.textContent=say('这次桌宠没有说出来，扩展里只记录原因。','This reply was not spoken on the desktop; only the reason is recorded here.');else if(latest?.segments.length)context.textContent=say('大肥鱼正在桌面上说，已经说出的句子会同步到这里。','She is speaking on the desktop; each spoken line appears here.');const replySignature=JSON.stringify(messagesForEpisode);if(replySignature!==conversationSignature){conversationSignature=replySignature;conversation.replaceChildren();for(const item of messagesForEpisode){const you=el('p','你：'+item.question,conversation);you.className='chat-line you';if(item.segments.length){for(const segment of item.segments){const line=el('p','🐟：'+segment,conversation);line.className='chat-line pet'+(item.delivery===null?' pending':'');}}if(item.delivery==='unavailable'){const line=el('p','🐟：'+(item.reason?say('没有说出来：','Not spoken: ')+item.reason:say('桌宠输出不可用，这次没有说出来。','Desktop output was unavailable; nothing was spoken.')),conversation);line.className='chat-line pet unavailable';}else if(!item.segments.length){const line=el('p',item.expired?say('🐟：这次请求已过期，请重新提问。','🐟 Request expired; ask again.'):say('🐟：正在想……','🐟 Thinking…'),conversation);line.className='chat-line pet';}}}
+  function renderChat(){
+    if(!state)return;
+    const messagesForEpisode=state.discussions.filter(d=>d.episodeId===discussionEpisode);const latest=messagesForEpisode.at(-1);if(latest?.delivery==='spoken'&&latest.segments.length)setText(context,say('大肥鱼在桌面上回了你，记录同步在这里。','She replied on the desktop; the transcript is mirrored here.'));else if(latest?.delivery==='unavailable'&&latest.segments.length)setText(context,say('大肥鱼只说了一部分，已经说出的句子和中断原因都记录在这里。','Only part of the reply was spoken; the spoken lines and the interruption are recorded here.'));else if(latest?.delivery==='unavailable')setText(context,say('这次桌宠没有说出来，扩展里只记录原因。','This reply was not spoken on the desktop; only the reason is recorded here.'));else if(latest?.segments.length)setText(context,say('大肥鱼正在桌面上说，已经说出的句子会同步到这里。','She is speaking on the desktop; each spoken line appears here.'));const replySignature=JSON.stringify(messagesForEpisode);if(replySignature!==conversationSignature){conversationSignature=replySignature;conversation.replaceChildren();for(const item of messagesForEpisode){const you=el('p','你：'+item.question,conversation);you.className='chat-line you';if(item.segments.length){for(const segment of item.segments){const line=el('p','🐟：'+segment,conversation);line.className='chat-line pet'+(item.delivery===null?' pending':'');}}if(item.delivery==='unavailable'){const line=el('p','🐟：'+(item.reason?say('没有说出来：','Not spoken: ')+item.reason:say('桌宠输出不可用，这次没有说出来。','Desktop output was unavailable; nothing was spoken.')),conversation);line.className='chat-line pet unavailable';}else if(!item.segments.length){const line=el('p',item.expired?say('🐟：这次请求已过期，请重新提问。','🐟 Request expired; ask again.'):say('🐟：正在想……','🐟 Thinking…'),conversation);line.className='chat-line pet';}}}
+  }
+  let heroCoverSignature:string|undefined;
+  update=async()=>{if(!state||disposed||ctx.signal.aborted)return;
+    if(currentPage==='trail'){renderChat();return;}
+    const c=state.status.library.current;const empty=!c;hero.classList.toggle('is-empty',empty);viewBookButton.hidden=empty;emptyRecommend.hidden=!empty;readActions.hidden=empty;readNow.hidden=empty;pauseReading.hidden=empty;reviews.hidden=empty;log.hidden=empty;renderShelf();renderSelection();renderPlan();renderNovelTasks(state.novel);const selection=state.selection;setHidden(selectionNotice,!selection?.notice);setText(selectionNotice,selection?.notice??'');if(state.novel.tasks.some(task=>['queued','fetching','validating'].includes(task.state)))startNovelPoll();
+    const coverSignature=c?JSON.stringify([c.key,c.title,c.author,c.revision,c.source?.adapter??'',c.source?.bookUrl??'']):'';
+    if(heroCoverSignature!==coverSignature){heroCoverSignature=coverSignature;heroCover.replaceChildren();if(c){const cover=el('span','',heroCover);paintCover(cover,c);}}
+    setHidden(heroCover,!c);
+    renderChat();
     const booksSignature=JSON.stringify([state.books.map(b=>[b.key,b.title]),c?.key]);if(booksSignature!==trailSignature){trailSignature=booksSignature;trailChoice.replaceChildren();for(const book of state.books){const option=el('option',book.title,trailChoice);option.value=book.key;}trailKey=c?.key;trailChoice.value=trailKey??'';notebook.hidden=false;episodeDetail.hidden=false;searchForm.hidden=false;otherTrail.hidden=true;}
-    emptyRecommend.textContent=state.books.length?say('去书架选一本','Choose from bookshelf'):say('＋ 推荐书籍','＋ Recommend books');
-    title.textContent=c?c.title+(c.author?' · '+c.author:''):state.books.length?say('挑一本开始读吧','Choose a book to begin'):say('送她一本书吧','Recommend books');chapter.textContent=c?.chapter??(state.books.length?say('书已经在书架上了，选一本交给她开始读。也可以先安排后续阅读顺序。','Choose a shelved book to start, or arrange the reading order first.'):say('书架还是空的。点下面的按钮，选择文件、链接或书名/作者，把第一本小说交给她。','The shelf is empty. Use the button below to add a file, a link, or fetch by title/author.'));meter.hidden=!c;if(c)meter.value=c.source?c.chapterProgress:c.progress;meterLabel.textContent=c?.source?say('本章已读 '+Math.round(c.chapterProgress*100)+'%','Chapter '+Math.round(c.chapterProgress*100)+'%'):'';
-    const known=c&&(!c.source||c.source.cachedChapters===c.source.totalChapters&&c.source.publicationStatus==='finished');pageText.textContent=c?((c.priorReadingSegments&&c.positionChars>c.confirmedChars?say('已到 ','Reached '):say('已读 ','Read '))+Math.ceil((c.priorReadingSegments&&c.positionChars>c.confirmedChars?c.positionChars:c.confirmedChars)/600)+say(' 页',' pages')+(known?' / '+Math.ceil(c.totalChars/600)+say(' 页',' pages'):say(' · 正文未完整获取，无法计算总页数',' · Total pages unknown'))):'';pageText.hidden=!c;
-    zone.textContent=say('现实确认时间 · 最新在上 · ','Confirmation time · Newest first · ')+state.status.sharing.timezone;
-    for(const b of controls.querySelectorAll('button')){if(b.textContent===say('结束休息','End rest'))b.hidden=state.status.scheduler.reason!=='resting';else b.hidden=!c;}
+    setText(emptyRecommend,state.books.length?say('去书架选一本','Choose from bookshelf'):say('＋ 推荐书籍','＋ Recommend books'));
+    setText(title,c?c.title+(c.author?' · '+c.author:''):state.books.length?say('挑一本开始读吧','Choose a book to begin'):say('送她一本书吧','Recommend books'));setText(chapter,c?.chapter??(state.books.length?say('书已经在书架上了，选一本交给她开始读。也可以先安排后续阅读顺序。','Choose a shelved book to start, or arrange the reading order first.'):say('书架还是空的。点下面的按钮，选择文件、链接或书名/作者，把第一本小说交给她。','The shelf is empty. Use the button below to add a file, a link, or fetch by title/author.')));setHidden(meter,!c);if(c){const meterValue=c.source?c.chapterProgress:c.progress;if(meter.value!==meterValue)meter.value=meterValue;}setText(meterLabel,c?.source?say('本章已读 '+Math.round(c.chapterProgress*100)+'%','Chapter '+Math.round(c.chapterProgress*100)+'%'):'');
+    const known=c&&(!c.source||c.source.cachedChapters===c.source.totalChapters&&c.source.publicationStatus==='finished');setText(pageText,c?((c.priorReadingSegments&&c.positionChars>c.confirmedChars?say('已到 ','Reached '):say('已读 ','Read '))+Math.ceil((c.priorReadingSegments&&c.positionChars>c.confirmedChars?c.positionChars:c.confirmedChars)/600)+say(' 页',' pages')+(known?' / '+Math.ceil(c.totalChars/600)+say(' 页',' pages'):say(' · 正文未完整获取，无法计算总页数',' · Total pages unknown'))):'');setHidden(pageText,!c);
+    setText(zone,say('现实确认时间 · 最新在上 · ','Confirmation time · Newest first · ')+state.status.sharing.timezone);
+    for(const b of controls.querySelectorAll('button')){const nextHidden=b.textContent===say('结束休息','End rest')?state.status.scheduler.reason!=='resting':!c;setHidden(b,nextHidden);}
     const run=state.status.scheduler,manual=run.manual?.bookKey===c?.key?run.manual:null;
     const inFlight=!!run.active||run.cognitionRunning||!!state.status.library.pending;
     let stateKind='waiting',label=say('等待阅读','Waiting to read'),detail=say('她现在没有在读书，会在空闲时按自己的节奏继续。','She is not reading now; she will continue at her own pace while idle.');
@@ -638,36 +682,46 @@ const readingPanel={ async mount(ctx:WebUiPanelContext) {
     else if(run.goal.reached){label=say('今日目标已完成','Daily goal reached');detail=say('现在没有在读书，自主阅读明天继续。','Not reading now; automatic reading resumes tomorrow.');}
     else if(run.reason==='chat_priority'){label=say('优先陪你聊天','Chatting first');detail=say('她现在没有在读书，空闲后再继续。','Not reading now; she will continue when idle.');}
     else if(run.reason==='error'||run.error){stateKind='error';label=say('阅读暂时受阻','Reading interrupted');detail=say('她现在没有在读书，请查看下方提示。','Not reading now; check the message below.');}
-    readingState.dataset.state=stateKind;stateLabel.textContent=label;stateDetail.textContent=detail;
-    readNow.hidden=!c||c.complete;readNow.disabled=inFlight||busy||!!run.routine||(!!c&&c.readiness!=='backlog');readNow.textContent=say('继续读','Continue reading');
-    pauseReading.hidden=!c||c.complete;pauseReading.disabled=busy||!inFlight&&!state.status.library.pending||!!run.routine||state.status.library.paused;
-    for(const b of bookDetail.querySelectorAll<HTMLButtonElement>('.bf-start-reading'))b.disabled=inFlight||!!run.routine;
-    goalStatus.hidden=!run.goal.target;goalStatus.textContent=say('今日章节目标：','Today’s chapter goal: ')+run.goal.completed+' / '+run.goal.target+say(' 章',' chapters')+(run.goal.reached?say(' · 已完成',' · Complete'):'');
-    restStatus.hidden=!!run.routine||!run.habits.rest;restStatus.textContent=run.habits.rest?say('☕ 正在休息，预计 ','☕ Taking a break, expected to resume at ')+new Date(run.habits.rest.plannedUntil).toLocaleTimeString(ctx.language,{timeZone:state.status.sharing.timezone}):'';
-    if(run.routine)readNotice.textContent=say('她正在','She is ')+run.routine.label+(run.routine.until?say('，预计 '+run.routine.until+' 后可以继续读。','; reading is available after '+run.routine.until+'.'):say('，当前作息覆盖全天，请调整配置。','; this schedule blocks all day.'))+' · '+run.routine.timezone;
-    else if(manualUiError)readNotice.textContent=manualUiError;
-    else if(!c)readNotice.textContent=say('先到书架选一本书，就可以让她继续读。','Choose a book in the bookshelf to read a passage now.');
-    else if(c.complete)readNotice.textContent=say('这本书已经读完了。','This book is finished.');
-    else if(c.readiness==='caught_up')readNotice.textContent=say('已追平，等待作者更新；不会把当前目录当成全书完读。','Caught up; waiting for the author. The current catalog is not treated as full-book completion.');
-    else if(c.readiness==='waiting_content')readNotice.textContent=say('目录已发现新章，正文还没同步完；同步完成后会按原节奏继续读。','New chapters are in the catalog but their text is not synchronized yet; reading resumes at the normal pace after it is. ');
-    else if(manual?.state==='queued')readNotice.textContent=say('阅读请求已发送，正在等待大肥鱼响应；已有聊天进行时会排队。','Request sent. Waiting for her response; an ongoing conversation may delay it.');
-    else if(manual?.state==='reading'||run.active&&state.status.library.pending)readNotice.textContent=say('大肥鱼正在读这一段，确认后会更新进度。','She is reading this passage. Progress updates after confirmation.');
-    else if(manual?.state==='completed')readNotice.textContent=say('这一段已读完，进度和阅读足迹已更新。','This passage is finished. Progress and the timeline have updated.');
-    else if(manual&&['failed','deferred','expired','cancelled'].includes(manual.state))readNotice.textContent=manual.message??say('这次阅读已取消，可以重新请求。','This request was cancelled; you can try again.');
-    else if(run.active)readNotice.textContent=say('已安排阅读，正在等待大肥鱼响应。','Reading is queued; waiting for her response.');
-    else if(state.status.library.paused)readNotice.textContent=say('阅读已暂停。点击“继续读”即可恢复并发起一次阅读。','Reading is paused. Resume and read a passage when ready.');
-    else if(run.goal.target>0&&c&&!c.chapterGoalSupported)readNotice.textContent=say('本书未识别到章节，无法按章限制进度。可更换带章节标题的文件，或取消每日目标；也可以主动读一段。','No chapter headings were recognized. Choose a chaptered file, remove the daily goal, or explicitly read one passage.');
-    else if(run.goal.reached)readNotice.textContent=say('今天的 '+run.goal.target+' 章目标已完成，自主阅读明天继续；也可以主动再读一段。','Today’s chapter goal is complete. Automatic reading resumes tomorrow; you can request another passage.');
-    else if(!run.enabled)readNotice.textContent=say('自主阅读已关闭，仍可点击“继续读”主动发起一次阅读。','Automatic reading is off. You can still request one passage now.');
-    else if(run.habits.rest)readNotice.textContent=say('她正在休息，预计 ','She is taking a break, until ')+new Date(run.habits.rest.plannedUntil).toLocaleTimeString(ctx.language,{timeZone:state.status.sharing.timezone})+say(' 继续。也可以主动请她继续读。','. You can also request a passage now.');
-    else readNotice.textContent=say('已选中这本书。她会在空闲时按自己的节奏读，也可以点击“继续读”。','This book is selected. She will read while idle, or you can request a passage now.');
-    const m=state.journal?.mood;moodText.textContent=m?moodPrefix(m.label)+m.label:say('尚未报告心情','No mood reported');moodTime.textContent=m?say('上次阅读记录 · ','Recorded at · ')+new Date(m.recordedAt).toLocaleString():'';const e=state.journal?.items[0];thoughtText.textContent=e?moodPrefix(e.mood?.label)+Array.from(e.interpretation).slice(0,150).join('')+(Array.from(e.interpretation).length>150?'…':''):say('等她遇到想说的情节，感想会留在这里。','Her thoughts will appear here.');discussLatest.disabled=!e;
+    if(readingState.dataset.state!==stateKind)readingState.dataset.state=stateKind;setText(stateLabel,label);setText(stateDetail,detail);
+    setHidden(readNow,!c||c.complete);const readNowDisabled=inFlight||busy||!!run.routine||(!!c&&c.readiness!=='backlog');if(readNow.disabled!==readNowDisabled)readNow.disabled=readNowDisabled;setText(readNow,say('继续读','Continue reading'));
+    setHidden(pauseReading,!c||c.complete);const pauseDisabled=busy||!inFlight&&!state.status.library.pending||!!run.routine||state.status.library.paused;if(pauseReading.disabled!==pauseDisabled)pauseReading.disabled=pauseDisabled;
+    for(const b of bookDetail.querySelectorAll<HTMLButtonElement>('.bf-start-reading')){const next=inFlight||!!run.routine;if(b.disabled!==next)b.disabled=next;}
+    setHidden(goalStatus,!run.goal.target);setText(goalStatus,say('今日章节目标：','Today’s chapter goal: ')+run.goal.completed+' / '+run.goal.target+say(' 章',' chapters')+(run.goal.reached?say(' · 已完成',' · Complete'):''));
+    setHidden(restStatus,!!run.routine||!run.habits.rest);setText(restStatus,run.habits.rest?say('☕ 正在休息，预计 ','☕ Taking a break, expected to resume at ')+new Date(run.habits.rest.plannedUntil).toLocaleTimeString(ctx.language,{timeZone:state.status.sharing.timezone}):'');
+    let readNoticeText:string;
+    if(run.routine)readNoticeText=say('她正在','She is ')+run.routine.label+(run.routine.until?say('，预计 '+run.routine.until+' 后可以继续读。','; reading is available after '+run.routine.until+'.'):say('，当前作息覆盖全天，请调整配置。','; this schedule blocks all day.'))+' · '+run.routine.timezone;
+    else if(manualUiError)readNoticeText=manualUiError;
+    else if(!c)readNoticeText=say('先到书架选一本书，就可以让她继续读。','Choose a book in the bookshelf to read a passage now.');
+    else if(c.complete)readNoticeText=say('这本书已经读完了。','This book is finished.');
+    else if(c.readiness==='caught_up')readNoticeText=say('已追平，等待作者更新；不会把当前目录当成全书完读。','Caught up; waiting for the author. The current catalog is not treated as full-book completion.');
+    else if(c.readiness==='waiting_content')readNoticeText=say('目录已发现新章，正文还没同步完；同步完成后会按原节奏继续读。','New chapters are in the catalog but their text is not synchronized yet; reading resumes at the normal pace after it is. ');
+    else if(manual?.state==='queued')readNoticeText=say('阅读请求已发送，正在等待大肥鱼响应；已有聊天进行时会排队。','Request sent. Waiting for her response; an ongoing conversation may delay it.');
+    else if(manual?.state==='reading'||run.active&&state.status.library.pending)readNoticeText=say('大肥鱼正在读这一段，确认后会更新进度。','She is reading this passage. Progress updates after confirmation.');
+    else if(manual?.state==='completed')readNoticeText=say('这一段已读完，进度和阅读足迹已更新。','This passage is finished. Progress and the timeline have updated.');
+    else if(manual&&['failed','deferred','expired','cancelled'].includes(manual.state))readNoticeText=manual.message??say('这次阅读已取消，可以重新请求。','This request was cancelled; you can try again.');
+    else if(run.active)readNoticeText=say('已安排阅读，正在等待大肥鱼响应。','Reading is queued; waiting for her response.');
+    else if(state.status.library.paused)readNoticeText=say('阅读已暂停。点击“继续读”即可恢复并发起一次阅读。','Reading is paused. Resume and read a passage when ready.');
+    else if(run.goal.target>0&&c&&!c.chapterGoalSupported)readNoticeText=say('本书未识别到章节，无法按章限制进度。可更换带章节标题的文件，或取消每日目标；也可以主动读一段。','No chapter headings were recognized. Choose a chaptered file, remove the daily goal, or explicitly read one passage.');
+    else if(run.goal.reached)readNoticeText=say('今天的 '+run.goal.target+' 章目标已完成，自主阅读明天继续；也可以主动再读一段。','Today’s chapter goal is complete. Automatic reading resumes tomorrow; you can request another passage.');
+    else if(!run.enabled)readNoticeText=say('自主阅读已关闭，仍可点击“继续读”主动发起一次阅读。','Automatic reading is off. You can still request one passage now.');
+    else if(run.habits.rest)readNoticeText=say('她正在休息，预计 ','She is taking a break, until ')+new Date(run.habits.rest.plannedUntil).toLocaleTimeString(ctx.language,{timeZone:state.status.sharing.timezone})+say(' 继续。也可以主动请她继续读。','. You can also request a passage now.');
+    else readNoticeText=say('已选中这本书。她会在空闲时按自己的节奏读，也可以点击“继续读”。','This book is selected. She will read while idle, or you can request a passage now.');
+    setText(readNotice,readNoticeText);
+    const m=state.journal?.mood;setText(moodText,m?moodPrefix(m.label)+m.label:say('尚未报告心情','No mood reported'));setText(moodTime,m?say('上次阅读记录 · ','Recorded at · ')+new Date(m.recordedAt).toLocaleString():'');const e=state.journal?.items[0];setText(thoughtText,e?moodPrefix(e.mood?.label)+Array.from(e.interpretation).slice(0,150).join('')+(Array.from(e.interpretation).length>150?'…':''):say('等她遇到想说的情节，感想会留在这里。','Her thoughts will appear here.'));if(discussLatest.disabled!==!e)discussLatest.disabled=!e;
     if(timelineKey!==c?.key){manualUiError='';timelineKey=c?.key??'';before=undefined;timelineRevision='';}const signature=JSON.stringify([c?.key,c?.confirmedSegments,run.habits.restRevision]);if(signature!==timelineRevision){await loadTimeline();timelineRevision=signature;}
-    for(const b of reviews.querySelectorAll('button'))if(b.textContent===say('请求写一版全书读后感','Request a full-book review'))b.hidden=!c?.complete;
+    for(const b of reviews.querySelectorAll('button'))if(b.textContent===say('请求写一版全书读后感','Request a full-book review'))setHidden(b,!c?.complete);
     if(voiceMode)applyModeToControls();
   };
-  void helpView.prime(true).then(result=>{if(result.announcement)showAnnouncement(result.announcement);});
-  const initialPanel=ctx.panelId==='shelf'?'shelf':ctx.panelId==='trail'?'trail':ctx.panelId==='support'?'support':'home';if(initialPanel==='support')buildSupport();page(initialPanel);await update();
+  const primeHelp=()=>{void helpView.prime(true).then(result=>{if(!disposed&&result.announcement)showAnnouncement(result.announcement);});};
+  function startDeferredSecondary(){
+    if(disposed||ctx.signal.aborted)return;
+    void handle.startInitial?.();
+    batchImport.start();
+    primeHelp();
+    void refreshVoice();
+  }
+  if(!trailStart)primeHelp();
+  const initialPanel=ctx.panelId==='shelf'?'shelf':ctx.panelId==='trail'?'trail':ctx.panelId==='support'?'support':'home';if(initialPanel==='support')buildSupport();page(initialPanel,true);await update();
   return {dispose(){disposed=true;requests.invalidate();planDrawer?.dispose();recommendDrawer?.dispose();batchImport.dispose();footprint?.dispose();helpView.dispose();disposer.dispose();handle.dispose();}};
 } } satisfies WebUiClientBundle['panels'][string];
 
