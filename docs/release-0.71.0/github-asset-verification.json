@@ -1,0 +1,38 @@
+{
+  "id": 499776528,
+  "tag": "v0.71.0",
+  "name": "BookFish 0.71.0",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-12-27T16:48:08Z",
+  "url": "https://github.com/oceanxuhaiao/bookfish/releases/tag/v0.71.0",
+  "assets": [
+    {
+      "name": "cortico-world-bookfish-0.71.0.tgz",
+      "id": 953324447,
+      "size": 1937661,
+      "expected_sha256": "154beb64377f23befe69f64cd342828d1b7085981e21c8f6c6e5962b9dbd18c8",
+      "downloaded_sha256": "154beb64377f23befe69f64cd342828d1b7085981e21c8f6c6e5962b9dbd18c8",
+      "match": true,
+      "state": "uploaded"
+    },
+    {
+      "name": "RELEASE-NOTES.md",
+      "id": 953325047,
+      "size": 2950,
+      "expected_sha256": "55df3e45073e16aeae797395efb64c210676f94787df6645c97f5f7bf743c314",
+      "downloaded_sha256": "55df3e45073e16aeae797395efb64c210676f94787df6645c97f5f7bf743c314",
+      "match": true,
+      "state": "uploaded"
+    },
+    {
+      "name": "SHA256SUMS",
+      "id": 953324938,
+      "size": 101,
+      "expected_sha256": "80e5362bf79e27e239cef96ddee00f785f5a31f2ce7da0f37de563d603949cbe",
+      "downloaded_sha256": "80e5362bf79e27e239cef96ddee00f785f5a31f2ce7da0f37de563d603949cbe",
+      "match": true,
+      "state": "uploaded"
+    }
+  ]
+}
