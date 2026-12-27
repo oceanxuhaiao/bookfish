@@ -9,6 +9,12 @@ export interface Book {
   key: string; id: string; revision: string; title: string; author: string;
   filename: string; text: string; sourceHash: string; totalChars: number; parserVersion: 1; segments: Segment[];
   remote?: RemoteSource;
+  /** Leading segments that belong to the original imported text when chapters were appended. */
+  appendBase?: number;
+  /** sha256 of the original (pre-append) full text. */
+  baseSourceHash?: string;
+  /** sha256 of the appended raw text; absent when there is no append. */
+  appendedHash?: string;
 }
 export function digest(text: string): string { return createHash('sha256').update(text).digest('hex'); }
 export function requiredText(value: unknown, name: string, max = 200): string {
@@ -59,6 +65,51 @@ export function buildBook(filenameValue: unknown, titleValue: unknown, authorVal
   return { key: `${id}:${revision}`, id, revision, title, author, filename, text, sourceHash: digest(text),
     totalChars: offset, parserVersion: PARSER_VERSION, segments };
 }
+
+/**
+ * Build the segments that extend an existing book with appended chapters.
+ * Old segments are untouched; the caller appends these after them. Appended
+ * text starts with its own separator so the new full text is
+ * oldText + appendedText; each appended chapter is labelled by its heading
+ * line as buildBook would label it. Returns appended-only segments whose ids
+ * begin at firstId and offsets at baseTotalChars.
+ */
+export function buildAppendSegments(firstId: number, baseTotalChars: number, appendedText: string): { segments: Segment[]; text: string } {
+  const text = appendedText.replace(/\r\n?/g, '\n').replace(/^\uFEFF/u, '').replace(/\u00a0/gu, ' ');
+  if (!text.trim()) return { segments: [], text: '' };
+  const leading = /^\n+/.exec(text)?.[0] ?? '';
+  const body = text.slice(leading.length);
+  const segments: Segment[] = [];
+  let chapter = '正文';
+  let offset = baseTotalChars + leading.length;
+  let first = true;
+  const blocks = body.matchAll(/[^\n]+(?:\n+|$)|\n+/g);
+  for (const match of blocks) {
+    const block = match[0];
+    const line = block.trim();
+    const markdown = /^#{1,6}\s+\S/u.test(line);
+    const chinese = line.length <= 200 && /^第[零〇一二三四五六七八九十百千万两\d]+[章节卷回部篇]/u.test(line) && !/[。！？]/u.test(line);
+    if (markdown) chapter = line.replace(/^#{1,6}\s+/, '').slice(0, 200);
+    else if (chinese) chapter = line.slice(0, 200);
+    let from = 0;
+    while (from < block.length) {
+      const previous = segments[segments.length - 1];
+      const prefix = first ? leading : '';
+      const canAppend = previous !== undefined && previous.chapter === chapter && previous.end - previous.start < SEGMENT_CHARS;
+      const length = Math.min(canAppend ? SEGMENT_CHARS - (previous.end - previous.start) : SEGMENT_CHARS - prefix.length, Number.MAX_SAFE_INTEGER);
+      let until = from, count = 0;
+      while (until < block.length && count < length) { const cp = block.codePointAt(until)!; until += cp > 0xffff ? 2 : 1; count += 1; }
+      const piece = prefix + block.slice(from, until);
+      if (canAppend) { previous.text += piece; previous.end += prefix.length + count; }
+      else if (first) segments.push({ id: firstId + segments.length, chapter, start: offset - prefix.length, end: offset + count, text: piece });
+      else segments.push({ id: firstId + segments.length, chapter, start: offset, end: offset + count, text: piece });
+      first = false;
+      offset += count; from = until;
+    }
+  }
+  return { segments, text };
+}
+
 export function decodeFile(input: unknown): Book {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid import request');
   const value = input as Record<string, unknown>;

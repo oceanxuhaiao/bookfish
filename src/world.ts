@@ -267,6 +267,9 @@ export class BookfishWorld implements World {
           chapterGoalSupported: current.chapterGoalSupported } : null },
       sharing: this.sharing.summary(),
       plan: this.planSummary(),
+      // Context only: appended unread chapters on the shelf. Never forces a
+      // reply, a switch or an event (B08); zero model calls.
+      updates: this.library.updateAwareness(),
     };
   }
   tools(): ToolDef[] {
@@ -619,6 +622,46 @@ export class BookfishWorld implements World {
         }
         if (!this.host) throw new Error('Bookfish is not mounted');
         if (method === 'book' && args.length === 1) { const key = requiredText(args[0], 'bookKey', 150); const book = this.library.panelBook(key); if (!book) throw new Error('Book not found'); return { book, journal: this.library.journal(key), reviews: this.library.reviews(key) }; }
+        // Existing-book update (append new chapters), driven only by explicit
+        // user actions in the WebUI. Pure local matching: zero model calls.
+        if (method === 'book_update_state' && args.length === 1) {
+          const key = requiredText(args[0], 'bookKey', 150);
+          return {
+            pending: this.library.pendingUpdate(key) ?? null,
+            applied: this.library.bookUpdates(key),
+            continuity: this.library.readingContinuity(key),
+          };
+        }
+        if (method === 'book_update_preview' && args.length === 1) {
+          const value = args[0];
+          if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid update preview request');
+          const v = value as Record<string, unknown>;
+          const bookKey = requiredText(v.bookKey, 'bookKey', 150);
+          const filename = v.filename === undefined ? undefined : requiredText(v.filename, 'filename', 200);
+          const text = typeof v.text === 'string' ? v.text : undefined;
+          if (text === undefined) throw new Error('Update text is required');
+          const options = v.options && typeof v.options === 'object' && !Array.isArray(v.options) ? v.options as Record<string, unknown> : {};
+          const parts = [{ ...(filename ? { name: filename } : {}), text }];
+          return this.library.previewUpdate({ bookKey, parts, options: { ...options, ...(typeof v.completed === 'boolean' ? { completed: v.completed } : {}) } });
+        }
+        if (method === 'book_update_confirm' && args.length === 1) {
+          const value = args[0];
+          if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid update confirm request');
+          const v = value as Record<string, unknown>;
+          return this.library.confirmUpdate({
+            bookKey: requiredText(v.bookKey, 'bookKey', 150),
+            previewId: requiredText(v.previewId, 'previewId', 100),
+            planHash: requiredText(v.planHash, 'planHash', 64),
+            ...(v.confirmed === true ? { confirmed: true } : {}),
+          });
+        }
+        if (method === 'book_update_cancel' && args.length === 1) return this.library.cancelUpdate(requiredText(args[0], 'bookKey', 150));
+        if (method === 'book_update_undo' && args.length === 1) {
+          const value = args[0];
+          if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid update undo request');
+          const v = value as Record<string, unknown>;
+          return this.library.undoUpdate({ bookKey: requiredText(v.bookKey, 'bookKey', 150), updateId: requiredText(v.updateId, 'updateId', 100) });
+        }
         if (method === 'book_quality' && args.length === 1) {
           const key = requiredText(args[0], 'bookKey', 150);
           const detail = this.library.qualityReport(key);

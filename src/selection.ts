@@ -28,6 +28,15 @@ export interface SelectionViewIntent {
   choiceStage?: string; guidance?: string;
   txtIdentity?: { taskStatus: string; wantedIdentity: { title: string; author?: string }; declaredIdentity: { title?: string; author?: string }; libraryDisplayIdentity?: { title: string; author: string } };
 }
+/** Read-only fact that a shelf book gained newly appended unread content. */
+export interface SelectionUpdateAwareness {
+  books: Array<{ bookKey: string; title: string; unreadChapters: number; unreadSegments: number; continueAtNewContent: boolean; readToEndBeforeAppend: boolean }>;
+  /** Whether the currently selected book has unread appended content. */
+  selectedHasNew: boolean;
+  totalUnreadChapters: number;
+  /** Context note for the model: optional, never forces a reply or a book switch. */
+  note: string | null;
+}
 export interface SelectionView {
   enabled: boolean; mode: 'notify' | 'auto'; gate: SelectionGate;
   intents: SelectionViewIntent[];
@@ -37,6 +46,8 @@ export interface SelectionView {
   cooldownUntil: number | null;
   lastOpportunityDay: string | null;
   notice: string | null;
+  /** Context only: appended chapters available on the shelf; never interrupts or forces a response. */
+  updates: SelectionUpdateAwareness;
 }
 
 export interface SelectionSummary {
@@ -45,6 +56,7 @@ export interface SelectionSummary {
   queue: Array<{ intentId: string; title: string; bookKey: string; status: string; notBefore: number | null }>;
   commitment: SelectionView['commitment'];
   round: SelectionView['round'];
+  updates: SelectionUpdateAwareness;
 }
 
 interface SelectionOptions {
@@ -815,6 +827,7 @@ export class SelectionCoordinator {
       cooldownUntil: state.round?.cooldownUntil ?? null,
       lastOpportunityDay: state.lastOpportunityDay ?? null,
       notice: meaningful ? gate.message : null,
+      updates: this.updateAwareness(),
     };
   }
 
@@ -856,6 +869,7 @@ export class SelectionCoordinator {
       queue: state.queue.map((item) => ({ intentId: item.intentId, title: item.title, bookKey: item.bookKey, status: item.status, notBefore: item.notBefore ?? null })),
       commitment: this.commitmentView(commitment, books),
       round: this.roundView(state),
+      updates: this.updateAwareness(),
     };
   }
 
@@ -873,13 +887,15 @@ export class SelectionCoordinator {
   detached(): SelectionSummary {
     return { enabled: !!this.cfg.autonomousAcquisition, mode: this.cfg.autonomousAcquisitionMode ?? 'auto',
       gate: { allowed: false, code: 'not-mounted', message: '阅读服务未运行。' },
-      intent: null, queue: [], commitment: null, round: null };
+      intent: null, queue: [], commitment: null, round: null,
+      updates: { books: [], selectedHasNew: false, totalUnreadChapters: 0, note: null } };
   }
 
   detachedView(): SelectionView {
     const summary = this.detached();
     return { enabled: summary.enabled, mode: summary.mode, gate: summary.gate, intents: [], queue: [],
-      commitment: null, round: null, cooldownUntil: null, lastOpportunityDay: null, notice: null };
+      commitment: null, round: null, cooldownUntil: null, lastOpportunityDay: null, notice: null,
+      updates: summary.updates };
   }
 
   compact(view?: SelectionView): SelectionSummary {
@@ -896,6 +912,7 @@ export class SelectionCoordinator {
           status: item.status, notBefore: item.notBefore ?? null })),
         commitment: view.commitment,
         round: view.round,
+        updates: view.updates,
       };
     }
     const full = this.summary();
@@ -908,6 +925,28 @@ export class SelectionCoordinator {
         ...(full.intent.failure ? { failure: full.intent.failure } : {}) } : null,
       queue: full.queue.slice(-3),
     };
+  }
+
+  /**
+   * Context-only update awareness from the Library: appended chapters on the
+   * shelf. It never interrupts, never switches books, never emits events and
+   * never asks the model to speak (B08).
+   */
+  private updateAwareness(): SelectionUpdateAwareness {
+    try {
+      const info = this.options.library.updateAwareness();
+      const books = info.books.map((row) => ({ ...row }));
+      return {
+        books,
+        selectedHasNew: info.selectedHasNew,
+        totalUnreadChapters: info.totalUnreadChapters,
+        note: books.length
+          ? 'Shelf books with appended chapters are listed under updates. Continuing them is optional; the current reading is not interrupted and no reply is required.'
+          : null,
+      };
+    } catch {
+      return { books: [], selectedHasNew: false, totalUnreadChapters: 0, note: null };
+    }
   }
 
   private id(): string { return 'bookfish'; }

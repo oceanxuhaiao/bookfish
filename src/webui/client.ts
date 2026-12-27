@@ -26,6 +26,7 @@ import type { AnnouncementView } from '../help-store.ts';
 import { mountFootprint, type FootprintHandle } from './footprint.ts';
 import { renderPlanPage } from './plan.ts';
 import { mountBatchImport } from './batch-import.ts';
+import { mountBookUpdate, type BookUpdateHandle } from './book-update.ts';
 import { Disposer, LatestRequest } from './lifecycle.ts';
 
 const supportPanel={ async mount(ctx:WebUiPanelContext) {
@@ -416,8 +417,13 @@ const readingPanel={ async mount(ctx:WebUiPanelContext) {
   root.addEventListener('bookfish-discuss',event=>{const data=(event as CustomEvent<{id?:unknown;text?:unknown;bookKey?:unknown;bookTitle?:unknown}>).detail;if(!data||typeof data.id!=='string'||!data.id||typeof data.text!=='string')return;const id=data.id;const text=data.text;const bookKey=typeof data.bookKey==='string'&&data.bookKey?data.bookKey:undefined;const bookTitle=typeof data.bookTitle==='string'&&data.bookTitle?data.bookTitle:undefined;void perform(()=>discuss(id,text,bookKey,bookTitle));},{signal:ctx.signal});
   const bookDetail=el('section','',pages.bookDetail);bookDetail.className='card';bookDetail.hidden=true;
   let browsingBook:string|undefined;
+  let bookUpdateHandle:BookUpdateHandle|undefined;
+  // One-shot hint so a same-book refresh right after confirm/undo keeps the
+  // update panel open; any other visit to the detail starts collapsed.
+  let bookUpdateOpenKey:string|undefined,bookUpdateOpen=false;
   const humanReader=readerPanel(ctx,pages.reader,()=>page('bookDetail'));
   async function showBook(key:string){browsingBook=key;const data=await ctx.invoke<{book:LibraryPanelState['books'][number];journal:NonNullable<LibraryPanelState['journal']>;reviews:NonNullable<LibraryPanelState['reviews']>}>('book',[key]);if(disposed||ctx.signal.aborted||browsingBook!==key)return;
+    bookUpdateHandle?.dispose();bookUpdateHandle=undefined;
     bookDetail.replaceChildren();bookDetail.hidden=false;page('bookDetail');button(bookDetail,say('← 返回书架','← Bookshelf'),async()=>page('shelf'));
     const detailHead=el('div','',bookDetail);detailHead.className='detail-head';
     const detailCover=el('div','',detailHead);paintCover(detailCover,data.book);
@@ -436,13 +442,49 @@ const readingPanel={ async mount(ctx:WebUiPanelContext) {
     if(planned){const tag=el('small',say('已在阅读顺序第 '+planned.position+' 位','Plan position '+planned.position),detailActions);tag.className='plan-badge';button(detailActions,say('调整顺序','Adjust order'),async()=>openOrder());}
     else if(!data.book.complete){const addPlan=button(detailActions,say('加入阅读顺序','Add to the reading plan'),async()=>{await ctx.invoke('plan_add',[{bookKeys:[key]}]);await refreshState();await showBook(key);ctx.ui.toast(say('已加入阅读顺序','Added to reading order'));});addPlan.className='bf-add-plan';}
     else{el('small',say('这本书已读完，不能再排进计划','This book is finished and cannot be queued again'),detailActions).className='plan-note';}
+    // Existing-book update: one secondary native button in the action row,
+    // right before "Remove this book". Not offered for serial-followed books
+    // (serial sync owns their chapters). The panel mounts right below the
+    // actions and starts collapsed; toggling never writes.
+    let updateWrap:HTMLElement|undefined,updateToggle:HTMLButtonElement|undefined;
+    if(!data.book.serial){
+      updateWrap=el('section','',bookDetail);updateWrap.className='bf-update-wrap';updateWrap.hidden=true;
+      const panelId='bf-update-'+key;updateWrap.id=panelId;
+      const toggle=el('button',say('更新这本书','Update this book'),detailActions);toggle.type='button';toggle.className='bf-update-toggle';toggle.dataset.action='update-book';
+      toggle.id='bf-update-toggle-'+key;toggle.setAttribute('aria-controls',panelId);toggle.setAttribute('aria-expanded','false');
+      updateToggle=toggle;
+    }
     const remove=el('button',say('移除这本书','Remove this book'),detailActions);remove.type='button';remove.className='danger';remove.dataset.action='remove-book';
     remove.addEventListener('click',()=>{void (async()=>{
       if(busy||disposed||ctx.signal.aborted)return;
       const confirmed=await ctx.ui.confirm({title:say('移除《'+data.book.title+'》？','Remove “'+data.book.title+'”?'),body:say('正文、确认进度、阅读手账、读后感及对应分享文本都会删除，且无法撤销。','The text, confirmed progress, reading journal, reviews and related share text will be deleted. This cannot be undone.'),danger:true});
       if(!confirmed||disposed||ctx.signal.aborted)return;
-      await perform(async()=>{await ctx.invoke('remove',[key]);browsingBook=undefined;page('shelf');ctx.ui.toast(say('已移除《'+data.book.title+'》','Removed “'+data.book.title+'”'));});
+      await perform(async()=>{bookUpdateOpenKey=undefined;bookUpdateOpen=false;await ctx.invoke('remove',[key]);browsingBook=undefined;page('shelf');ctx.ui.toast(say('已移除《'+data.book.title+'》','Removed “'+data.book.title+'”'));});
     })()},{signal:ctx.signal});
+    if(updateWrap&&updateToggle){
+      const wrap=updateWrap,toggle=updateToggle;
+      const handle=mountBookUpdate(ctx,say,key,{
+        // Keep the panel in place after data changes; only that same-book
+        // refresh keeps the panel open (one-shot, consumed below). Stale
+        // callbacks from a disposed/replaced panel must not touch state.
+        onChange:async()=>{
+          if(disposed||bookUpdateHandle!==handle||browsingBook!==key)return;
+          bookUpdateOpenKey=key;bookUpdateOpen=handle.isExpanded();
+          await showBook(key);
+        },
+        onToggle:(expanded)=>{toggle.setAttribute('aria-expanded',String(expanded));wrap.hidden=!expanded;},
+      });
+      handle.setTitle(data.book.title);
+      wrap.append(handle.root);
+      bookUpdateHandle=handle;
+      toggle.addEventListener('click',()=>{handle.setExpanded(!handle.isExpanded());},{signal:ctx.signal});
+      const restore=bookUpdateOpenKey===key&&bookUpdateOpen;
+      bookUpdateOpenKey=undefined;bookUpdateOpen=false;
+      // Restore an open panel only for the immediate same-book refresh; open
+      // through setExpanded so aria-expanded, the wrap and the body agree.
+      if(restore){toggle.setAttribute('aria-expanded','true');wrap.hidden=false;handle.setExpanded(true);}
+    }
+    bookUpdateOpenKey=undefined;bookUpdateOpen=false;
     // Declared reading start. Human-only: the panel is the only place that can say
     // "she already read the earlier chapters elsewhere". It never records them as read.
     const priorStart=data.book.priorReadingSegments??0;
@@ -722,7 +764,7 @@ const readingPanel={ async mount(ctx:WebUiPanelContext) {
   }
   if(!trailStart)primeHelp();
   const initialPanel=ctx.panelId==='shelf'?'shelf':ctx.panelId==='trail'?'trail':ctx.panelId==='support'?'support':'home';if(initialPanel==='support')buildSupport();page(initialPanel,true);await update();
-  return {dispose(){disposed=true;requests.invalidate();planDrawer?.dispose();recommendDrawer?.dispose();batchImport.dispose();footprint?.dispose();helpView.dispose();disposer.dispose();handle.dispose();}};
+  return {dispose(){disposed=true;requests.invalidate();planDrawer?.dispose();recommendDrawer?.dispose();batchImport.dispose();bookUpdateHandle?.dispose();footprint?.dispose();helpView.dispose();disposer.dispose();handle.dispose();}};
 } } satisfies WebUiClientBundle['panels'][string];
 
 const helpPanel={ async mount(ctx:WebUiPanelContext){

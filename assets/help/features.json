@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updatedAt": "2026-11-28",
+  "updatedAt": "2026-12-28",
   "categories": [
     {
       "id": "start",
@@ -20,7 +20,7 @@
         {
           "id": "import-book",
           "title": "导入一本或多本书",
-          "summary": "从本地文件、文件夹或 ZIP 一次导入多本。",
+          "summary": "从本地文件、文件夹或 ZIP 导入多本，也可给已入架的书追加新章节。",
           "icon": "📥",
           "contentPath": "guides/import-book.md",
           "minVersion": null,

@@ -12,9 +12,11 @@ import { commitLibraryState, createLibraryDraft, finalizeTransactionResult } fro
 import { planSelection, readingGate } from './features/reading/rules.ts';
 import { nextReadableItem } from './features/plans/rules.ts';
 import { BookStorage, type ArchiveHooks } from './book-storage.ts';import { isPagedBook, chapterSpan, chapterEndIds, remoteLayout, readerChapters } from './paged-book.ts';
-import { buildBook, MAX_BOOK_BYTES, digest, requiredText, type Book } from './books.ts';
+import { buildBook, buildAppendSegments, MAX_BOOK_BYTES, digest, requiredText, type Book } from './books.ts';
+import { planAppend, updateHash, chapterNumberFromTitle } from './book-update.ts';
+import { describeBookForUpdate, emptyUpdateState, liveUndoTargets, manualStartOption, nextUpdateSequence, normalizeChapterTitle, normalizeUpdateParts, previewStillValid, trimAppliedUpdates, validateUpdateState, MAX_APPLIED_UPDATES, MAX_LIVE_LEDGER_RECORDS, UPDATE_PREVIEW_TTL_MS, type AppliedUpdateRecord, type PendingUpdatePreview, type UpdateConfirmResult, type UpdateUndoResult, type BookUpdateState } from './book-update-storage.ts';
 import { BestEffortRejected, prepareFileBestEffort } from './stream-import.ts';
-import { fileHash } from './paged-book.ts';
+import { fileHash, loadPagedBook } from './paged-book.ts';
 import type { BestEffortDecoded } from './stream-import.ts';
 import { ContentProcessor, assessAdmission, type DirectTextInput, type ProcessedContent } from './content-processing/index.ts';
 import { ContentIntegrityService, type IntegrityAttach } from './content-integrity/service.ts';
@@ -49,7 +51,19 @@ export interface ReadingTask {
 export interface BookEntry { book: Book; frontier: number; serial?: SerialRecord;
   integrity?: IntegritySummary & {reportPath:string;reportSha256:string}; qualityReport?:IntegrityReport; integrityUnavailable?:IntegrityUnavailable; completeness?:{state:IntegrityState|'UNKNOWN';completeBookStatus:CompleteBookStatus;completeBook:boolean;partial:boolean};
   /** Leading segments the human declared already read elsewhere. Read range is [skip, frontier). */
-  skip?: number; skipDeclaredAt?: number; [key:string]:unknown }
+  skip?: number; skipDeclaredAt?: number;
+  /**
+   * Segment boundaries where each append began (survives ledger trimming so
+   * `continueAtNewContent` still knows a later append's start).
+   */
+  updateBoundaries?: number[];
+  /**
+   * Real appended-chapter segment ranges recorded at append time (from the
+   * matcher's chapter offsets). Persisted on the entry so unread chapter
+   * projection survives eviction of the update ledger records.
+   */
+  updateChapterSpans?: Array<{ startSegment: number; endSegment: number; title: string }>;
+  [key:string]:unknown }
 export interface RestRecord {id:string;bookKey:string;startedAt:number;plannedUntil:number;endedAt:number|null;state:'scheduled'|'ended'|'interrupted'|'skipped';source:'session'|'model';readingMs:number}
 /**
  * State-shape version.
@@ -70,9 +84,44 @@ export interface LibraryState {
   plan: ReadingPlan;
   /** Batch import jobs, newest last. Importing never queues reading on its own. */
   importBatches: ImportBatch[];
+  /** Applied chapter-append records (for undo). Optional so pre-update snapshots stay valid. */
+  bookUpdates?: BookUpdateState;
 }
-function empty(): LibraryState { return { schema: LIBRARY_STATE_SCHEMA, generation: 0, selected: null, paused: false, books: [], tasks: [], episodes: [], nextEpisodeSequence: 1, reviewJobs: [], reviews: [],rests:[],selection:emptySelection(),plan:emptyPlan(0),importBatches:[] }; }
+function empty(): LibraryState { return { schema: LIBRARY_STATE_SCHEMA, generation: 0, selected: null, paused: false, books: [], tasks: [], episodes: [], nextEpisodeSequence: 1, reviewJobs: [], reviews: [],rests:[],selection:emptySelection(),plan:emptyPlan(0),importBatches:[],bookUpdates:emptyUpdateState() }; }
 function integer(value: unknown): value is number { return Number.isSafeInteger(value) && (value as number) >= 0; }
+/** Uncovered sub-ranges of [start, end) after removing the given covered ranges. */
+function gapRanges(start: number, end: number, covered: ReadonlyArray<{ startSegment: number; endSegment: number }>): Array<{ startSegment: number; endSegment: number }> {
+  if (end <= start) return [];
+  const clipped = covered
+    .map((c) => ({ startSegment: Math.max(start, c.startSegment), endSegment: Math.min(end, c.endSegment) }))
+    .filter((c) => c.endSegment > c.startSegment)
+    .sort((a, b) => a.startSegment - b.startSegment);
+  const gaps: Array<{ startSegment: number; endSegment: number }> = [];
+  let cursor = start;
+  for (const c of clipped) {
+    if (c.startSegment > cursor) gaps.push({ startSegment: cursor, endSegment: c.startSegment });
+    cursor = Math.max(cursor, c.endSegment);
+    if (cursor >= end) break;
+  }
+  if (cursor < end) gaps.push({ startSegment: cursor, endSegment: end });
+  return gaps;
+}
+/**
+ * Rebuild the pre-append book when no previous blob is available (legacy
+ * records). The first `appendStartSegment` segments are verbatim the original
+ * text; append metadata is removed and `sourceHash` recomputed so restart
+ * validation stays exact.
+ */
+function rebuildLocalUndoBook(current: Book, record: AppliedUpdateRecord): Book {
+  const base = current.segments.slice(0, record.appendStartSegment);
+  const text = base.map((s) => s.text).join('');
+  const book = { ...current, segments: base, totalChars: record.previousTotalChars, sourceHash: digest(text) } as Book;
+  delete book.appendBase;
+  delete book.baseSourceHash;
+  delete book.appendedHash;
+  Object.defineProperty(book, 'text', { enumerable: true, configurable: true, get() { return base.map((s) => s.text).join(''); } });
+  return book;
+}
 const serialOf = (book: Book) => book.remote?.serial;
 /**
  * A declared start is only ever a chapter boundary, never mid-chapter, and it can never
@@ -199,6 +248,21 @@ export function validateState(raw: unknown, now = Date.now()): LibraryState {
   if(rests.filter(r=>r.state==='scheduled').length>1)throw Error('Multiple active rests');result.rests=rests;
   result.plan = validatePlan((raw as { plan?: unknown }).plan, now);
   result.importBatches = validateBatches((raw as { importBatches?: unknown }).importBatches, now);
+  result.bookUpdates = validateUpdateState((raw as { bookUpdates?: unknown }).bookUpdates, now);
+  // Applied update records must point at live books; not-yet-undone records
+  // must still match the book length and revision. (Undone records may now be
+  // shorter; older superseded records have a book at least as long.)
+  const appliedSeen = new Set<string>();
+  for (const row of (result.bookUpdates ?? emptyUpdateState()).applied) {
+    const entry = books.get(row.bookKey);
+    if (!entry) throw new Error('Applied update references a missing book');
+    if (row.undoneAt === undefined) {
+      if (row.appendEndSegment > entry.book.segments.length) throw new Error('Applied update range exceeds book');
+      if (row.bookRevision !== entry.book.revision) throw new Error('Applied update revision does not match its book');
+    }
+    if (appliedSeen.has(row.id)) throw new Error('Duplicate applied update id');
+    appliedSeen.add(row.id);
+  }
   validateReviews(result); return result;
 }
 
@@ -228,6 +292,8 @@ export class Library {
   private readonly bookStorage: BookStorage;
   private readonly history:HistoryStore;
   private story?:StoryStore;
+  /** Pending update previews live only in memory; they expire and are never persisted. */
+  private readonly updatePreviews = new Map<string, PendingUpdatePreview>();
   private storyError:string|null=null;
   private archiving=false;
   /** Set when metadata committed but the bound state could not be recovered. */
@@ -273,6 +339,7 @@ export class Library {
         if(!raw.books.some((e:{book:{$bookBlob?:unknown}})=>e.book?.$bookBlob)&&!existsSync(this.file+'.before-split-v3'))copyFileSync(this.file,this.file+'.before-split-v3');
       }
       this.recoverTemporary();
+      this.syncUpdateBlobRetention(this.state);
       this.opened = true;
       this.writeBlocked = null;
       this.change((draft) => this.syncPlan(draft));
@@ -337,7 +404,7 @@ export class Library {
       phase.state = 'after';
       // State is already committed when cleanup runs; a throw here must not look
       // like a rollback, matching the previous in-memory/disk behavior.
-      if (!committed.customWrite) this.bookStorage.collect(draft);
+      if (!committed.customWrite) { this.syncUpdateBlobRetention(draft); this.bookStorage.collect(draft); }
       this.goalCache = undefined;
       return finalizeTransactionResult(result, plainHistory);
     } catch (error) {
@@ -1611,6 +1678,571 @@ export class Library {
       const copy=Object.create(Object.getPrototypeOf(entry.book),Object.getOwnPropertyDescriptors(entry.book)) as Book;copy.remote={...entry.book.remote,lastError:{ code: error.code, message: error.message.slice(0, 500), at: new Date().toISOString(), chapterIndex: entry.book.remote.cache.length }};entry.book=copy;
     });
   }
+  // ------------------------------------------------------------ book updates
+  /** Internal: describe the current state of one book for the matcher. */
+  private updateDigest(entry: BookEntry) {
+    const b = entry.book;
+    // readerChapters uses stored span metadata for paged books, so counting does not page in the book.
+    const chapterCount = readerChapters(b).length;
+    return describeBookForUpdate({ bookId: b.id, key: b.key, segments: b.segments, totalChars: b.totalChars, chapterCount });
+  }
+  /**
+   * Internal: live append records for one book (undone excluded), oldest first.
+   * The ledger is bounded history and may evict read-locked records; the
+   * projection never depends on the ledger alone (see `appendBoundary`).
+   */
+  private liveUpdateRecords(bookKey: string) {
+    return (this.state.bookUpdates ?? emptyUpdateState()).applied
+      .filter((r) => r.bookKey === bookKey && r.undoneAt === undefined)
+      .sort((a, b) => a.appendStartSegment - b.appendStartSegment || a.sequence - b.sequence);
+  }
+  /**
+   * Where the current book's pre-append original text ended. This must survive
+   * ledger trimming (audit): `book.appendBase` is persisted on the Book itself
+   * and fixed at the first append, so the appended range is always
+   * `[appendBase, segments.length)` even when the ledger record was evicted.
+   */
+  private appendBoundary(book: Book): number {
+    if (book.appendBase !== undefined) return Math.min(book.appendBase, book.segments.length);
+    return book.segments.length;
+  }
+  /**
+   * Read-only reading-continuity projection for one book (default: selected).
+   * Reports the exact read position (including in-chapter progress), whether
+   * the pre-append original was finished when an append was applied, and how
+   * much appended content is still unread. Nothing here writes, advances
+   * progress, or counts unread text as read (A11/B01/B02/B06/B07).
+   *
+   * The unread appended range is derived from the persistent `book.appendBase`
+   * (not from the evictable ledger), so trimming 100+ history records never
+   * loses remaining unread content from the projection (audit ②).
+   */
+  readingContinuity(bookKey?: unknown) {
+    this.ensureOpen();
+    const key = bookKey === undefined ? this.state.selected : requiredText(bookKey, 'bookKey', 150);
+    const entry = this.state.books.find((e) => e.book.key === key);
+    if (!entry) return null;
+    const b = entry.book;
+    const skip = entry.skip ?? 0;
+    const frontier = entry.frontier;
+    const total = b.segments.length;
+    const view = this.viewFields(entry);
+    // Persistent boundary of the original text (survives ledger trimming).
+    const originalEnd = this.appendBoundary(b);
+    const hasAppended = total > originalEnd;
+    // Live ledger records (oldest first) may be trimmed away when read-locked.
+    const liveRecords = this.liveUpdateRecords(b.key);
+    const unreadStart = Math.max(frontier, originalEnd);
+    const unreadAppendedSegments = Math.max(0, total - unreadStart);
+    // Unread chapters by REAL chapter boundaries over the unread appended range.
+    // Sources, in preference order:
+    //  1. recorded `addedChapterSpans` from live ledger records covering the range,
+    //  2. persisted `entry.updateChapterSpans` (survives ledger trimming),
+    //  3. book chapter-label runs for any remaining gap (legacy / never recorded).
+    // A chapter containing unreadStart always counts, even mid-chapter.
+    const unreadChapterSpans: Array<{ startSegment: number; endSegment: number; title: string }> = [];
+    const appendSpanList = (spans: Array<{ startSegment: number; endSegment: number; title: string }>) => {
+      for (const span of spans) {
+        if (span.endSegment <= unreadStart || span.startSegment >= total) continue;
+        unreadChapterSpans.push({
+          startSegment: span.startSegment,
+          endSegment: Math.min(span.endSegment, total),
+          title: span.title,
+        });
+      }
+    };
+    if (unreadAppendedSegments > 0) {
+      // Gather candidate chapter spans from live ledger records and the persisted
+      // per-entry list, deduped by their real range. Live record spans win on
+      // identical ranges; persisted spans cover ranges whose record was evicted.
+      const candidates: Array<{ startSegment: number; endSegment: number; title: string }> = [];
+      const seenRanges = new Set<string>();
+      const addCandidates = (spans: ReadonlyArray<{ startSegment: number; endSegment: number; title: string }>) => {
+        for (const s of spans) {
+          if (!s || !Number.isSafeInteger(s.startSegment) || !Number.isSafeInteger(s.endSegment)) continue;
+          const key = `${s.startSegment}:${s.endSegment}`;
+          if (seenRanges.has(key)) continue;
+          seenRanges.add(key);
+          candidates.push(s);
+        }
+      };
+      for (const r of liveRecords) {
+        if (r.appendEndSegment <= unreadStart || r.appendStartSegment >= total) continue;
+        if (r.addedChapterSpans && r.addedChapterSpans.length > 0) addCandidates(r.addedChapterSpans);
+      }
+      if (Array.isArray(entry.updateChapterSpans)) addCandidates(entry.updateChapterSpans as Array<{ startSegment: number; endSegment: number; title: string }>);
+      appendSpanList(candidates);
+      // Fill any part of [unreadStart, total) not covered by real spans using the
+      // book's own chapter-label runs (legacy / never recorded).
+      const coveredRanges = candidates.map((s) => ({ startSegment: s.startSegment, endSegment: s.endSegment }));
+      for (const gap of gapRanges(unreadStart, total, coveredRanges)) {
+        unreadChapterSpans.push(...this.legacyChapterSpans(b, gap.startSegment, gap.endSegment));
+      }
+    }
+    // Stable chapter list ordered by start.
+    const sortedChapterSpans = [...unreadChapterSpans]
+      .sort((a, b2) => a.startSegment - b2.startSegment || a.endSegment - b2.endSegment);
+    const unreadAppendedChapters = sortedChapterSpans.length;
+    unreadChapterSpans.length = 0;
+    unreadChapterSpans.push(...sortedChapterSpans);
+    // Live unread record ids (only records that still have unread ranges).
+    const unreadLive = liveRecords
+      .filter((r) => r.appendEndSegment > unreadStart && r.appendStartSegment < total)
+      .map((r) => r.id);
+    const firstUnreadSegment = unreadAppendedSegments > 0 ? unreadStart : undefined;
+    const firstUnreadTitle = firstUnreadSegment !== undefined
+      ? (unreadChapterSpans.find((s) => firstUnreadSegment >= s.startSegment && firstUnreadSegment < s.endSegment)?.title
+        ?? unreadChapterSpans[0]?.title ?? b.segments[firstUnreadSegment]?.chapter)
+      : undefined;
+    // Historical fact: was the original fully read when the earliest live append
+    // was applied? Prefer the recorded flag; a visited/evicted ledger falls back
+    // to the positional relation (only reached once the original is finished).
+    const earliestLive = liveRecords[0];
+    const readToEndBeforeAppend = earliestLive && typeof earliestLive.readToEndBeforeAppend === 'boolean'
+      ? earliestLive.readToEndBeforeAppend
+      : (originalEnd < total && frontier >= originalEnd);
+    // Sitting exactly at an append boundary (the original end, or a later
+    // append's start) while unread appended content is still ahead (B02/B06).
+    // Boundaries come from the persisted entry list + the live ledger records,
+    // so they survive ledger trimming (audit ③).
+    const recordedBoundaries = Array.isArray(entry.updateBoundaries)
+      ? (entry.updateBoundaries as unknown[]).filter((v): v is number => Number.isSafeInteger(v)) : [];
+    const isAppendBoundary = frontier === originalEnd
+      || recordedBoundaries.includes(frontier)
+      || liveRecords.some((r) => r.appendStartSegment === frontier && r.appendEndSegment > frontier);
+    const continueAtNewContent = unreadAppendedSegments > 0 && isAppendBoundary;
+    const nextSegment = frontier < total ? b.segments[frontier]! : undefined;
+    return {
+      bookKey: b.key,
+      title: b.title,
+      revision: b.revision,
+      frontier,
+      totalSegments: total,
+      skip,
+      confirmedSegments: frontier - skip,
+      confirmedChars: view.confirmedChars,
+      chapter: view.chapter,
+      chapterProgress: view.chapterProgress,
+      complete: view.complete,
+      source: view.source,
+      /** The original (pre-append) content was fully read when the earliest append was applied. */
+      readToEndBeforeAppend,
+      /** True when sitting exactly at the unread appended start with content ahead (B02/B06). */
+      continueAtNewContent,
+      /** Whether the reader is still inside the original text (B01/B02). */
+      keepOriginalPosition: hasAppended === false || frontier < originalEnd,
+      unreadAppendedSegments,
+      unreadAppendedChapters,
+      ...(firstUnreadSegment !== undefined ? {
+        firstUnreadAppendedSegment: firstUnreadSegment,
+        firstUnreadAppendedTitle: firstUnreadTitle,
+        ...(unreadLive.length ? { updateIds: unreadLive } : {}),
+      } : {}),
+      ...(nextSegment ? {
+        next: { segmentId: frontier, chapter: nextSegment.chapter },
+      } : {}),
+      /** Live appended content exists anywhere in this revision (read or unread). */
+      hasAppendedContent: hasAppended,
+    };
+  }
+  /**
+   * Real segment boundaries of the appended chapters from the matcher's
+   * detected chapter offsets (NOT from title strings): two appended chapters
+   * with identical titles stay two separate chapters. Returns undefined when
+   * the matcher supplied no usable chapter offsets (caller falls back to the
+   * book's own chapter-label runs).
+   */
+  private chapterSpansFromPlan(
+    plan: ReturnType<typeof planAppend>, old: Book, oldSegmentCount: number,
+    appendedSegments: ReadonlyArray<{ id: number; start: number; end: number }>, appendedText: string,
+  ): Array<{ startSegment: number; endSegment: number; title: string }> | undefined {
+    if (plan.chapters.length === 0 || appendedSegments.length === 0) return undefined;
+    const bare = appendedText.replace(/^\n+/u, '');
+    const separatorLength = appendedText.length - bare.length;
+    // All chapter offsets are in the normalised matched text; `newStart` is the
+    // start of the appended slice; leading newlines of the slice were stripped
+    // when the raw tail was built (`plan.appendedText`), and the separator was
+    // prefixed in `appendedText`. Segment offsets are absolute chars.
+    const newStart = plan.preview.seam.newStart;
+    // anchor: absolute char position where `bare` starts.
+    const bareAnchor = old.totalChars + separatorLength;
+    const firstSegAt = (absoluteOffset: number): number => {
+      for (let i = 0; i < appendedSegments.length; i += 1) {
+        const seg = appendedSegments[i]!;
+        if (absoluteOffset >= seg.start && absoluteOffset < seg.end) return seg.id;
+        if (absoluteOffset < seg.start) return seg.id; // chapter heading may lead the segment
+      }
+      return appendedSegments[appendedSegments.length - 1]!.id + 1;
+    };
+    const spans: Array<{ startSegment: number; endSegment: number; title: string }> = [];
+    for (let i = 0; i < plan.chapters.length; i += 1) {
+      const chapter = plan.chapters[i]!;
+      const absolute = bareAnchor + (chapter.start - newStart);
+      const startSegment = firstSegAt(absolute);
+      const next = plan.chapters[i + 1];
+      const endSegment = next
+        ? firstSegAt(bareAnchor + (next.start - newStart))
+        : oldSegmentCount + appendedSegments.length;
+      if (endSegment > startSegment) spans.push({ startSegment, endSegment, title: chapter.title });
+    }
+    return spans.length > 0 ? spans : undefined;
+  }
+  /**
+   * Chapter spans for a segment range derived from the book's real chapter
+   * labels, starting at `start` (the first unread segment's chapter is counted
+   * even when `start` is mid-chapter).
+   */
+  private legacyChapterSpans(book: Book, start: number, end: number) {
+    const spans: Array<{ startSegment: number; endSegment: number; title: string }> = [];
+    let i = start;
+    while (i < end) {
+      const title = book.segments[i]?.chapter ?? '';
+      let j = i + 1;
+      while (j < end && book.segments[j]?.chapter === title) j += 1;
+      spans.push({ startSegment: i, endSegment: j, title });
+      i = j;
+    }
+    return spans;
+  }
+  /**
+   * Read-only update awareness for the selection context: which shelf books
+   * have newly appended unread content. Only facts; it never switches books,
+   * never emits events and never interrupts reading (B08).
+   */
+  updateAwareness(bookKey?: unknown) {
+    if (!this.opened) return { selected: null, books: [], selectedHasNew: false, totalUnreadChapters: 0 };
+    const keys = bookKey === undefined
+      ? this.state.books.filter((e) => this.appendBoundary(e.book) < e.book.segments.length).map((e) => e.book.key)
+      : [requiredText(bookKey, 'bookKey', 150)];
+    const books: Array<{ bookKey: string; title: string; unreadChapters: number; unreadSegments: number; continueAtNewContent: boolean; readToEndBeforeAppend: boolean }> = [];
+    for (const k of keys) {
+      const info = this.readingContinuity(k);
+      // Only books with unread appended content are listed; a book whose
+      // appended content was fully read stays out (audit ④).
+      if (!info || info.unreadAppendedSegments <= 0) continue;
+      books.push({ bookKey: info.bookKey, title: info.title, unreadChapters: info.unreadAppendedChapters,
+        unreadSegments: info.unreadAppendedSegments, continueAtNewContent: info.continueAtNewContent,
+        readToEndBeforeAppend: info.readToEndBeforeAppend });
+    }
+    return {
+      selected: this.state.selected,
+      books,
+      /** True when the currently selected book has unread appended content. */
+      selectedHasNew: books.some((row) => row.bookKey === this.state.selected && row.unreadSegments > 0),
+      totalUnreadChapters: books.reduce((n, row) => n + row.unreadChapters, 0),
+    };
+  }
+  /** Book update records for a book (or all books), newest first. */
+  bookUpdates(bookKey?: unknown) {
+    this.ensureOpen();
+    const rows = bookKey === undefined ? (this.state.bookUpdates ?? emptyUpdateState()).applied
+      : (this.state.bookUpdates ?? emptyUpdateState()).applied.filter((row) => row.bookKey === bookKey);
+    return structuredClone([...rows].sort((a, b) => b.appliedAt - a.appliedAt));
+  }
+  /** Active preview for a book, if still fresh; expired previews are pruned. */
+  pendingUpdate(bookKey?: unknown) {
+    this.ensureOpen();
+    const now = this.now();
+    const stale: string[] = [];
+    let found: PendingUpdatePreview | undefined;
+    for (const p of this.updatePreviews.values()) {
+      if (!previewStillValid(p, now)) { stale.push(p.id); continue; }
+      if (bookKey === undefined || p.bookKey === bookKey) found = found ?? p;
+    }
+    for (const id of stale) this.updatePreviews.delete(id);
+    return found ? { id: found.id, bookKey: found.bookKey, expiresAt: found.expiresAt, generation: found.generation, planHash: found.planHash, preview: structuredClone(found.preview) } : undefined;
+  }
+  /**
+   * Drop the pending update preview for a book (user cancelled the preview).
+   * A cancelled preview can no longer be confirmed; nothing on the book changes.
+   */
+  cancelUpdate(bookKey: unknown) {
+    this.ensureOpen();
+    const key = requiredText(bookKey, 'bookKey', 150);
+    let removed = 0;
+    for (const [id, p] of this.updatePreviews) if (p.bookKey === key) { this.updatePreviews.delete(id); removed += 1; }
+    return { bookKey: key, cancelled: removed > 0 };
+  }
+  /**
+   * Run the deterministic matcher against a book's retained chapters and keep
+   * the resulting preview in memory. No book bytes or progress are written.
+   */
+  previewUpdate(input: Record<string, unknown>) {
+    this.ensureOpen();
+    const bookKey = requiredText(input.bookKey, 'bookKey', 150);
+    const entry = this.state.books.find((e) => e.book.key === bookKey);
+    if (!entry) throw new Error('Book revision is not in the library');
+    const parts = normalizeUpdateParts(input.parts ?? input.files ?? (input.text !== undefined ? [{ text: input.text }] : undefined));
+    const options = input.options && typeof input.options === 'object' && !Array.isArray(input.options) ? input.options as Record<string, unknown> : {};
+    const now = this.now();
+    const { digest } = this.updateDigest(entry);
+    // `completed` defaults to whether the reader actually reached the end.
+    const completed = typeof options.completed === 'boolean' ? options.completed : this.view(entry).complete;
+    const manualStart = manualStartOption(options.manualStart);
+    const plan = planAppend(digest, parts, { completed, ...(manualStart ? { manualStart } : {}) });
+    const id = randomUUID();
+    const record: PendingUpdatePreview = {
+      id, bookKey, createdAt: now, expiresAt: now + UPDATE_PREVIEW_TTL_MS,
+      planHash: plan.planHash, parts: parts.map((p) => ({ ...p })), options: { completed, ...(manualStart ? { manualStart } : {}) },
+      preview: plan.preview, generation: this.state.generation,
+      bookRevision: entry.book.revision, chapterCountBefore: entry.book.segments.length,
+    };
+    // Only the newest preview per book stays alive; earlier ones can no longer confirm.
+    for (const [key, p] of this.updatePreviews) if (p.bookKey === bookKey) this.updatePreviews.delete(key);
+    this.updatePreviews.set(id, record);
+    return { previewId: id, expiresAt: record.expiresAt, planHash: record.planHash, generation: record.generation, preview: structuredClone(plan.preview) };
+  }
+  /**
+   * Apply a previously previewed append in one atomic snapshot. Idempotent by
+   * preview id. Rejects expired previews, stale generations and mismatched plans.
+   */
+  confirmUpdate(input: Record<string, unknown>): UpdateConfirmResult {
+    this.ensureOpen();
+    const previewId = requiredText(input.previewId, 'previewId', 100);
+    const planHash = requiredText(input.planHash, 'planHash', 64);
+    const bookKey = requiredText(input.bookKey, 'bookKey', 150);
+    // Duplicate submission of the same preview: return the committed record.
+    const prior = (this.state.bookUpdates ?? emptyUpdateState()).applied.find((r) => r.previewId === previewId && r.bookKey === bookKey);
+    if (prior) {
+      if (prior.planHash !== planHash) throw new Error('Preview id was already applied with a different plan');
+      if (prior.undoneAt !== undefined) throw new Error('This update was already undone; preview again to re-apply');
+      return { bookKey, updateId: prior.id, sequence: prior.sequence, appendedChapters: prior.addedChapterCount, appendedChars: prior.addedChars,
+        firstSegment: prior.appendStartSegment, lastSegment: prior.appendEndSegment - 1, duplicate: true };
+    }
+    const record = this.updatePreviews.get(previewId);
+    if (!record || record.bookKey !== bookKey) throw new Error('Update preview is missing or expired; preview again');
+    const now = this.now();
+    if (!previewStillValid(record, now)) { this.updatePreviews.delete(previewId); throw new Error('Update preview has expired; preview again'); }
+    if (record.planHash !== planHash) throw new Error('Update preview does not match the confirmed plan');
+    if (record.generation !== this.state.generation) throw new Error('Update preview is stale; the library changed since the preview was made');
+    const entry = this.state.books.find((e) => e.book.key === bookKey);
+    if (!entry) throw new Error('Book revision is not in the library');
+    if (entry.book.revision !== record.bookRevision || entry.book.segments.length !== record.chapterCountBefore) {
+      throw new Error('Book changed since the preview was made; preview again');
+    }
+    if (entry.book.remote?.serial) throw new Error('Serial subscriptions update through serial sync, not book append');
+    if (record.preview.decision === 'blocked') throw new Error('Update is blocked by seam conflicts or suspicion; resolve the issue before confirming');
+    if (record.preview.decision === 'nothing_new') throw new Error('There are no new chapters to append');
+    // Recompute deterministically from the preview's own inputs to catch tampering and drifts.
+    const { digest } = this.updateDigest(entry);
+    const plan = planAppend(digest, record.parts, record.options);
+    if (plan.planHash !== record.planHash) throw new Error('Update plan no longer matches the previewed book state; preview again');
+    // A confirmation-required append (manual start / risk warnings) only
+    // proceeds with an explicit `confirmed: true`; missing or false refuses.
+    const confirmed = input.confirmed === true;
+    if (plan.requiresConfirmation && !confirmed) throw new Error('This append requires explicit user confirmation');
+    if (!plan.chapters.length) throw new Error('There are no new chapters to append');
+    const applied = this.applyUpdatePlan(entry, plan, record, now);
+    this.updatePreviews.delete(previewId);
+    // Previews for the same book made before this commit are stale now.
+    for (const [key, p] of this.updatePreviews) if (p.bookKey === bookKey) this.updatePreviews.delete(key);
+    return applied;
+  }
+  private applyUpdatePlan(entry: BookEntry, plan: ReturnType<typeof planAppend>, record: PendingUpdatePreview, now: number): UpdateConfirmResult {
+    const old = entry.book;
+    const oldSegmentCount = old.segments.length;
+    // Appended raw text keeps a chapter separator from the old book tail and verbatim body.
+    const bare = plan.appendedText.replace(/^\n+/u, '');
+    if (!bare) throw new Error('There are no new chapters to append');
+    const separator = old.text.endsWith('\n') ? '\n' : '\n\n';
+    const appendedText = separator + bare;
+    const appended = buildAppendSegments(oldSegmentCount, old.totalChars, appendedText);
+    if (!appended.segments.length) throw new Error('There are no new chapters to append');
+    const newTotalChars = old.totalChars + appended.segments.reduce((n, s) => n + (s.end - s.start), 0);
+    if (newTotalChars > 100 * 1024 * 1024) throw new Error('Book exceeds 100 MiB after update');
+    if (this.state.books.reduce((n, e) => n + (e === entry ? newTotalChars : e.book.totalChars), 0) > MAX_LIBRARY_CHARS) throw new Error('Library exceeds size limit');
+    const fullText = old.text + appendedText;
+    const appendedHash = updateHash(plan.appendedText.replace(/\n+$/u, ''));
+    return this.change((draft) => {
+      const target = draft.books.find((e) => e.book.key === entry.book.key);
+      if (!target || target.book !== old) throw new Error('Book changed during update');
+      let previousBlobId = this.bookStorage.blobIdOf(old);
+      if (old.appendBase === undefined) {
+        // A small inline book (or downloaded book) has no committed blob yet.
+        // Persist its original state as its own blob first so undo restores the
+        // exact identity/hashes and the source metadata stays untouched.
+        const originalBook = old.remote
+          ? buildRemoteBook({ catalog: old.remote.catalog, cache: [...old.remote.cache] })
+          : buildBook(old.filename, old.title, old.author, old.text);
+        if (originalBook.key !== old.key || originalBook.id !== old.id || originalBook.revision !== old.revision || originalBook.sourceHash !== old.sourceHash) {
+          throw new Error('Book content no longer matches its identity; preview again');
+        }
+        previousBlobId = this.bookStorage.commitLocalBook(originalBook);
+      }
+      if (!previousBlobId) throw new Error('Original book blob is unavailable; undo would be impossible');
+      // The appended raw text is always a local-file append: downloaded
+      // catalog/cache and their provenance stay exactly as they were. The
+      // original base stays fixed across repeated appends (identity, revision
+      // and base text hash always describe the first import).
+      const metadata = {
+        ...Object.fromEntries(Object.entries(old).filter(([k]) => k !== 'text' && k !== 'segments')),
+        sourceHash: digest(fullText),
+        totalChars: newTotalChars,
+        appendBase: old.appendBase ?? oldSegmentCount,
+        baseSourceHash: old.baseSourceHash ?? old.sourceHash,
+        appendedHash,
+      } as unknown as Book;
+      const stored = this.bookStorage.appendLocalBook(this.pathOfBlob(previousBlobId), metadata, appended.segments);
+      const nextBook: Book = stored.book;
+      // Old segment bytes/ids stay identical: verify before committing.
+      for (let i = 0; i < oldSegmentCount; i += 1) {
+        const before = old.segments[i]!;
+        const after = nextBook.segments[i]!;
+        if (!after || before.id !== after.id || before.chapter !== after.chapter || before.start !== after.start || before.end !== after.end || before.text !== after.text) {
+          throw new Error('Appending would change an existing reading range');
+        }
+      }
+      if (nextBook.segments.length !== oldSegmentCount + appended.segments.length) throw new Error('Appended segment count is inconsistent');
+      target.book = nextBook;
+      // Persist this append's start boundary on the entry so `continueAtNewContent`
+      // still recognises a later append's start after the ledger is trimmed.
+      {
+        const boundaries = new Set<number>(Array.isArray(target.updateBoundaries) ? target.updateBoundaries as number[] : []);
+        boundaries.add(oldSegmentCount);
+        target.updateBoundaries = [...boundaries].sort((a, b) => a - b);
+      }
+      // The append changes the book's content hash and (until the new range is
+      // read) its completion state, so a pending whole-book review snapshot is
+      // stale. Cancel only that job; already-completed reviews stay intact.
+      for (const job of draft.reviewJobs) if (job.bookKey === entry.book.key && job.status === 'pending') {
+        job.status = 'cancelled';
+        job.error = 'Appended content changed the review snapshot; begin a new review when the new snapshot is complete';
+      }
+      const sequence = nextUpdateSequence((draft.bookUpdates ??= emptyUpdateState()).applied, entry.book.key);
+      // Real segment boundaries of the appended chapters, derived from the
+      // matcher's detected chapter offsets (NOT from title strings): two
+      // appended chapters with identical titles remain two separate chapters.
+      const addedChapterSpans = this.chapterSpansFromPlan(plan, old, oldSegmentCount, appended.segments, appendedText);
+      // Persist the appended chapter ranges on the entry so unread chapter
+      // projection survives eviction of the update ledger records.
+      if (addedChapterSpans && addedChapterSpans.length > 0) {
+        const prior = Array.isArray(target.updateChapterSpans)
+          ? (target.updateChapterSpans as Array<{ startSegment: number; endSegment: number; title: string }>)
+          : [];
+        target.updateChapterSpans = [...prior.filter((s) => s.endSegment <= oldSegmentCount), ...addedChapterSpans]
+          .sort((a, b) => a.startSegment - b.startSegment);
+      }
+      // Historical fact: was the original text fully read (frontier reached the
+      // append boundary) when this append was applied?
+      const readToEndBeforeAppend = target.frontier >= oldSegmentCount;
+      const recordApplied: AppliedUpdateRecord = {
+        id: randomUUID(), sequence, appliedAt: now, previewId: record.id, planHash: plan.planHash,
+        bookKey: entry.book.key, bookRevision: old.revision,
+        appendStartSegment: oldSegmentCount, appendEndSegment: nextBook.segments.length,
+        previousBlobId, blobId: stored.id,
+        previousTotalChars: old.totalChars,
+        appendedTextLength: appendedText.length, appendedHash,
+        addedChapterTitles: plan.chapters.map((c) => c.title), addedChapterCount: plan.chapters.length,
+        addedChars: plan.chapters.reduce((n, c) => n + c.body.length, 0),
+        addedChapterSpans: addedChapterSpans ?? [],
+        readToEndBeforeAppend,
+        undoable: true,
+      };
+      const nextLedger = trimAppliedUpdates([...(draft.bookUpdates ?? emptyUpdateState()).applied, recordApplied]);
+      // Pre-check the hard ledger bound so this commit cannot produce a snapshot
+      // that validateUpdateState would refuse to reopen.
+      if (nextLedger.length > MAX_APPLIED_UPDATES + MAX_LIVE_LEDGER_RECORDS) throw new Error('Book update ledger is full; undo or read some appended content first');
+      (draft.bookUpdates ??= emptyUpdateState()).applied = nextLedger;
+      return { bookKey: entry.book.key, updateId: recordApplied.id, sequence, appendedChapters: plan.chapters.length,
+        appendedChars: recordApplied.addedChars, firstSegment: recordApplied.appendStartSegment, lastSegment: recordApplied.appendEndSegment - 1, duplicate: false };
+    });
+  }
+  private pathOfBlob(id: string): string {
+    return join(this.bookStorage.dir, `${id}.json.gz`);
+  }
+  /**
+   * Undo an applied append while none of its content has been read. The old
+   * segment list, progress, receipts and provenance are restored exactly;
+   * reading anything from the appended range makes the update permanent.
+   */
+  undoUpdate(input: Record<string, unknown>): UpdateUndoResult {
+    this.ensureOpen();
+    const bookKey = requiredText(input.bookKey, 'bookKey', 150);
+    const updateId = requiredText(input.updateId, 'updateId', 100);
+    const entry = this.state.books.find((e) => e.book.key === bookKey);
+    if (!entry) throw new Error('Book revision is not in the library');
+    const record = (this.state.bookUpdates ?? emptyUpdateState()).applied.find((r) => r.id === updateId);
+    if (!record) throw new Error('Applied update not found');
+    if (record.bookKey !== bookKey) throw new Error('Applied update belongs to another book');
+    if (record.undoneAt !== undefined) {
+      return { bookKey, updateId, restoredSegments: record.appendStartSegment, restoredChars: record.previousTotalChars, duplicate: true };
+    }
+    if (!record.undoable) throw new Error('Appended content has been read or the update was undone; it cannot be undone');
+    if (entry.frontier > record.appendStartSegment) throw new Error('Appended content has been read; it cannot be undone directly');
+    if ((entry.skip ?? 0) > record.appendStartSegment) throw new Error('Reading has already been declared past the appended range');
+    if (entry.book.segments.length !== record.appendEndSegment) throw new Error('Book no longer matches the applied update');
+    // Undo may not resurrect an old revision while a newer one is active.
+    const newer = (this.state.bookUpdates ?? emptyUpdateState()).applied.some((r) => r.bookKey === bookKey && r.sequence > record.sequence && r.undoneAt === undefined);
+    if (newer) throw new Error('A later update exists; undo the newest update first');
+    return this.change((draft) => {
+      const target = draft.books.find((e) => e.book.key === bookKey);
+      if (!target) throw new Error('Book revision is not in the library');
+      let restoredBook: Book;
+      if (record.previousBlobId) {
+        const file = this.pathOfBlob(record.previousBlobId);
+        if (!existsSync(file)) throw new Error('Previous book blob is missing; undo is unavailable');
+        restoredBook = this.bookStorage.restoreBook(file, record.previousBlobId);
+      } else {
+        restoredBook = rebuildLocalUndoBook(target.book, record);
+      }
+      if (restoredBook.segments.length !== record.appendStartSegment) throw new Error('Stored previous book does not match the undo boundary');
+      if (restoredBook.key !== entry.book.key || restoredBook.revision !== record.bookRevision) throw new Error('Stored previous book does not match its identity');
+      target.book = restoredBook;
+      // The undone append no longer starts new content; drop its boundary.
+      if (Array.isArray(target.updateBoundaries)) {
+        target.updateBoundaries = (target.updateBoundaries as number[]).filter((v) => v !== record.appendStartSegment);
+        if ((target.updateBoundaries as number[]).length === 0) delete target.updateBoundaries;
+      }
+      // Drop the undone append's recorded chapter ranges as well.
+      if (Array.isArray(target.updateChapterSpans)) {
+        target.updateChapterSpans = (target.updateChapterSpans as Array<{ startSegment: number; endSegment: number; title: string }>)
+          .filter((s) => s.startSegment < record.appendStartSegment);
+        if ((target.updateChapterSpans as unknown[]).length === 0) delete target.updateChapterSpans;
+      }
+      const draftRecord = (draft.bookUpdates ??= emptyUpdateState()).applied.find((r) => r.id === updateId);
+      if (!draftRecord) throw new Error('Applied update not found');
+      draftRecord.undoneAt = this.now();
+      draftRecord.undoable = false;
+      // The undone record is now evictable history; keep the ledger bounded so
+      // the committed snapshot always reopens (validateUpdateState).
+      (draft.bookUpdates ??= emptyUpdateState()).applied = trimAppliedUpdates((draft.bookUpdates ?? emptyUpdateState()).applied);
+      return { bookKey, updateId, restoredSegments: restoredBook.segments.length, restoredChars: restoredBook.totalChars, duplicate: false };
+    });
+  }
+  /**
+   * Remove update previews and applied records for a deleted book (called by remove()).
+   */
+  private dropBookUpdates(draft: LibraryState, bookKey: string): void {
+    (draft.bookUpdates ??= emptyUpdateState()).applied = (draft.bookUpdates ?? emptyUpdateState()).applied.filter((r) => r.bookKey !== bookKey);
+    for (const [id, p] of this.updatePreviews) if (p.bookKey === bookKey) this.updatePreviews.delete(id);
+  }
+  /**
+   * Once the reader has passed an append's start boundary its undo window is
+   * closed: mark that record non-undoable and reconcile the ledger so it stops
+   * counting as a live undo target and any history budget is enforced.
+   */
+  private lockReadAppends(draft: LibraryState, bookKey: string, frontier: number): void {
+    const applied = (draft.bookUpdates ??= emptyUpdateState()).applied;
+    let touched = false;
+    for (const row of applied) {
+      if (row.bookKey === bookKey && row.undoneAt === undefined && row.undoable && frontier > row.appendStartSegment) {
+        row.undoable = false;
+        touched = true;
+      }
+    }
+    if (touched) draft.bookUpdates!.applied = trimAppliedUpdates(applied);
+  }
+  /**
+   * Retain exactly the blobs still needed for live undo: the `previousBlobId`
+   * of every live undo target. Replaced atomically so no still-undone storage
+   * is ever released just because an older record was undone.
+   */
+  private syncUpdateBlobRetention(state: LibraryState): void {
+    const applied = (state.bookUpdates ?? emptyUpdateState()).applied;
+    const needed = new Set<string>();
+    for (const row of liveUndoTargets(applied)) if (row.previousBlobId) needed.add(row.previousBlobId);
+    this.bookStorage.setRetainedBlobs(needed);
+  }
   select(key: unknown) {
     const bookKey = requiredText(key, 'bookKey', 150);
     return this.change((draft) => {
@@ -1814,6 +2446,10 @@ export class Library {
       episode = this.appendEpisode(draft, { kind: 'reading', bookKey, taskId, content });
     }
     entry.frontier++;
+    // Reading into an appended range makes that append permanent (A11): its
+    // record is no longer an undo target, so it stops occupying a live ledger
+    // slot and its previous blob may be released.
+    this.lockReadAppends(draft, bookKey, entry.frontier);
     task.status = 'committed';
     task.receipt = { taskId, bookKey, segmentId: task.segmentId, frontier: entry.frontier,
       confirmedChars: entry.book.segments[task.segmentId].end, understanding, confirmedAt: this.now(), ...(episode ? { episodeId: episode.id } : {}) };
@@ -2095,6 +2731,7 @@ export class Library {
       draft.tasks = draft.tasks.filter((t) => t.bookKey !== key);
       draft.episodes = draft.episodes.filter(e => e.bookKey !== key);
       draft.reviews = draft.reviews.filter(e => e.bookKey !== key); draft.reviewJobs = draft.reviewJobs.filter(e => e.bookKey !== key);
+      this.dropBookUpdates(draft, String(key));
       if (draft.selected === key) draft.selected = null;
       // Deleting the book is an explicit user action that ends the pet's own commitment.
       for (const intent of draft.selection.intents) {

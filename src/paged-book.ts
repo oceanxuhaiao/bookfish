@@ -76,7 +76,8 @@ function readManifest(file:string):{manifest:Manifest;size:number} {
 }
 /** Append only: old compressed page bytes are copied unchanged; at most the last partial segment page is recompressed. */
 export function appendPagedBook(dir:string,baseFile:string,book:Book,newSegments:Segment[],newChapters:CachedChapter[]):{id:string} {
-  const remote=book.remote;if(!remote)throw Error('Append requires a remote book');
+  const remote=book.remote;
+  if(!remote&&newChapters.length)throw Error('Local book append cannot add remote chapters');
   const {manifest:base}=readManifest(baseFile);
   const temporary=dir+'/'+randomUUID()+'.tmp',fd=openSync(temporary,'wx');let offset=0;
   const write=(b:Buffer)=>{let at=0;while(at<b.length)at+=writeSync(fd,b,at,b.length-at);offset+=b.length;};
@@ -93,9 +94,9 @@ export function appendPagedBook(dir:string,baseFile:string,book:Book,newSegments
     for(const p of base.chapters){const bytes=readAt(baseFile,p.offset,p.size);const at=offset;write(bytes);chapters.push({...p,offset:at});}
     for(const chapter of newChapters)chapters.push(page([chapter],1));
     const spans=base.spans.map((span)=>({...span}));
-    for(const segment of newSegments){const last=spans.at(-1);if(last&&last.chapter===segment.chapter){last.last=segment.id;last.end=segment.end;}else spans.push({first:segment.id,last:segment.id,start:segment.start,end:segment.end,chapter:segment.chapter});}
+    for(const segment of newSegments){const last=spans.at(-1);if(last&&last.chapter===segment.chapter&&last.last===segment.id-1&&last.end===segment.start){last.last=segment.id;last.end=segment.end;}else spans.push({first:segment.id,last:segment.id,start:segment.start,end:segment.end,chapter:segment.chapter});}
     const metadata=Object.fromEntries(Object.keys(book).filter((key)=>!['text','segments','remote'].includes(key)).map((key)=>[key,book[key as keyof Book]])) as unknown as Manifest['book'];
-    const manifest:Manifest={book:{...metadata,remote:{catalog:remote.catalog,...(remote.serial?{serial:remote.serial}:{}),...(remote.lastError?{lastError:remote.lastError}:{})}},
+    const manifest:Manifest={book:{...metadata,...(remote?{remote:{catalog:remote.catalog,...(remote.serial?{serial:remote.serial}:{}),...(remote.lastError?{lastError:remote.lastError}:{})}}:{})},
       segments,chapters,count:base.count+newSegments.length,cacheCount:base.cacheCount+newChapters.length,spans};
     const json=Buffer.from(JSON.stringify(manifest));if(json.length>MAX_MANIFEST)throw Error('Book manifest oversized');write(json);const footer=Buffer.alloc(8);footer.writeBigUInt64LE(BigInt(json.length));write(footer);fsyncSync(fd);
   }catch(error){closeSync(fd);unlinkSync(temporary);throw error;}closeSync(fd);
@@ -117,21 +118,44 @@ export function loadPagedBook(file:string,id:string,cache:PageCache, validatedLo
   if(expectedOffset!==size-8-length)throw Error('Invalid book page coverage');
   const load=(p:Page)=>{const raw=gunzipSync(readAt(file,p.offset,p.size),{maxOutputLength:MAX_PAGE});if(sha(raw)!==p.hash)throw Error('Book page checksum mismatch');const rows=JSON.parse(raw.toString('utf8'));if(!Array.isArray(rows)||rows.length!==p.count)throw Error('Invalid book page rows');return {rows,bytes:raw.length*2+rows.length*256};};
   // Validate source identity and contiguous Unicode ranges with one page live at a time.
-  let chars=0,bytes=0,index=0;const source=createHash('sha256'),revision=createHash('sha256').update('1\n');const spans:Span[]=[];
-  if(!trusted)for(const p of manifest.segments){const rows=load(p).rows as Segment[];for(const s of rows){if(!s||Object.keys(s).length!==5||s.id!==index++||typeof s.chapter!=='string'||s.chapter.length>200||typeof s.text!=='string'||!s.text.length||/[\x00-\x08\x0b\x0c\x0e-\x1f\r]/.test(s.text)||s.start!==chars||Array.from(s.text).length>1200||s.end!==s.start+Array.from(s.text).length)throw Error('Invalid paged segment');chars=s.end;bytes+=Buffer.byteLength(s.text);source.update(s.text);revision.update(s.text);const previous=spans.at(-1);if(previous?.chapter===s.chapter){previous.last=s.id;previous.end=s.end;}else spans.push({first:s.id,last:s.id,start:s.start,end:s.end,chapter:s.chapter});}}
+  // An appended book keeps `appendBase` leading segments canonical and carries
+  // appended segments produced by `buildAppendSegments`.
   const b=manifest.book;
+  const baseCount=b.appendBase;
+  const appended=baseCount!==undefined;
+  let chars=0,bytes=0,index=0;const source=createHash('sha256'),revision=createHash('sha256').update('1\n');const spans:Span[]=[];
+  const baseSource=createHash('sha256');
+  if(!trusted)for(const p of manifest.segments){const rows=load(p).rows as Segment[];for(const s of rows){if(!s||Object.keys(s).length!==5||s.id!==index++||typeof s.chapter!=='string'||s.chapter.length>200||typeof s.text!=='string'||!s.text.length||/[\x00-\x08\x0b\x0c\x0e-\x1f\r]/.test(s.text)||s.start!==chars||Array.from(s.text).length>1200||s.end!==s.start+Array.from(s.text).length)throw Error('Invalid paged segment');const inBase=baseCount===undefined||s.id<baseCount;chars=s.end;bytes+=Buffer.byteLength(s.text);source.update(s.text);if(inBase){revision.update(s.text);baseSource.update(s.text);}const previous=spans.at(-1);if(previous?.chapter===s.chapter&&previous.last===s.id-1&&previous.end===s.start){previous.last=s.id;previous.end=s.end;}else spans.push({first:s.id,last:s.id,start:s.start,end:s.end,chapter:s.chapter});}}
   const serial=b.remote?.serial as SerialRecord|undefined;
   if(!trusted&&(bytes>100*1024*1024||chars!==b.totalChars||(!serial&&source.digest('hex')!==b.sourceHash)||b.parserVersion!==1||typeof b.title!=='string'||!b.title.trim()||b.title.length>200||typeof b.author!=='string'||b.author.length>100||b.key!==b.id+':'+b.revision||JSON.stringify(spans)!==JSON.stringify(manifest.spans)))throw Error('Paged book content is inconsistent');
-  if(!trusted&&!b.remote&&(sha(b.title.normalize('NFC')+'\n'+b.author.normalize('NFC'))!==b.id||revision.digest('hex')!==b.revision||typeof b.filename!=='string'||!/^([^\\/\x00-\x1f]+)\.(txt|md|epub|pdf)$/i.test(b.filename)))throw Error('Paged book identity mismatch');
+  if(!trusted&&!b.remote&&(sha(b.title.normalize('NFC')+'\n'+b.author.normalize('NFC'))!==b.id
+    || (appended
+      ? (!Number.isSafeInteger(baseCount) || baseCount < 1 || baseCount > manifest.count
+        || revision.digest('hex')!==b.revision || (typeof b.baseSourceHash!=='string' || baseSource.digest('hex')!==b.baseSourceHash))
+      : revision.digest('hex')!==b.revision)
+    || typeof b.filename!=='string'||!/^([^\\/\x00-\x1f]+)\.(txt|md|epub|pdf)$/i.test(b.filename)))throw Error('Paged book identity mismatch');
   function virtual<T>(count:number,pages:Page[],width:number):T[]{return new Proxy(new Array<T>(count),{get(target,key,receiver){if(typeof key==='string'&&/^(0|[1-9]\d*)$/.test(key)){const n=Number(key);if(n>=count)return undefined;const p=pages[Math.floor(n/width)];return cache.get(id+':'+p.offset,()=>load(p))[n%width];}return Reflect.get(target,key,receiver);},has(target,key){return typeof key==='string'&&/^(0|[1-9]\d*)$/.test(key)?Number(key)<count:Reflect.has(target,key);},set(){throw Error('Book pages are immutable');}});}
   const segments=virtual<Segment>(manifest.count,manifest.segments,PAGE_SIZE);
   const book={...b,segments} as Book;
   if(b.remote)book.remote={...b.remote,cache:virtual<CachedChapter>(manifest.cacheCount,manifest.chapters,1)};
   if(!book.remote&&!trusted){
-    if(!manifest.count||segments[0].text!==segments[0].text.trimStart()||segments[manifest.count-1].text!==segments[manifest.count-1].text.trimEnd())throw Error('Noncanonical source whitespace');
-    const chunks=function*(){for(const segment of segments)yield segment.text;};let index=0;
-    for(const expected of streamIndex(chunks)){const actual=segments[index++];if(!actual||actual.id!==expected.id||actual.chapter!==expected.chapter||actual.start!==expected.start||actual.end!==expected.end||actual.text!==expected.text)throw Error('Canonical segment index mismatch');}
-    if(index!==manifest.count)throw Error('Canonical segment count mismatch');
+    if(!appended){
+      if(!manifest.count||segments[0].text!==segments[0].text.trimStart()||segments[manifest.count-1].text!==segments[manifest.count-1].text.trimEnd())throw Error('Noncanonical source whitespace');
+      const chunks=function*(){for(const segment of segments)yield segment.text;};let index=0;
+      for(const expected of streamIndex(chunks)){const actual=segments[index++];if(!actual||actual.id!==expected.id||actual.chapter!==expected.chapter||actual.start!==expected.start||actual.end!==expected.end||actual.text!==expected.text)throw Error('Canonical segment index mismatch');}
+      if(index!==manifest.count)throw Error('Canonical segment count mismatch');
+    } else {
+      // Base prefix stays canonical; appended tail must chain from it without gaps.
+      if(!Number.isSafeInteger(baseCount)||baseCount<1||baseCount>manifest.count)throw Error('Invalid append boundary');
+      if(segments[0].text!==segments[0].text.trimStart())throw Error('Noncanonical source whitespace');
+      const baseChunks=function*(){for(let i=0;i<baseCount;i++)yield segments[i]!.text;};let index=0;
+      for(const expected of streamIndex(baseChunks)){const actual=segments[index++];if(!actual||actual.id!==expected.id||actual.chapter!==expected.chapter||actual.start!==expected.start||actual.end!==expected.end||actual.text!==expected.text)throw Error('Canonical segment index mismatch');}
+      if(index!==baseCount)throw Error('Canonical segment count mismatch');
+      const lastBase=segments[baseCount-1]!;
+      let cursor=lastBase.end, cursorId=baseCount;
+      for(let i=baseCount;i<manifest.count;i++,cursorId++){const s=segments[i]!;if(s.id!==cursorId||s.start!==cursor||!/^[^\\/\x00-\x1f]+$/u.test(s.chapter))throw Error('Appended segment boundary mismatch');cursor=s.end;}
+      if(cursor!==manifest.book.totalChars)throw Error('Appended total chars mismatch');
+    }
   }
   if(book.remote){
     const remote=book.remote;
@@ -157,7 +181,16 @@ export function loadPagedBook(file:string,id:string,cache:PageCache, validatedLo
         offset+=rebuilt.totalChars;ends.push(segmentId);lastFetchedAt=chapter.fetchedAt;
       }
       remoteLayouts.set(book,{ends,lastFetchedAt});
-      if(segmentId!==manifest.count)throw Error('Remote cache coverage mismatch');
+      if(baseCount===undefined){
+        if(segmentId!==manifest.count)throw Error('Remote cache coverage mismatch');
+      } else {
+        // Local-file append on a downloaded book: cached remote chapters cover the
+        // base prefix exactly; trailing local segments chain contiguously.
+        if(!Number.isSafeInteger(baseCount)||baseCount<1||baseCount>manifest.count||segmentId!==baseCount)throw Error('Remote cache coverage mismatch');
+        let cursor=segments[baseCount-1]!.end,cursorId=baseCount;
+        for(let i=baseCount;i<manifest.count;i++,cursorId++){const s=segments[i]!;if(s.id!==cursorId||s.start!==cursor||!/^[^\\/\x00-\x1f]+$/u.test(s.chapter))throw Error('Appended remote segment boundary mismatch');cursor=s.end;}
+        if(cursor!==b.totalChars)throw Error('Appended remote total chars mismatch');
+      }
     }
     if(remote.lastError){const e=remote.lastError;if(!['unsupported','needs_login','restricted','missing','temporary','invalid_content','limit','cancelled'].includes(e.code)||typeof e.message!=='string'||e.message.length>500||!Number.isFinite(Date.parse(e.at))||e.chapterIndex!==remote.cache.length)throw Error('Invalid source error record');}
   }

@@ -72,6 +72,30 @@ export class BookStorage {
   }
   readonly cache=new PageCache();
   private readonly serialBlobs=new Map<string,{id:string;segments:number;chapters:number}>();
+  /** Blob ids retained only for undo of an applied update; reconciled from committed state. */
+  private readonly retainedBlobs=new Set<string>();
+  /** Blob id this instance knows for a book object, if any. */
+  blobIdOf(book:Book):string|undefined{return this.refs.get(book)??this.serialBlobs.get(book.remote?.serial?.serialId??'')?.id;}
+  /** Replace the retained set atomically from the committed state's needs. */
+  setRetainedBlobs(ids:Iterable<string>){this.retainedBlobs.clear();for(const id of ids)this.retainedBlobs.add(id);}
+  /** Write and index a book's own blob (e.g. the original before its first append). */
+  commitLocalBook(book:Book){mkdirSync(this.dir,{recursive:true});const id=writePagedBook(this.dir,book);this.refs.set(book,id);this.lazy.add(book);return id;}
+  /**
+   * Persist an appended book: old compressed pages are copied unchanged,
+   * appended segments become new pages, and the rebuilt book keeps its original
+   * identity (key/id/revision) while `appendBase`/`baseSourceHash` record the seam.
+   */
+  appendLocalBook(baseFile:string,metadata:Book,newSegments:Book['segments']){
+    mkdirSync(this.dir,{recursive:true});
+    const {id}=appendPagedBook(this.dir,baseFile,metadata,newSegments,[]);
+    const book=loadPagedBook(this.path(id),id,this.cache);
+    this.refs.set(book,id);this.lazy.add(book);
+    return {id,book};
+  }
+  /** Rebind a known committed blob (used by undo) without re-encoding the book. */
+  restoreBook(file:string,id:string):Book{
+    const book=loadPagedBook(file,id,this.cache);this.refs.set(book,id);this.lazy.add(book);return book;
+  }
   private ensure(book:Book,force=false):string|undefined{
     const saved=this.refs.get(book);if(saved)return saved;
     const serial=book.remote?.serial;
@@ -87,7 +111,7 @@ export class BookStorage {
         this.refs.set(book,id);this.lazy.add(book);return id;
       }
     }
-    if(!force&&book.totalChars<8192)return undefined;
+    if(!force&&book.appendBase===undefined&&book.totalChars<8192)return undefined;
     mkdirSync(this.dir,{recursive:true});const id=writePagedBook(this.dir,book);this.refs.set(book,id);
     if(serial){this.serialBlobs.set(serial.serialId,{id,segments:book.segments.length,chapters:book.remote!.cache.length});this.lazy.add(book);}
     return id;
@@ -168,6 +192,7 @@ export class BookStorage {
   collect(state:LibraryState){
     if(!existsSync(this.dir))return;const keep=new Set(state.books.map(e=>this.refs.get(e.book)).filter(Boolean));
     for(const id of this.rollbackSet())keep.add(id);
+    for(const id of this.retainedBlobs)keep.add(id);
     for(const name of readdirSync(this.dir)){if(/^[a-f0-9]{64}\.json\.gz$/.test(name)&&!keep.has(name.slice(0,64)))unlinkSync(join(this.dir,name));}
   }
   writeArchive(file:string,state:LibraryState,history?:{file:string;ref:unknown},story?:{file:string}){
