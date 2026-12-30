@@ -16,4 +16,4 @@
 - 全量测试 166 个测试文件、1619 条通过。
 - 两套 TypeScript 检查、`check:boundaries`、`check:help`、`check:ssm` 通过。
 - Cortico 官方 `describe:extension`、`check:extension` 与 `verify:world --no-fetch` 通过。
-- 真实 Coopanion 宿主已加载同一个 0.71.1 本地候选；手工测试样例见 `测试样例/追加新章节-EPUB-PDF-20261230/`。
+- 真实 Coopanion 宿主已加载同一份 WebUI 资源和功能代码的本地候选，并通过用户手测确认 EPUB / PDF 更新功能正常。

@@ -1,0 +1,23 @@
+[
+  {
+    "name": "cortico-world-bookfish-0.71.1.tgz",
+    "size": 1940309,
+    "asset_sha256": "8d68fed2a391c04d491385ef1cf2452eb300d68cd3a9f895873b507bbe88c93b",
+    "local_sha256": "8d68fed2a391c04d491385ef1cf2452eb300d68cd3a9f895873b507bbe88c93b",
+    "matches": true
+  },
+  {
+    "name": "RELEASE-NOTES.md",
+    "size": 1419,
+    "asset_sha256": "e99f02d268009fae26f6b46abca075dddee81920cf60fe58549231c97de05d62",
+    "local_sha256": "e99f02d268009fae26f6b46abca075dddee81920cf60fe58549231c97de05d62",
+    "matches": true
+  },
+  {
+    "name": "SHA256SUMS",
+    "size": 101,
+    "asset_sha256": "bcfa67f9ac42ce9a46c6eb431c2ed75dd0229a4bedfd8ae061bb767c866f1220",
+    "local_sha256": "bcfa67f9ac42ce9a46c6eb431c2ed75dd0229a4bedfd8ae061bb767c866f1220",
+    "matches": true
+  }
+]
