@@ -35,6 +35,7 @@ GitHub Release：<https://github.com/oceanxuhaiao/bookfish/releases/tag/v0.71.1>
 - Cortico 官方 `describe:extension`、`check:extension` 通过；Contracts: world v6 / provider v6 / bot v7。
 - `verify:world --no-fetch` 通过；运行时 ZIP SHA-256 `b9f16f858150a8370fb59a2c4df582b99f133b2b60419434c579d7485060b71e`。
 - 发布前远端 `main` 核对为 `a4688726a7324e447ff480d9767d5d25c035b546`，无新提交，普通快进推送，无强制推送。
+- 发布后真实 Coopanion 宿主已切换到 npm `0.71.1` 的解包快照并重启 Core；Core PID `46488`，日志 `00:35:09` 记录 `World 已启动: bookfish`。
 
 ### GitHub Release 资产复核
 

@@ -96,5 +96,12 @@
     "cortico_describe_extension": 0,
     "cortico_check_extension": 0,
     "verify_world_no_fetch": 0
+  },
+  "host_install": {
+    "package_version": "0.71.1",
+    "snapshot": "E:/zcdfy/Coopanion/data/local-extensions/bookfish-0.71.1-release-20261231",
+    "core_pid": 46488,
+    "world_started_at_local": "2026-12-31T00:35:09+08:00",
+    "webui_matches_release": true
   }
 }
