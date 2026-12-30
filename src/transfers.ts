@@ -5,10 +5,11 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, openSync, closeSync, writeSync, fsyncSync, unlinkSync, existsSync, statSync, readdirSync, readSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MAX_BOOK_BYTES, requiredText } from './books.ts';
+import { extractUpdateSource, updateSourceFormat } from './book-update-source.ts';
 import type { Library } from './library.ts';
 import type { Diagnostics } from './diagnostics/trace.ts';
 const CHUNK=256*1024,TTL=15*60000,MAX_BACKUP=1024*1024*1024;
-interface Transfer {id:string;file:string;size:number;offset:number;expires:number;kind:'book'|'backup'|'download';filename?:string;title?:string;author?:unknown;autoMetadata?:boolean;last?:{offset:number;base64:string}}
+interface Transfer {id:string;file:string;size:number;offset:number;expires:number;kind:'book'|'backup'|'update'|'download';filename?:string;title?:string;author?:unknown;autoMetadata?:boolean;bookKey?:string;last?:{offset:number;base64:string}}
 /** Bounded per-World transfer, with contiguous offsets and retry-safe last chunks. */
 export class BookTransfers {
   private active?:Transfer;
@@ -31,25 +32,46 @@ export class BookTransfers {
   start(id:unknown){
     if(this.job&&this.job.id===id)return this.status(id);
     const a=this.require(id);if(a.kind==='backup')return {state:'done',result:this.finish(id)};
+    if(a.kind==='update')throw Error('Update upload must use book_update_finish');
     if(a.kind!=='book'||a.offset!==a.size)throw Error('Upload is incomplete');
     if(this.job?.id===id)return this.status(id);
     a.last=undefined;
     this.job=new ImportJob(this.dir,a.id,a.file,{filename:a.filename,title:a.title,author:a.author,autoMetadata:a.autoMetadata},(file,hash,receipt)=>this.lib.adoptValidatedImport(file,hash,receipt),()=>{if(existsSync(a.file))unlinkSync(a.file);if(this.active===a)this.active=undefined;if(this.job?.id===a.id){if(this.timer)clearTimeout(this.timer);this.timer=undefined;}} ,(file,error,unusable)=>this.lib.recordRejectedImport(file,error,unusable));
     return this.status(id);
   }
+  /** Finish an existing-book update upload: parse it like local import, then preview only. */
+  async finishUpdate(id:unknown){
+    const a=this.require(id);
+    if(a.kind!=='update')throw Error('Not an update upload');
+    try{
+      if(a.offset!==a.size)throw Error('Upload is incomplete');
+      const fd=openSync(a.file,'r+');try{fsyncSync(fd);}finally{closeSync(fd);}
+      const {text}=await extractUpdateSource(a.file,a.filename??'');
+      const result=this.lib.previewUpdate({bookKey:a.bookKey,parts:[{name:a.filename,text}],options:{}});
+      return {state:'done',result};
+    }finally{
+      if(this.active===a){
+        if(this.timer)clearTimeout(this.timer);this.timer=undefined;this.active=undefined;
+        if(existsSync(a.file))unlinkSync(a.file);
+      }
+    }
+  }
   private require(id:unknown){const a=this.active;if(!a||id!==a.id||this.now()>a.expires){if(a&&this.now()>a.expires)this.close();throw Error('Transfer expired or cancelled');}a.expires=this.now()+TTL;this.arm();return a;}
   begin(input:unknown){
     if(this.job&&['processing','committing'].includes(this.job.status.state))throw Error('An import is already running');
     if(!input||typeof input!=='object')throw Error('Invalid upload');const v=input as Record<string,unknown>;
-    const kind=v.kind==='backup'?'backup':'book';const size=v.size;
-    if(!Number.isSafeInteger(size)||(size as number)<1||(size as number)>(kind==='book'?MAX_BOOK_BYTES:MAX_BACKUP))throw Error(kind==='book'?'Novel must be 1 byte—100 MiB':'Backup must be at most 1 GiB');
+    const kind=v.kind==='backup'?'backup':v.kind==='update'?'update':'book';const size=v.size;
+    const bytes=kind==='backup'?MAX_BACKUP:MAX_BOOK_BYTES;
+    if(!Number.isSafeInteger(size)||(size as number)<1||(size as number)>bytes)throw Error(kind==='backup'?'Backup must be at most 1 GiB':'Novel must be 1 byte—100 MiB');
     if(kind==='backup'&&this.lib.list().length)throw Error('Restore requires an empty library');
     if(v.author!==undefined&&(typeof v.author!=='string'||v.author.length>100))throw Error('Invalid author');
-    const filename=requiredText(v.filename,'filename');if(v.autoMetadata!==undefined&&typeof v.autoMetadata!=='boolean')throw Error('Invalid metadata mode');const title=kind==='book'?(v.autoMetadata===true?detectImportMetadata(filename).title:requiredText(v.title,'title')):undefined;
+    const filename=requiredText(v.filename,'filename');if(v.autoMetadata!==undefined&&typeof v.autoMetadata!=='boolean')throw Error('Invalid metadata mode');
+    const bookKey=kind==='update'?requiredText(v.bookKey,'bookKey',150):undefined;
+    const title=kind==='book'?(v.autoMetadata===true?detectImportMetadata(filename).title:requiredText(v.title,'title')):undefined;
     if(kind==='backup'&&/\.json$/i.test(filename)&&(size as number)>25*1024*1024)throw Error('Use .bfbak for backups larger than 25 MiB');
-    if(kind==='book'&&filename&&(/[\\/\x00-\x1f]/.test(filename)||! /\.(txt|md|epub|pdf)$/i.test(filename)))throw Error('Only .txt, .md, .epub or .pdf novels are supported');
+    if((kind==='book'||kind==='update')&&(/[\\/\x00-\x1f]/.test(filename)||!updateSourceFormat(filename)))throw Error('Only .txt, .md, .epub or .pdf novels are supported');
     this.close();this.job=undefined;this.cleanStale();const id=randomUUID(),file=join(this.dir,id+'.part');closeSync(openSync(file,'wx'));
-    this.active={id,file,size:size as number,offset:0,expires:this.now()+TTL,kind,filename,title,author:v.author,autoMetadata:v.autoMetadata===true};this.arm();return {id,chunkBytes:CHUNK};
+    this.active={id,file,size:size as number,offset:0,expires:this.now()+TTL,kind,filename,title,author:v.author,autoMetadata:v.autoMetadata===true,...(bookKey?{bookKey}:{})};this.arm();return {id,chunkBytes:CHUNK};
   }
   chunk(id:unknown,offset:unknown,base64:unknown){
     const a=this.require(id);if(this.job?.id===id)throw Error('Import already started');if(a.kind==='download')throw Error('Not an upload');

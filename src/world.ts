@@ -632,6 +632,7 @@ export class BookfishWorld implements World {
             continuity: this.library.readingContinuity(key),
           };
         }
+        if (method === 'book_update_finish' && args.length === 1) return this.transfers.finishUpdate(args[0]);
         if (method === 'book_update_preview' && args.length === 1) {
           const value = args[0];
           if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid update preview request');
@@ -643,6 +644,17 @@ export class BookfishWorld implements World {
           const options = v.options && typeof v.options === 'object' && !Array.isArray(v.options) ? v.options as Record<string, unknown> : {};
           const parts = [{ ...(filename ? { name: filename } : {}), text }];
           return this.library.previewUpdate({ bookKey, parts, options: { ...options, ...(typeof v.completed === 'boolean' ? { completed: v.completed } : {}) } });
+        }
+        if (method === 'book_update_repreview' && args.length === 1) {
+          const value = args[0];
+          if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid update repreview request');
+          const v = value as Record<string, unknown>;
+          const options = v.options && typeof v.options === 'object' && !Array.isArray(v.options) ? v.options as Record<string, unknown> : {};
+          return this.library.repreviewUpdate({
+            bookKey: requiredText(v.bookKey, 'bookKey', 150),
+            ...(v.previewId !== undefined ? { previewId: requiredText(v.previewId, 'previewId', 100) } : {}),
+            options,
+          });
         }
         if (method === 'book_update_confirm' && args.length === 1) {
           const value = args[0];

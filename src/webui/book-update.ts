@@ -2,8 +2,8 @@
  * WebUI: update an existing book by appending newly published chapters.
  *
  * The panel is a thin, explicit user-driven front-end over the library's
- * deterministic matcher and append ledger: choose a local text file (TXT or
- * Markdown), see a preview (original last chapter, first/last new chapter,
+ * deterministic matcher and append ledger: choose a local book file (TXT,
+ * Markdown, EPUB or PDF), see a preview (original last chapter, first/last new chapter,
  * count, warnings), optionally correct the seam start, confirm or cancel, and
  * later undo an unread append. Everything is local: nothing here calls a model.
  *
@@ -15,6 +15,7 @@
 import type { WebUiPanelContext } from 'cortico/web/shared/client-panel.ts';
 import type { AppendPreview, RiskCode } from '../book-update-types.ts';
 import type { AppliedUpdateRecord } from '../book-update-storage.ts';
+import { describeImportError } from '../import-errors.ts';
 
 type Say = (zh: string, english: string) => string;
 
@@ -196,17 +197,48 @@ export function mountBookUpdate(
   let bookTitleCache = '';
   const bookTitle = () => bookTitleCache || say('这本书', 'this book');
 
+  /** Upload one EPUB/PDF through the same bounded staging path as local import. */
+  const doUploadedPreview = async (file: File): Promise<void> => {
+    const task = await invoke<{ id: string; chunkBytes: number }>('upload_begin', [{
+      kind: 'update', bookKey, filename: file.name, size: file.size,
+    }]);
+    try {
+      for (let offset = 0; offset < file.size; offset += task.chunkBytes) {
+        if (disposed || ctx.signal.aborted) throw new Error(say('已取消。', 'Cancelled.'));
+        const bytes = new Uint8Array(await file.slice(offset, offset + task.chunkBytes).arrayBuffer());
+        let binary = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        const ack = await invoke<{ offset: number }>('upload_chunk', [task.id, offset, btoa(binary)]);
+        if (ack.offset !== offset + bytes.length) throw new Error(say('上传校验失败，请重试。', 'Upload acknowledgement mismatch; try again.'));
+      }
+      const started = await invoke<{ state: string; result?: PreviewResult; error?: string }>('book_update_finish', [task.id]);
+      if (started.state !== 'done' || !started.result) throw new Error(started.error ?? say('更新文件处理失败。', 'Could not process the update file.'));
+      lastText = null;
+      lastName = file.name;
+      manualIndex = null;
+      await refresh();
+      notice = null;
+    } catch (e) {
+      if (!disposed) await invoke('transfer_cancel', [task.id]).catch(() => undefined);
+      throw e;
+    }
+  };
+
   const chooseFile = async (file: File) => {
     if (disposed) return;
     busy = true; error = null; notice = null; render();
     try {
       if (file.size > 100 * 1024 * 1024) throw new Error(say('文件超过 100 MiB。', 'The file is larger than 100 MiB.'));
-      if (!/\.(txt|md)$/iu.test(file.name)) throw new Error(say('界面支持 TXT / Markdown 更新；其他格式请先转换为纯文本。', 'The panel accepts TXT/Markdown updates; convert other formats to plain text first.'));
-      const text = await file.text();
+      if (!/\.(txt|md|epub|pdf)$/iu.test(file.name)) throw new Error(say('支持 TXT / Markdown / EPUB / PDF 更新文件。', 'The panel accepts TXT, Markdown, EPUB and PDF update files.'));
       manualIndex = null;
-      await doPreview(text, file.name);
+      if (/\.(epub|pdf)$/iu.test(file.name)) {
+        await doUploadedPreview(file);
+      } else {
+        const text = await file.text();
+        await doPreview(text, file.name);
+      }
     } catch (e) {
-      if (!disposed) error = e instanceof Error ? e.message : String(e);
+      if (!disposed) error = describeImportError(e instanceof Error ? e.message : String(e), say);
     } finally {
       busy = false;
       if (!disposed) render();
@@ -215,7 +247,17 @@ export function mountBookUpdate(
 
   const rePreviewWithManualStart = async (index: number | null) => {
     const text = lastText;
-    if (text === null) { manualIndex = index; render(); return; }
+    if (text === null) {
+      if (!state.pending) { manualIndex = index; render(); return; }
+      await run(async () => {
+        manualIndex = index;
+        const options = manualIndex === null ? {} : { manualStart: { chapterIndex: manualIndex } };
+        await invoke<PreviewResult>('book_update_repreview', [{ bookKey, previewId: state.pending!.id, options }]);
+        await refresh();
+        notice = null;
+      });
+      return;
+    }
     await run(async () => {
       manualIndex = index;
       await doPreview(text, lastName);
@@ -235,10 +277,10 @@ export function mountBookUpdate(
 
     const fileLabel = el('label', '', root);
     fileLabel.className = 'bf-update-file-label';
-    fileLabel.textContent = say('选择更新文件（TXT / Markdown）：', 'Choose update file (TXT / Markdown): ');
+    fileLabel.textContent = say('选择更新文件（TXT / Markdown / EPUB / PDF）：', 'Choose update file (TXT / Markdown / EPUB / PDF): ');
     const fileInput = document.createElement('input');
     fileInput.type = 'file';
-    fileInput.accept = '.txt,.md,text/plain,text/markdown';
+    fileInput.accept = '.txt,.md,.epub,.pdf,text/plain,text/markdown,application/epub+zip,application/pdf';
     fileInput.className = 'bf-update-file';
     fileInput.disabled = busy;
     fileInput.addEventListener('change', () => {
@@ -247,6 +289,7 @@ export function mountBookUpdate(
     }, { signal: ctx.signal });
     fileLabel.append(fileInput);
 
+    if (busy) el('p', say('正在读取更新文件…', 'Reading the update file…'), root).className = 'bf-update-busy';
     if (error) { const p = el('p', say('错误：', 'Error: ') + error, root); p.className = 'selection-error bf-update-error'; p.setAttribute('role', 'alert'); }
     if (notice) { const p = el('p', notice, root); p.className = 'messages bf-update-notice'; p.setAttribute('role', 'status'); }
 

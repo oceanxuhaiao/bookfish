@@ -12,7 +12,11 @@ const digest = createHash('sha256').update(await readFile('lib/webui.js')).diges
 const clientPath = `lib/webui-reading-order-${digest}.js`;
 await copyFile('lib/webui.js', clientPath);
 const manifest = JSON.parse(await readFile('package.json', 'utf8'));
+const previous = manifest.cortico.webUiClient;
 manifest.cortico.webUiClient = clientPath;
+if (Array.isArray(manifest.files)) {
+  manifest.files = manifest.files.map((file) => file === previous ? clientPath : file);
+}
 await writeFile('package.json', JSON.stringify(manifest, null, 2) + '\n');
 console.log(`WebUI asset: ${clientPath}`);
 

@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { WebUiPanelContext } from 'cortico/web/shared/client-panel.ts';
 import { fakeWorldContext } from 'cortico/extensions/dry-mount.ts';
 import { BOOKFISH } from '../../src/definition.ts';
+import { ZipFile } from 'yazl';
+import { parsePdf } from '../../src/pdf.ts';
 import type { BookfishConfigSection } from '../../src/config.ts';
 import bundle from '../../src/webui/client.ts';
 import { mountBookUpdate } from '../../src/webui/book-update.ts';
@@ -149,6 +151,36 @@ function attach(input: HTMLInputElement, files: File[]): void {
 
 function txtFile(name: string, text: string): File {
   return new File([text], name, { type: 'text/plain' });
+}
+
+async function epubFile(chapters: Array<{ title: string; body: string }>, name = 'update.epub'): Promise<File> {
+  const manifest = chapters.map((_, i) => `<item id="c${i}" href="ch${i}.xhtml" media-type="application/xhtml+xml"/>`).join('');
+  const spine = chapters.map((_, i) => `<itemref idref="c${i}"/>`).join('');
+  const opf = `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="2.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>更新书</dc:title></metadata><manifest>${manifest}</manifest><spine>${spine}</spine></package>`;
+  const archive = new ZipFile();
+  archive.addBuffer(Buffer.from('application/epub+zip'), 'mimetype', { mtime: new Date(0) });
+  archive.addBuffer(Buffer.from('<?xml version="1.0"?><container><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>'), 'META-INF/container.xml', { mtime: new Date(0) });
+  archive.addBuffer(Buffer.from(opf), 'OEBPS/content.opf', { mtime: new Date(0) });
+  chapters.forEach((chapter, i) => {
+    archive.addBuffer(Buffer.from(`<html><body><h1>${chapter.title}</h1><p>${chapter.body}</p></body></html>`), `OEBPS/ch${i}.xhtml`, { mtime: new Date(0) });
+  });
+  const bytes = await new Promise<Buffer>((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    archive.outputStream.on('data', (chunk: Buffer) => chunks.push(chunk));
+    archive.outputStream.on('end', () => resolve(Buffer.concat(chunks)));
+    archive.outputStream.on('error', reject);
+    archive.end();
+  });
+  return new File([new Uint8Array(bytes)], name, { type: 'application/epub+zip' });
+}
+
+async function waitFor(predicate: () => boolean, timeoutMs = 2500): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (predicate()) return;
+    await settle(25);
+  }
+  throw new Error('Timed out waiting for the update UI');
 }
 
 function updateToggle(root: HTMLElement): HTMLButtonElement {
@@ -323,7 +355,9 @@ describe('book update entry in the book detail (collapsed by default)', () => {
     expect(fileInput).not.toBeNull();
     expect(fileInput!.accept).toContain('.txt');
     expect(fileInput!.accept).toContain('.md');
-    expect(panel.textContent).toContain('TXT / Markdown');
+    expect(fileInput!.accept).toContain('.epub');
+    expect(fileInput!.accept).toContain('.pdf');
+    expect(panel.textContent).toContain('TXT / Markdown / EPUB / PDF');
     expect(await snapshot()).toBe(before);
 
     // Click again collapses; the same single panel is reused (not re-mounted).
@@ -424,6 +458,53 @@ describe('book update entry in the book detail (collapsed by default)', () => {
     expect(host.events.filter((e) => String(e.type).startsWith('bookfish.') && e.type !== 'bookfish.started')).toEqual([]);
   });
 
+  it('accepts an EPUB update through the bounded import upload path and appends only its new chapter', async () => {
+    const key = await importBook('EPUB更新原书', bookText(1, 2));
+    await readAll(key);
+    const root = await mount('shelf');
+    await openBook(root, key);
+    const panel = await expandUpdate(root);
+    const chapters = [1, 2, 3].map((n) => ({ title: `第${n}章 章节${n}`, body: chapterBody(`第${n}章`) }));
+    attach(panel.querySelector<HTMLInputElement>('input[type=file]')!, [await epubFile(chapters)]);
+    await waitFor(() => panel.textContent?.includes('第3章 章节3') ?? false);
+    expect(panel.textContent).toContain('新增数量：1 章');
+    expect(panel.textContent).toContain('可以追加');
+    // Re-running a preview with a corrected start reuses the extracted EPUB on
+    // the server without asking the browser to upload or parse it again.
+    const startSelect = panel.querySelector<HTMLSelectElement>('.bf-update-start')!;
+    startSelect.value = '2';
+    startSelect.dispatchEvent(new Event('change'));
+    await waitFor(() => !panel.querySelector('.bf-update-busy'));
+    expect(panel.querySelector('.bf-update-error')).toBeNull();
+    expect(panel.textContent).toContain('新增数量：1 章');
+    panel.querySelector<HTMLButtonElement>('.bf-update-confirm')!.click();
+    await waitFor(() => updatePanel(root).textContent?.includes('已追加的更新') ?? false);
+    const book = await worldInvoke('shelf')('book', [key]) as { book: { totalSegments: number } };
+    expect(book.book.totalSegments).toBe(3);
+    const titles = await worldInvoke('shelf')('chapters', [key]) as { items: Array<{ title: string }> };
+    expect(titles.items.map((c) => c.title)).toContain('第3章 章节3');
+  });
+
+  it('accepts a text-layer PDF update and keeps the existing chapters unchanged', async () => {
+    const pdf = readFileSync(join(import.meta.dirname, '..', 'fixtures', 'sample.pdf'));
+    const parsed = await parsePdf(new Uint8Array(pdf));
+    const third = parsed.markdown.indexOf('# 第三章');
+    expect(third).toBeGreaterThan(0);
+    const key = await importBook('PDF更新原书', parsed.markdown.slice(0, third));
+    await readAll(key);
+    const root = await mount('shelf');
+    await openBook(root, key);
+    const panel = await expandUpdate(root);
+    attach(panel.querySelector<HTMLInputElement>('input[type=file]')!, [new File([new Uint8Array(pdf)], 'sample.pdf', { type: 'application/pdf' })]);
+    await waitFor(() => panel.textContent?.includes('第三章 远方') ?? false);
+    expect(panel.textContent).toContain('新增数量：1 章');
+    expect(panel.textContent).toContain('可以追加');
+    panel.querySelector<HTMLButtonElement>('.bf-update-confirm')!.click();
+    await waitFor(() => updatePanel(root).textContent?.includes('已追加的更新') ?? false);
+    const titles = await worldInvoke('shelf')('chapters', [key]) as { items: Array<{ title: string }> };
+    expect(titles.items.map((c) => c.title)).toEqual(['第一章 海边的信', '第二章 回信', '第三章 远方']);
+  });
+
   it('supports preview, manual start correction, cancel, unread undo and blocking errors through the real detail DOM', async () => {
     // Long book ending at chapter 1000 so a new volume restarting at 1 is the
     // manual-seam case.
@@ -435,9 +516,9 @@ describe('book update entry in the book detail (collapsed by default)', () => {
     const input = panel.querySelector<HTMLInputElement>('input[type=file]')!;
 
     // Invalid file type is reported inline without touching the book.
-    attach(input, [new File(['abc'], 'notes.pdf', { type: 'application/pdf' })]);
+    attach(input, [new File(['abc'], 'notes.mobi', { type: 'application/octet-stream' })]);
     await settle(60);
-    expect(panel.querySelector('.bf-update-error')?.textContent).toContain('TXT / Markdown');
+    expect(panel.querySelector('.bf-update-error')?.textContent).toContain('TXT / Markdown / EPUB / PDF');
     // Missing/unknown text (no chapters) previews as nothing new.
     attach(input, [txtFile('empty.txt', '这是没有章节编号的普通文字。')]);
     await settle(100);

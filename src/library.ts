@@ -1993,6 +1993,40 @@ export class Library {
     return { previewId: id, expiresAt: record.expiresAt, planHash: record.planHash, generation: record.generation, preview: structuredClone(plan.preview) };
   }
   /**
+   * Re-run the deterministic matcher for a live preview after the user changes
+   * only the manual start point. The original extracted parts stay server-side
+   * for the preview lifetime, so EPUB/PDF files do not need to be uploaded and
+   * parsed again for every correction.
+   */
+  repreviewUpdate(input: Record<string, unknown>) {
+    this.ensureOpen();
+    const bookKey = requiredText(input.bookKey, 'bookKey', 150);
+    const entry = this.state.books.find((e) => e.book.key === bookKey);
+    if (!entry) throw new Error('Book revision is not in the library');
+    const previewId = input.previewId === undefined ? undefined : requiredText(input.previewId, 'previewId', 100);
+    const now = this.now();
+    const record = [...this.updatePreviews.values()].find((p) =>
+      p.bookKey === bookKey && (previewId === undefined || p.id === previewId) && previewStillValid(p, now));
+    if (!record) throw new Error('Update preview is missing or expired; preview again');
+    if (record.generation !== this.state.generation || record.bookRevision !== entry.book.revision) {
+      throw new Error('Book changed since the preview was made; preview again');
+    }
+    const options = input.options && typeof input.options === 'object' && !Array.isArray(input.options)
+      ? input.options as Record<string, unknown> : {};
+    const { digest } = this.updateDigest(entry);
+    const completed = typeof options.completed === 'boolean' ? options.completed : record.options.completed ?? this.view(entry).complete;
+    const manualStart = manualStartOption(options.manualStart);
+    const plan = planAppend(digest, record.parts, { completed, ...(manualStart ? { manualStart } : {}) });
+    const next: PendingUpdatePreview = {
+      ...record, createdAt: now, expiresAt: now + UPDATE_PREVIEW_TTL_MS,
+      planHash: plan.planHash,
+      options: { completed, ...(manualStart ? { manualStart } : {}) },
+      preview: plan.preview,
+    };
+    this.updatePreviews.set(record.id, next);
+    return { previewId: next.id, expiresAt: next.expiresAt, planHash: next.planHash, generation: next.generation, preview: structuredClone(plan.preview) };
+  }
+  /**
    * Apply a previously previewed append in one atomic snapshot. Idempotent by
    * preview id. Rejects expired previews, stale generations and mismatched plans.
    */
