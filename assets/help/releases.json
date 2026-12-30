@@ -1,8 +1,34 @@
 {
   "schema": 1,
-  "updatedAt": "2026-12-28",
-  "currentVersion": "0.71.0",
+  "updatedAt": "2026-12-30",
+  "currentVersion": "0.71.1",
   "releases": [
+    {
+      "version": "0.71.1",
+      "releaseDate": "2026-12-30",
+      "type": "patch",
+      "majorAnnouncement": false,
+      "title": "追加新章节也支持 EPUB 和 PDF 了",
+      "summary": "书籍详情的「更新这本书」现在也能读取 EPUB 和带文字层的 PDF；沿用本地导入解析、预览和追加流程，扫描 PDF 或损坏 EPUB 会明确拒绝。",
+      "items": [
+        {
+          "kind": "feature",
+          "text": "「更新这本书」的文件选择器新增 EPUB 与 PDF，支持只含新增章节的文件，也支持完整新版文件自动截出新增部分。"
+        },
+        {
+          "kind": "improvement",
+          "text": "EPUB / PDF 使用与本地导入相同的分块上传和解析路径；手动纠正新增起点时复用已提取内容重新预览，无需重复上传或解析。"
+        },
+        {
+          "kind": "improvement",
+          "text": "扫描版 PDF、DRM 或损坏 EPUB 会明确失败，不改动原书；原有 TXT / Markdown 追加、撤销、阅读进度和手账保留规则不变。"
+        },
+        {
+          "kind": "note",
+          "text": "更新文件解析仍在本机完成，不联网、不调用模型；更新到 0.71.1 不需要重新导入已有书籍。"
+        }
+      ]
+    },
     {
       "version": "0.71.0",
       "releaseDate": "2026-12-28",
