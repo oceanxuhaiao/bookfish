@@ -1,0 +1,11 @@
+{
+  "version": "0.71.2",
+  "registry_time": "2027-01-02T05:14:10.931Z",
+  "shasum": "0ce2cccabcfd14fc2532b62021f79b33b82e4118",
+  "integrity": "sha512-NAVI52V3nZWdRLodSfLV70h5LgdbCxFiI6EnSfs+ZMkPu9uzfUvchGKuFghGPCAoKXmoAsgoeH5bz7gxSaDQhw==",
+  "fileCount": 185,
+  "unpackedSize": 4172514,
+  "candidate_sha256": "0dbee804a9e340ecb7411af50a76f2fee44fed96a9176eecbd1a4ef73957f90d",
+  "downloaded_sha256": "0dbee804a9e340ecb7411af50a76f2fee44fed96a9176eecbd1a4ef73957f90d",
+  "downloaded_matches_candidate": true
+}

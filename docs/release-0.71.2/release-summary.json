@@ -1,0 +1,107 @@
+{
+  "version": "0.71.2",
+  "published_date": "2027-01-02",
+  "release_commit": "2a005382b56d9bbeb31f18556bcfb47ac2135c29",
+  "release_content_commit": "6a91f02c53f7a2fa587ee07a9cc15385582c62eb",
+  "tag": {
+    "name": "v0.71.2",
+    "type": "annotated",
+    "tag_object": "f0591fd74d54c822e3b9054ff9eda050f506965f",
+    "target_commit": "2a005382b56d9bbeb31f18556bcfb47ac2135c29"
+  },
+  "remote_before_push": "c03b6cf0a1a5e50e3e87a856e4bbdb72cf6ee0d5",
+  "webui_asset": {
+    "path": "lib/webui-reading-order-0127d8ee8e2b.js",
+    "sha256": "0127d8ee8e2b302c6b0324915fab0bb5dddafb759eaf59bf170330c8fed8d176",
+    "matches_host": true
+  },
+  "npm": {
+    "name": "cortico-world-bookfish",
+    "version": "0.71.2",
+    "dist_tag": "latest",
+    "registry_time": "2027-01-02T05:14:10.931Z",
+    "tarball": "https://registry.npmjs.org/cortico-world-bookfish/-/cortico-world-bookfish-0.71.2.tgz",
+    "shasum": "0ce2cccabcfd14fc2532b62021f79b33b82e4118",
+    "integrity": "sha512-NAVI52V3nZWdRLodSfLV70h5LgdbCxFiI6EnSfs+ZMkPu9uzfUvchGKuFghGPCAoKXmoAsgoeH5bz7gxSaDQhw==",
+    "sha256": "0dbee804a9e340ecb7411af50a76f2fee44fed96a9176eecbd1a4ef73957f90d",
+    "file_count": 185,
+    "size": 1942697,
+    "unpacked_size": 4172514,
+    "downloaded_tarball_matches_candidate": true
+  },
+  "github_release": {
+    "id": 507266776,
+    "url": "https://github.com/oceanxuhaiao/bookfish/releases/tag/v0.71.2",
+    "published_at": "2027-01-02T05:14:40Z",
+    "draft": false,
+    "prerelease": false,
+    "assets": [
+      {
+        "id": 987787599,
+        "name": "cortico-world-bookfish-0.71.2.tgz",
+        "size": 1942697,
+        "sha256": "0dbee804a9e340ecb7411af50a76f2fee44fed96a9176eecbd1a4ef73957f90d"
+      },
+      {
+        "id": 987787818,
+        "name": "RELEASE-NOTES.md",
+        "size": 1601,
+        "sha256": "4d191df43545938420c25784fd9ab7831c5c724beb0b3ed072c1cc297d3d0605"
+      },
+      {
+        "id": 987787858,
+        "name": "SHA256SUMS",
+        "size": 101,
+        "sha256": "9f0ec6321a23a853f5f0f26646c87dca98bb5fb756e101ec57ee44c2f0557a62"
+      }
+    ]
+  },
+  "online_announcements": {
+    "url": "https://raw.githubusercontent.com/oceanxuhaiao/bookfish/main/announcements.json",
+    "http_status": 200,
+    "version": "0.71.2",
+    "announcement_id": "2027-01-02-0.71.2-update-matching-fix",
+    "sha256": "0dfefdc318a7fcbcec37b21b347c75eb9cdba973b2ec19cebbc657f16486e34b"
+  },
+  "market": {
+    "index_url": "https://raw.githubusercontent.com/Pal-AI-Lab/cortico-extensions/main/packages/cortico-world-bookfish.json",
+    "index_version": "0.71.2",
+    "index_sha256": "de014e7f2bb79a3e0310202671dad8497fe021d4cf1c1d6117273c0e6e97ce7d",
+    "issue_url": "https://github.com/Pal-AI-Lab/cortico-extensions/issues/1593",
+    "issue_number": 1593,
+    "issue_state": "closed",
+    "issue_state_reason": "completed",
+    "issue_labels": [
+      "sync"
+    ],
+    "closed_by": "github-actions[bot]",
+    "closed_at": "2027-01-02T05:17:48Z",
+    "sync_comment": "已同步一次。/ Synced. - cortico-world-bookfish: 已收录 0.71.2 / Listed at 0.71.2"
+  },
+  "host_install": {
+    "package_version": "0.71.2",
+    "snapshot": "E:/zcdfy/Coopanion/data/local-extensions/bookfish-0.71.2-release-20270102",
+    "core_pid": 42384,
+    "world_started_at_local": "2027-01-02T13:19:47+08:00",
+    "webui_matches_release": true
+  },
+  "gates": {
+    "tests": {
+      "files": 166,
+      "tests": 1625,
+      "exit_code": 0
+    },
+    "typecheck": 0,
+    "check_boundaries": 0,
+    "check_help": 0,
+    "check_ssm": {
+      "exit_code": 0,
+      "blocked": 0,
+      "review": 4,
+      "accepted_with_user_release_authorization": true
+    },
+    "cortico_describe_extension": 0,
+    "cortico_check_extension": 0,
+    "verify_world_no_fetch": 0
+  }
+}
