@@ -3,7 +3,8 @@ import { mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Library } from '../src/library.ts';
-import { digest } from '../src/books.ts';
+import { buildBook, digest } from '../src/books.ts';
+import { planAppend } from '../src/book-update-match.ts';
 import { catalogHash } from '../src/biquge.ts';
 import { trimAppliedUpdates, liveUndoTargets, MAX_APPLIED_UPDATES, MAX_LIVE_LEDGER_RECORDS, type AppliedUpdateRecord } from '../src/book-update-storage.ts';
 import type { ChapterLink, SourceCatalog } from '../src/source-types.ts';
@@ -621,4 +622,22 @@ describe('update ledger maintenance across append, undo, reading and restart', (
     reopened.close();
     expect(open().status().current!.totalSegments).toBe(baseSegments);
   });
+});
+
+
+it('builds a corrected matcher digest for legacy indexes without rewriting stored segments', () => {
+  const first = chapterBody('长章一', 5000);
+  const second = chapterBody('长章二', 5000);
+  const oldText = `第1章 我？晒太阳？\n\n${first}\n第一回合交手，以茯苓的劣势告终！\n\n第2章 长章二！\n\n${second}`;
+  const newText = `${oldText}\n\n第3章 新章\n\n${chapterBody('新章', 300)}`;
+  const lib = open();
+  for (const version of [1, 2] as const) {
+    const book = buildBook('legacy.txt', '旧书', '', oldText, { chapterIndexVersion: version });
+    const before = book.segments.map((segment) => ({ ...segment }));
+    const { digest: matcherDigest } = (lib as unknown as { updateDigest(entry: unknown): { digest: Parameters<typeof planAppend>[0] } }).updateDigest({ book, frontier: 0 });
+    const plan = planAppend(matcherDigest, [{ text: newText }]);
+    expect(plan.preview.decision).toBe('append');
+    expect(plan.preview.newChapters.map((chapter) => chapter.title)).toEqual(['第3章 新章']);
+    expect(book.segments).toEqual(before);
+  }
 });

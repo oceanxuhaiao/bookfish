@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { openSync, closeSync, readSync, writeSync, fsyncSync, renameSync, unlinkSync, existsSync, statSync } from 'node:fs';
 import { gzipSync, gunzipSync } from 'node:zlib';
-import type { Book, Segment } from './books.ts';
+import { CHAPTER_INDEX_VERSION, type Book, type Segment } from './books.ts';
 import { streamIndex } from './stream-index.ts';
 import { buildRemoteBook, serialContentHash } from './remote-books.ts';
 import { catalogHash } from './biquge.ts';
@@ -127,7 +127,7 @@ export function loadPagedBook(file:string,id:string,cache:PageCache, validatedLo
   const baseSource=createHash('sha256');
   if(!trusted)for(const p of manifest.segments){const rows=load(p).rows as Segment[];for(const s of rows){if(!s||Object.keys(s).length!==5||s.id!==index++||typeof s.chapter!=='string'||s.chapter.length>200||typeof s.text!=='string'||!s.text.length||/[\x00-\x08\x0b\x0c\x0e-\x1f\r]/.test(s.text)||s.start!==chars||Array.from(s.text).length>1200||s.end!==s.start+Array.from(s.text).length)throw Error('Invalid paged segment');const inBase=baseCount===undefined||s.id<baseCount;chars=s.end;bytes+=Buffer.byteLength(s.text);source.update(s.text);if(inBase){revision.update(s.text);baseSource.update(s.text);}const previous=spans.at(-1);if(previous?.chapter===s.chapter&&previous.last===s.id-1&&previous.end===s.start){previous.last=s.id;previous.end=s.end;}else spans.push({first:s.id,last:s.id,start:s.start,end:s.end,chapter:s.chapter});}}
   const serial=b.remote?.serial as SerialRecord|undefined;
-  if(!trusted&&(bytes>100*1024*1024||chars!==b.totalChars||(!serial&&source.digest('hex')!==b.sourceHash)||b.parserVersion!==1||typeof b.title!=='string'||!b.title.trim()||b.title.length>200||typeof b.author!=='string'||b.author.length>100||b.key!==b.id+':'+b.revision||JSON.stringify(spans)!==JSON.stringify(manifest.spans)))throw Error('Paged book content is inconsistent');
+  if(!trusted&&(bytes>100*1024*1024||chars!==b.totalChars||(!serial&&source.digest('hex')!==b.sourceHash)||b.parserVersion!==1||(b.chapterIndexVersion!==undefined&&b.chapterIndexVersion!==2&&b.chapterIndexVersion!==CHAPTER_INDEX_VERSION)||typeof b.title!=='string'||!b.title.trim()||b.title.length>200||typeof b.author!=='string'||b.author.length>100||b.key!==b.id+':'+b.revision||JSON.stringify(spans)!==JSON.stringify(manifest.spans)))throw Error('Paged book content is inconsistent');
   if(!trusted&&!b.remote&&(sha(b.title.normalize('NFC')+'\n'+b.author.normalize('NFC'))!==b.id
     || (appended
       ? (!Number.isSafeInteger(baseCount) || baseCount < 1 || baseCount > manifest.count
@@ -142,14 +142,14 @@ export function loadPagedBook(file:string,id:string,cache:PageCache, validatedLo
     if(!appended){
       if(!manifest.count||segments[0].text!==segments[0].text.trimStart()||segments[manifest.count-1].text!==segments[manifest.count-1].text.trimEnd())throw Error('Noncanonical source whitespace');
       const chunks=function*(){for(const segment of segments)yield segment.text;};let index=0;
-      for(const expected of streamIndex(chunks)){const actual=segments[index++];if(!actual||actual.id!==expected.id||actual.chapter!==expected.chapter||actual.start!==expected.start||actual.end!==expected.end||actual.text!==expected.text)throw Error('Canonical segment index mismatch');}
+      for(const expected of streamIndex(chunks,{chapterIndexVersion:b.chapterIndexVersion??1})){const actual=segments[index++];if(!actual||actual.id!==expected.id||actual.chapter!==expected.chapter||actual.start!==expected.start||actual.end!==expected.end||actual.text!==expected.text)throw Error('Canonical segment index mismatch');}
       if(index!==manifest.count)throw Error('Canonical segment count mismatch');
     } else {
       // Base prefix stays canonical; appended tail must chain from it without gaps.
       if(!Number.isSafeInteger(baseCount)||baseCount<1||baseCount>manifest.count)throw Error('Invalid append boundary');
       if(segments[0].text!==segments[0].text.trimStart())throw Error('Noncanonical source whitespace');
       const baseChunks=function*(){for(let i=0;i<baseCount;i++)yield segments[i]!.text;};let index=0;
-      for(const expected of streamIndex(baseChunks)){const actual=segments[index++];if(!actual||actual.id!==expected.id||actual.chapter!==expected.chapter||actual.start!==expected.start||actual.end!==expected.end||actual.text!==expected.text)throw Error('Canonical segment index mismatch');}
+      for(const expected of streamIndex(baseChunks,{chapterIndexVersion:b.chapterIndexVersion??1})){const actual=segments[index++];if(!actual||actual.id!==expected.id||actual.chapter!==expected.chapter||actual.start!==expected.start||actual.end!==expected.end||actual.text!==expected.text)throw Error('Canonical segment index mismatch');}
       if(index!==baseCount)throw Error('Canonical segment count mismatch');
       const lastBase=segments[baseCount-1]!;
       let cursor=lastBase.end, cursorId=baseCount;

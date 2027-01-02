@@ -12,7 +12,7 @@ import { commitLibraryState, createLibraryDraft, finalizeTransactionResult } fro
 import { planSelection, readingGate } from './features/reading/rules.ts';
 import { nextReadableItem } from './features/plans/rules.ts';
 import { BookStorage, type ArchiveHooks } from './book-storage.ts';import { isPagedBook, chapterSpan, chapterEndIds, remoteLayout, readerChapters } from './paged-book.ts';
-import { buildBook, buildAppendSegments, MAX_BOOK_BYTES, digest, requiredText, type Book } from './books.ts';
+import { buildBook, buildAppendSegments, CHAPTER_INDEX_VERSION, MAX_BOOK_BYTES, digest, requiredText, type Book } from './books.ts';
 import { planAppend, updateHash, chapterNumberFromTitle } from './book-update.ts';
 import { describeBookForUpdate, emptyUpdateState, liveUndoTargets, manualStartOption, nextUpdateSequence, normalizeChapterTitle, normalizeUpdateParts, previewStillValid, trimAppliedUpdates, validateUpdateState, MAX_APPLIED_UPDATES, MAX_LIVE_LEDGER_RECORDS, UPDATE_PREVIEW_TTL_MS, type AppliedUpdateRecord, type PendingUpdatePreview, type UpdateConfirmResult, type UpdateUndoResult, type BookUpdateState } from './book-update-storage.ts';
 import { BestEffortRejected, prepareFileBestEffort } from './stream-import.ts';
@@ -180,9 +180,9 @@ export function validateState(raw: unknown, now = Date.now()): LibraryState {
       if(serial){const identity=stableSerialIdentity(serial.serialId,serial.editionEpoch);if(original.key!==identity.key||original.id!==identity.id||original.revision!==identity.revision)throw new Error('Serial book identity does not match its record');validateSerialRecord(serial,original.remote!.cache.length,original.segments.length);}
       if(entry.frontier>original.segments.length||books.has(original.key))throw Error('Invalid paged book progress');const pagedSkip=readStart(entry,original.segments.length);books.set(original.key,{...entry,book:original,frontier:entry.frontier,...(pagedSkip?{skip:pagedSkip,...(entry.skipDeclaredAt!==undefined?{skipDeclaredAt:entry.skipDeclaredAt}:{})}:{}),...(entry.serial?{serial:entry.serial}:{})});continue;
     }
-    const rebuilt = original.remote ? buildRemoteBook(original.remote) : buildBook(original.filename, original.title, original.author, original.text);
+    const rebuilt = original.remote ? buildRemoteBook(original.remote) : buildBook(original.filename, original.title, original.author, original.text, { chapterIndexVersion: original.chapterIndexVersion ?? 1 });
     if (original.key !== rebuilt.key || original.id !== rebuilt.id || original.revision !== rebuilt.revision ||
-      original.text !== rebuilt.text || original.sourceHash !== rebuilt.sourceHash || original.parserVersion !== rebuilt.parserVersion || original.totalChars !== rebuilt.totalChars ||
+      original.text !== rebuilt.text || original.sourceHash !== rebuilt.sourceHash || original.parserVersion !== rebuilt.parserVersion || original.chapterIndexVersion !== rebuilt.chapterIndexVersion || original.totalChars !== rebuilt.totalChars ||
       (!Array.isArray(original.segments)||original.segments.length!==rebuilt.segments.length||original.segments.some((s,i)=>!s||Object.keys(s).length!==5||s.id!==rebuilt.segments[i].id||s.chapter!==rebuilt.segments[i].chapter||s.start!==rebuilt.segments[i].start||s.end!==rebuilt.segments[i].end||s.text!==rebuilt.segments[i].text)) || entry.frontier > rebuilt.segments.length || books.has(original.key)) throw new Error('Book content or index is inconsistent');
     books.set(original.key, { ...entry, book: rebuilt, frontier: entry.frontier, ...(readStart(entry, rebuilt.segments.length) ? { skip: readStart(entry, rebuilt.segments.length), ...(entry.skipDeclaredAt !== undefined ? { skipDeclaredAt: entry.skipDeclaredAt } : {}) } : {}), ...(entry.serial ? { serial: entry.serial } : {}) });
   }
@@ -1682,6 +1682,16 @@ export class Library {
   /** Internal: describe the current state of one book for the matcher. */
   private updateDigest(entry: BookEntry) {
     const b = entry.book;
+    // Old local indexes may contain body sentences as chapter labels, or may
+    // lack headings that contain sentence punctuation. Build a corrected
+    // matcher-only digest from the immutable source text without rewriting the
+    // stored segments, so reading progress, journal evidence and update undo
+    // references keep their original segment identities.
+    if (!b.remote && b.chapterIndexVersion !== CHAPTER_INDEX_VERSION) {
+      const rebuilt = buildBook(b.filename, b.title, b.author, b.text);
+      const chapterCount = readerChapters(rebuilt).length;
+      return describeBookForUpdate({ bookId: b.id, key: b.key, segments: rebuilt.segments, totalChars: b.totalChars, chapterCount });
+    }
     // readerChapters uses stored span metadata for paged books, so counting does not page in the book.
     const chapterCount = readerChapters(b).length;
     return describeBookForUpdate({ bookId: b.id, key: b.key, segments: b.segments, totalChars: b.totalChars, chapterCount });

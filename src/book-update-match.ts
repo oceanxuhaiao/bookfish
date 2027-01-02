@@ -14,6 +14,7 @@
 
 import { createHash } from 'node:crypto';
 import { createChapterClassifier, englishChapterHeading, chapterHeading } from './chapter-heading.ts';
+import { chineseChapterHeading } from './chapter-line.ts';
 import { isAnnouncementTitle } from './novel-text.ts';
 import type {
   AppendOptions,
@@ -114,9 +115,16 @@ function romanNumber(value: string): number | undefined {
   return total > 0 ? total : undefined;
 }
 
-/** Extract chapter number from a title, e.g. "第一千零一章 归途" -> 1001. */
+/**
+ * Extract chapter number from a title, e.g. "第一千零一章 归途" -> 1001.
+ * Only heading-shaped text is trusted: historical imports may have stored a
+ * body sentence as a chapter label, and its leading "第一回..." must not turn
+ * into chapter number 1 (or another small number) during update matching.
+ */
 export function chapterNumberFromTitle(title: string): number | undefined {
-  const text = title.trim();
+  const text = title.trim().replace(/^#{1,6}\s+/u, '').trim();
+  if (!text) return undefined;
+  if (text.startsWith('第') && !chineseChapterHeading(text)) return undefined;
   const cn = CN_NUMBER.exec(text);
   if (cn) return chineseNumber(cn[1]!);
   const en = englishChapterHeading(text);
@@ -124,6 +132,27 @@ export function chapterNumberFromTitle(title: string): number | undefined {
   const enNumber = /^([IVXLCDM]+)\./u.exec(text);
   if (enNumber) return romanNumber(enNumber[1]!);
   return undefined;
+}
+
+/**
+ * Existing chapter labels are untrusted input from older parsers. In addition
+ * to the heading-shape guard above, ignore isolated small numbers that appear
+ * in the middle/end of an otherwise high-numbered tail (e.g. a fake "第一回"
+ * among chapters 973..1003). A real volume restart is followed by 2, 3, ...,
+ * so it is not mistaken for an isolated outlier.
+ */
+function trustedExistingNumbers(tail: readonly ExistingChapter[]): Array<number | undefined> {
+  const raw = tail.map((c) => chapterNumberFromTitle(c.title));
+  return raw.map((number, index) => {
+    if (number === undefined) return undefined;
+    let previous: number | undefined;
+    let next: number | undefined;
+    for (let i = index - 1; i >= 0; i -= 1) if (raw[i] !== undefined) { previous = raw[i]; break; }
+    for (let i = index + 1; i < raw.length; i += 1) if (raw[i] !== undefined) { next = raw[i]; break; }
+    if (previous !== undefined && previous > number + 10 && (next === undefined || next > number + 10)) return undefined;
+    if (previous === undefined && next !== undefined && next > number + 50) return undefined;
+    return number;
+  });
 }
 
 function isExtraTitle(title: string): boolean {
@@ -297,6 +326,12 @@ export function similarity(a: string, b: string): number {
 const SAME_THRESHOLD = 0.92;
 const SIMILAR_THRESHOLD = 0.6;
 
+/** Compare the bounded old-chapter sample against an equally bounded new-body prefix. */
+function sampledSimilarity(oldText: string, newBody: string): number {
+  if (!oldText || !newBody) return 0;
+  return similarity(oldText, newBody.length > oldText.length ? newBody.slice(0, oldText.length) : newBody);
+}
+
 interface MatchInfo {
   existing?: ExistingChapter;
   score?: number;
@@ -315,11 +350,11 @@ function normalizeTitleKey(title: string): string {
  * - `none`: not present in the existing tail.
  */
 function matchAgainstTail(ch: DetectedChapter, tail: ExistingChapter[], byNumber: Map<number, ExistingChapter>, byTitle: Map<string, ExistingChapter>): MatchInfo {
-  const bodySearch = tail.slice(-24);
+  const bodySearch = tail;
   const candidate = (ch.number !== undefined ? byNumber.get(ch.number) : undefined) ?? byTitle.get(normalizeTitleKey(ch.title));
   if (candidate) {
     if (candidate.text !== undefined && ch.body) {
-      const score = similarity(candidate.text, ch.body);
+      const score = sampledSimilarity(candidate.text, ch.body);
       if (score >= SAME_THRESHOLD) return { existing: candidate, score, type: 'exact' };
       if (score >= SIMILAR_THRESHOLD) return { existing: candidate, score, type: 'similar' };
       return { existing: candidate, score, type: 'conflict' };
@@ -332,7 +367,7 @@ function matchAgainstTail(ch: DetectedChapter, tail: ExistingChapter[], byNumber
     let best: { existing: ExistingChapter; score: number } | undefined;
     for (const e of bodySearch) {
       if (e.text === undefined) continue;
-      const score = similarity(e.text, ch.body);
+      const score = sampledSimilarity(e.text, ch.body);
       if (score >= SIMILAR_THRESHOLD && (!best || score > best.score)) best = { existing: e, score };
     }
     if (best) return { existing: best.existing, score: best.score, type: best.score >= SAME_THRESHOLD ? 'exact' : 'similar' };
@@ -417,10 +452,14 @@ export function planAppend(existing: ExistingBookDigest, parts: NewBookPart[], o
   const lastExisting = tail[tail.length - 1];
   // Titles alone cannot verify a chapter when the existing tail lacks body text.
   const tailHasText = tail.some((c) => c.text !== undefined);
+  const existingNumbers = trustedExistingNumbers(tail);
+  const numberByExisting = new Map<ExistingChapter, number | undefined>();
   const byNumber = new Map<number, ExistingChapter>();
   const byTitle = new Map<string, ExistingChapter>();
-  for (const c of tail) {
-    const n = chapterNumberFromTitle(c.title);
+  for (let i = 0; i < tail.length; i += 1) {
+    const c = tail[i]!;
+    const n = existingNumbers[i];
+    numberByExisting.set(c, n);
     if (n !== undefined && !byNumber.has(n)) byNumber.set(n, c);
     byTitle.set(normalizeTitleKey(c.title), c);
   }
@@ -444,18 +483,18 @@ export function planAppend(existing: ExistingBookDigest, parts: NewBookPart[], o
       // Existing chapter without sample text cannot verify the body; it is not
       // safe to treat as a replayed chapter on title alone.
       if (m.type === 'title' && tailHasText) continue;
-      const number = chapterNumberFromTitle(m.existing.title);
+      const number = numberByExisting.get(m.existing);
       matchedAt.push({ index: i, existing: m.existing, ...(m.score !== undefined ? { score: m.score } : {}) });
-      lastMatchedNumber = number;
+      if (number !== undefined) lastMatchedNumber = number;
       anchored = true;
       continue;
     }
     if (!m.existing || m.type === 'conflict') break;
     if (m.type === 'title' && tailHasText) break;
-    const number = chapterNumberFromTitle(m.existing.title);
+    const number = numberByExisting.get(m.existing);
     if (number !== undefined && lastMatchedNumber !== undefined && number <= lastMatchedNumber) break;
     matchedAt.push({ index: i, existing: m.existing, ...(m.score !== undefined ? { score: m.score } : {}) });
-    lastMatchedNumber = number;
+    if (number !== undefined) lastMatchedNumber = number;
   }
   const overlapEnd = matchedAt.length ? matchedAt[matchedAt.length - 1]!.index + 1 : 0;
   const leadingConflict = matches[overlapEnd]?.type === 'conflict' ? overlapEnd : undefined;
@@ -463,7 +502,7 @@ export function planAppend(existing: ExistingBookDigest, parts: NewBookPart[], o
   const covered = new Set<string>();
   for (const o of matchedAt) {
     const e = o.existing;
-    const verified = e.text === undefined || o.score !== undefined || chapterNumberFromTitle(e.title) !== undefined;
+    const verified = e.text === undefined || o.score !== undefined || numberByExisting.get(e) !== undefined;
     if (verified) covered.add(e.id);
   }
   // Reaching the existing tail is a complete overlap even when the slice began
@@ -472,7 +511,7 @@ export function planAppend(existing: ExistingBookDigest, parts: NewBookPart[], o
   const overlapCoverage = !tail.length ? 0 : reachesTail ? 1 : covered.size / tail.length;
 
   const matchedTail: ExistingTailMatch[] = matchedAt.map((o) => {
-    const num = chapterNumberFromTitle(o.existing.title);
+    const num = numberByExisting.get(o.existing);
     return {
       existingId: o.existing.id,
       existingTitle: o.existing.title,
@@ -488,9 +527,17 @@ export function planAppend(existing: ExistingBookDigest, parts: NewBookPart[], o
     const m = matches[i]!;
     if (m.type !== 'conflict') continue;
     conflicts.push(i);
+    const existing = m.existing!;
+    const sameTitle = normalizeTitleKey(chapters[i]!.title) === normalizeTitleKey(existing.title);
+    const sameNumber = chapters[i]!.number !== undefined && numberByExisting.get(existing) === chapters[i]!.number;
+    const message = sameTitle
+      ? `与原有章节「${existing.title}」标题相同但正文不同，不自动覆盖，请确认`
+      : sameNumber
+        ? `与原书章节「${existing.title}」编号相同，但标题和正文不一致，不自动覆盖，请确认`
+        : `与原有章节「${existing.title}」正文不一致，不自动覆盖，请确认`;
     addIssue({
       code: 'seam_conflict',
-      message: `与原有章节「${m.existing!.title}」同名但正文不同，不自动覆盖，请确认`,
+      message,
       chapterOrder: chapters[i]!.order,
       title: chapters[i]!.title,
       ...(chapters[i]!.number !== undefined ? { chapterNumber: chapters[i]!.number } : {}),
@@ -580,7 +627,7 @@ export function planAppend(existing: ExistingBookDigest, parts: NewBookPart[], o
   }
 
   // Compare the first appended numbered chapter with the existing book's tail number.
-  const lastNumber = chapterNumberFromTitle(lastExisting?.title ?? '');
+  const lastNumber = lastExisting ? numberByExisting.get(lastExisting) : undefined;
   const firstNumbered = appended.find((c) => c.number !== undefined && c.kind !== 'extra');
   // A new volume may restart numbering at chapter 1 right after the old tail; that
   // is a supported manual seam, not a wrong-book signal.
@@ -666,7 +713,7 @@ export function planAppend(existing: ExistingBookDigest, parts: NewBookPart[], o
       existingLastChapter: {
         id: lastExisting.id,
         title: lastExisting.title,
-        ...(chapterNumberFromTitle(lastExisting.title) !== undefined ? { number: chapterNumberFromTitle(lastExisting.title) } : {}),
+        ...(numberByExisting.get(lastExisting) !== undefined ? { number: numberByExisting.get(lastExisting) } : {}),
       },
     } : {}),
     decision,

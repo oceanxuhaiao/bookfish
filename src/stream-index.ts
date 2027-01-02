@@ -1,6 +1,9 @@
 import type { Segment } from './books.ts';
+import { chineseChapterHeading, type ChapterIndexVersion } from './chapter-line.ts';
+export interface StreamIndexOptions { chapterIndexVersion?: ChapterIndexVersion }
 /** Reproduce parser v1 from repeatable bounded chunks, including unusually long lines. */
-export function* streamIndex(chunks:()=>Iterable<string>):Generator<Segment>{
+export function* streamIndex(chunks:()=>Iterable<string>, options: StreamIndexOptions = {}):Generator<Segment>{
+  const indexVersion = options.chapterIndexVersion ?? 3;
   function* blocks(){
     let start=0,offset=0,units=0,first=-1,last=0,head='',body='',bodyUnits=0,bodyLast=0;
     let hashes=0,mode=0,markdown=false,newlines=false,chapter='正文';
@@ -8,7 +11,7 @@ export function* streamIndex(chunks:()=>Iterable<string>):Generator<Segment>{
     const classify=()=>{
       const length=first<0?0:last-first,line=head.slice(0,Math.min(length,200));
       if(markdown){chapter=body.slice(0,Math.min(bodyLast,200));}
-      else if(length<=200&&/^第[零〇一二三四五六七八九十百千万两\d]+[章节卷回部篇]/u.test(line)){chapter=line;}
+      else if(length<=200&&(indexVersion===1?/^第[零〇一二三四五六七八九十百千万两\d]+[章节卷回部篇]/u.test(line):chineseChapterHeading(line,indexVersion))){chapter=line;}
     };
     for(const chunk of chunks())for(const c of chunk){
       if(c==='\n'){if(!newlines)classify();newlines=true;offset++;continue;}

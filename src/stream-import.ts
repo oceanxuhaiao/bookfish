@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { TextDecoder } from 'node:util';
 import { openSync, closeSync, readSync, writeSync, ftruncateSync, fsyncSync, statSync, fstatSync, unlinkSync, existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildBook, MAX_BOOK_BYTES, type Segment } from './books.ts';
+import { buildBook, CHAPTER_INDEX_VERSION, MAX_BOOK_BYTES, type Segment } from './books.ts';
 import { streamIndex } from './stream-index.ts';
 import { writePagedStream } from './paged-book.ts';
 import { decodeBestEffort, detectEncoding as detectEncodingLoosely, looksBinary, normalizeText } from './content-processing/repair.ts';
@@ -78,7 +78,7 @@ export function importFileBlob(dir:string,file:string,metadata:{filename:unknown
     progress?.('index',0,statSync(canonical).size);
     const sourceHash=createHash('sha256'),revision=createHash('sha256').update('1\n');let totalChars=0,indexBytes=0;const canonicalBytes=statSync(canonical).size;
     function* segments():Generator<Segment>{for(const segment of streamIndex(()=>fileText(canonical,chunkBytes))){sourceHash.update(segment.text);revision.update(segment.text);totalChars=segment.end;indexBytes+=Buffer.byteLength(segment.text);progress?.('index',indexBytes,canonicalBytes);yield segment;}}
-    return writePagedStream(dir,()=>{const rev=revision.digest('hex');return {key:identity.id+':'+rev,id:identity.id,revision:rev,title:identity.title,author:identity.author,filename:identity.filename,sourceHash:sourceHash.digest('hex'),totalChars,parserVersion:1};},segments());
+    return writePagedStream(dir,()=>{const rev=revision.digest('hex');return {key:identity.id+':'+rev,id:identity.id,revision:rev,title:identity.title,author:identity.author,filename:identity.filename,sourceHash:sourceHash.digest('hex'),totalChars,parserVersion:1,chapterIndexVersion:CHAPTER_INDEX_VERSION};},segments());
   }finally{if(existsSync(canonical))unlinkSync(canonical);}
 }
 
@@ -182,7 +182,7 @@ export function importFileBlobBestEffort(
       const sourceDigest=sourceHash.digest('hex');
       if(prepared.canonicalSha256&&sourceDigest!==prepared.canonicalSha256)throw new AuthenticatedInputError('Canonical file changed before indexing');
       const rev = revision.digest('hex');
-      return { key: identity.id + ':' + rev, id: identity.id, revision: rev, title: identity.title, author: identity.author, filename: identity.filename, sourceHash: sourceDigest, totalChars, parserVersion: 1 };
+      return { key: identity.id + ':' + rev, id: identity.id, revision: rev, title: identity.title, author: identity.author, filename: identity.filename, sourceHash: sourceDigest, totalChars, parserVersion: 1, chapterIndexVersion: CHAPTER_INDEX_VERSION };
     }, segments());
     return { id, decoded: prepared };
   } finally {

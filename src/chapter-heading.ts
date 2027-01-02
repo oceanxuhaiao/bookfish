@@ -6,21 +6,8 @@
  * Roman numeral as a section marker when the edition titles chapters as
  * "I. A SCANDAL IN BOHEMIA".
  */
-const CN_CHAPTER_LINE = /^第[零〇一二三四五六七八九十百千万两\d]+[章节卷回部篇]/u;
-/**
- * A body sentence can start with a chapter reference ("第四回中既将..."). A
- * real heading is a short marker, optionally followed by a space/title; it is
- * not a full sentence and not a long unseparated continuation.
- */
-export function chineseChapterHeading(line: string): boolean {
-  const text = line.trim();
-  const marker = CN_CHAPTER_LINE.exec(text);
-  if (!marker) return false;
-  if (/[。！？]/u.test(text)) return false;
-  const rest = text.slice(marker[0].length);
-  if (rest && !/^\s/u.test(rest) && rest.length > 24) return false;
-  return true;
-}
+import { chineseChapterHeading } from './chapter-line.ts';
+export { chineseChapterHeading } from './chapter-line.ts';
 const CN_SECTION_LINE = /^(?:序章|楔子|序言|引子|前言|番外|后记|尾声|终章|附录)(?:\s|$|[:：])/u;
 const CN_MARKER_ONLY = /^第[零〇一二三四五六七八九十百千万两\d]+[章节卷回部篇]\s*$/u;
 const EN_NUMBER = String.raw`(?:[IVXLCDM]+|\d+|(?:THE\s+)?(?:FIRST|SECOND|THIRD|FOURTH|FIFTH|SIXTH|SEVENTH|EIGHTH|NINTH|TENTH|ELEVENTH|TWELFTH|THIRTEENTH|FOURTEENTH|FIFTEENTH|SIXTEENTH|SEVENTEENTH|EIGHTEENTH|NINETEENTH|TWENTIETH|LAST|FINAL|ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN|ELEVEN|TWELVE))`;

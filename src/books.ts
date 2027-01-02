@@ -1,13 +1,17 @@
 import { createHash } from 'node:crypto';
+import { chineseChapterHeading, type ChapterIndexVersion } from './chapter-line.ts';
 import type { RemoteSource } from './source-types.ts';
 
 export const MAX_BOOK_BYTES = 100 * 1024 * 1024;
 export const SEGMENT_CHARS = 1200;
 export const PARSER_VERSION = 1;
+/** New indexes use the sentence-safe chapter classifier; older snapshots omit this field. */
+export const CHAPTER_INDEX_VERSION = 3 as const;
+export interface BuildBookOptions { chapterIndexVersion?: ChapterIndexVersion }
 export interface Segment { id: number; chapter: string; start: number; end: number; text: string }
 export interface Book {
   key: string; id: string; revision: string; title: string; author: string;
-  filename: string; text: string; sourceHash: string; totalChars: number; parserVersion: 1; segments: Segment[];
+  filename: string; text: string; sourceHash: string; totalChars: number; parserVersion: 1; chapterIndexVersion?: 2 | 3; segments: Segment[];
   remote?: RemoteSource;
   /** Leading segments that belong to the original imported text when chapters were appended. */
   appendBase?: number;
@@ -21,7 +25,7 @@ export function requiredText(value: unknown, name: string, max = 200): string {
   if (typeof value !== 'string' || !value.trim() || value.length > max) throw new Error(`${name}: invalid text`);
   return value.trim();
 }
-export function buildBook(filenameValue: unknown, titleValue: unknown, authorValue: unknown, bytes: Uint8Array | string): Book {
+export function buildBook(filenameValue: unknown, titleValue: unknown, authorValue: unknown, bytes: Uint8Array | string, options: BuildBookOptions = {}): Book {
   const filename = requiredText(filenameValue, 'filename');
   if (/[\\/\x00-\x1f]/.test(filename) || !/\.(txt|md|epub|pdf)$/i.test(filename)) throw new Error('Only local .txt, .md, .epub or .pdf files are supported');
   if (!bytes.length || (typeof bytes==='string'?Buffer.byteLength(bytes):bytes.length) > MAX_BOOK_BYTES) throw new Error('Book must be between 1 byte and 100 MiB');
@@ -45,7 +49,10 @@ export function buildBook(filenameValue: unknown, titleValue: unknown, authorVal
   for (const match of blocks) {
     const block=match[0];
     const line = block.trim();
-    if (/^#{1,6}\s+\S/.test(line) || (line.length <= 200 && /^第[零〇一二三四五六七八九十百千万两\d]+[章节卷回部篇]/u.test(line))) {
+    const legacyChinese = line.length <= 200 && /^第[零〇一二三四五六七八九十百千万两\d]+[章节卷回部篇]/u.test(line);
+    const indexVersion = options.chapterIndexVersion ?? CHAPTER_INDEX_VERSION;
+    const chapterLine = indexVersion === 1 ? legacyChinese : chineseChapterHeading(line, indexVersion);
+    if (/^#{1,6}\s+\S/.test(line) || chapterLine) {
       chapter = line.replace(/^#{1,6}\s+/, '').slice(0, 200);
     }
     const charsLength = block.length;
@@ -62,8 +69,9 @@ export function buildBook(filenameValue: unknown, titleValue: unknown, authorVal
       offset += count; from = until;
     }
   }
+  const indexVersion = options.chapterIndexVersion ?? CHAPTER_INDEX_VERSION;
   return { key: `${id}:${revision}`, id, revision, title, author, filename, text, sourceHash: digest(text),
-    totalChars: offset, parserVersion: PARSER_VERSION, segments };
+    totalChars: offset, parserVersion: PARSER_VERSION, ...(indexVersion === 1 ? {} : { chapterIndexVersion: indexVersion }), segments };
 }
 
 /**
@@ -88,7 +96,7 @@ export function buildAppendSegments(firstId: number, baseTotalChars: number, app
     const block = match[0];
     const line = block.trim();
     const markdown = /^#{1,6}\s+\S/u.test(line);
-    const chinese = line.length <= 200 && /^第[零〇一二三四五六七八九十百千万两\d]+[章节卷回部篇]/u.test(line) && !/[。！？]/u.test(line);
+    const chinese = chineseChapterHeading(line);
     if (markdown) chapter = line.replace(/^#{1,6}\s+/, '').slice(0, 200);
     else if (chinese) chapter = line.slice(0, 200);
     let from = 0;

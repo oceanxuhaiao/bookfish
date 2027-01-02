@@ -11,6 +11,7 @@ import {
   splitNewText,
 } from '../src/book-update-match.ts';
 import type { ExistingBookDigest, ExistingChapter } from '../src/book-update-types.ts';
+import { describeBookForUpdate } from '../src/book-update-storage.ts';
 
 function cha(n: number): string {
   return String.fromCharCode(0x4e00 + ((n * 2654435761) >>> 12) % 0x5000);
@@ -72,6 +73,14 @@ describe('chapter number parsing', () => {
     expect(chapterNumberFromTitle('第一千零一章 归途')).toBe(1001);
     expect(chapterNumberFromTitle('Chapter 12 The Return')).toBe(12);
     expect(chapterNumberFromTitle('番外一')).toBeUndefined();
+  });
+
+  it('keeps punctuated titles while rejecting body sentences stored as legacy chapter labels', () => {
+    expect(chapterNumberFromTitle('第46章 我？晒太阳？')).toBe(46);
+    expect(chapterNumberFromTitle('第1003章 露琪亚，启动电磁炮！')).toBe(1003);
+    expect(chapterNumberFromTitle('第一回合交手，以茯苓的劣势告终！')).toBeUndefined();
+    expect(chapterNumberFromTitle('第一回合交手结束，飒露紫的敏捷程度远超江凌意外。')).toBeUndefined();
+    expect(chapterNumberFromTitle('第四回中既将话说明白了。')).toBeUndefined();
   });
 });
 
@@ -163,6 +172,54 @@ describe('planAppend: new-only input', () => {
     expect(plan.preview.seam.status).toBe('overlaps');
     expect(plan.preview.seam.overlapCoverage).toBe(1);
     expect(plan.appendedText.startsWith('第1001章 章节1001')).toBe(true);
+  });
+
+  it('ignores a legacy false 第一回 label in the tail and still appends from a full new book', () => {
+    const corrupted: ExistingBookDigest = {
+      bookId: 'book-1', chapterCount: 1003, totalChars: 1003 * 120,
+      tail: existingTail(1003, 964).map((c) => c.id === 'ch-974'
+        ? { ...c, title: '第一回合交手结束，飒露紫的敏捷程度远超江凌意外。' }
+        : c),
+    };
+    const full = chapterFile(1, 1005);
+    const plan = planAppend(corrupted, [{ text: full }]);
+    expect(plan.preview.decision).toBe('append');
+    expect(plan.preview.newChapters.map((c) => c.number)).toEqual([1004, 1005]);
+    expect(plan.preview.issues.some((i) => i.code === 'seam_conflict')).toBe(false);
+    expect(plan.preview.seam.status).toBe('overlaps');
+
+    // Even a short punctuation-free false label still lands as an isolated
+    // small number inside a high-numbered tail; sequence sanity must ignore it.
+    const shortFalseLabel: ExistingBookDigest = {
+      ...corrupted,
+      tail: existingTail(1003, 964).map((c) => c.id === 'ch-974' ? { ...c, title: '第一回合交手结束' } : c),
+    };
+    const second = planAppend(shortFalseLabel, [{ text: full }]);
+    expect(second.preview.decision).toBe('append');
+    expect(second.preview.newChapters.map((c) => c.number)).toEqual([1004, 1005]);
+  });
+
+  it('keeps bounded text samples for long trailing chapters so overlap can continue', () => {
+    const chapters = [
+      { title: '第1章 长章', text: `第1章 长章\n\n${body('长章一', 9000)}` },
+      { title: '第2章 长章二', text: `第2章 长章二\n\n${body('长章二', 7000)}` },
+    ];
+    const segments: Array<{ id: number; chapter: string; start: number; end: number; text: string }> = [];
+    let offset = 0;
+    for (const chapter of chapters) {
+      for (let at = 0; at < chapter.text.length; at += 1200) {
+        const text = chapter.text.slice(at, at + 1200);
+        segments.push({ id: segments.length, chapter: chapter.title, start: offset, end: offset + text.length, text });
+        offset += text.length;
+      }
+    }
+    const { digest: longDigest } = describeBookForUpdate({ bookId: 'long-book', key: 'long-key', segments, totalChars: offset, chapterCount: 2 });
+    expect(longDigest.tail.every((c) => (c.charCount ?? 0) > 4000 && (c.text?.length ?? 0) > 0)).toBe(true);
+    const newer = `${chapters[0]!.text}\n\n${chapters[1]!.text}\n\n第3章 新章\n\n${body('新章', 120)}`;
+    const plan = planAppend(longDigest, [{ text: newer }]);
+    expect(plan.preview.decision).toBe('append');
+    expect(plan.preview.newChapters.map((c) => c.number)).toEqual([3]);
+    expect(plan.preview.seam.overlapCoverage).toBe(1);
   });
 
   it('works when the existing tail has no sample text (title-only)', () => {

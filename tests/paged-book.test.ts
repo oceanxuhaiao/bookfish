@@ -17,6 +17,35 @@ it.each([
   expect([...streamIndex(chunks)]).toEqual(book.segments);
 });
 
+it('never turns a body sentence beginning with 第X回 into a chapter in full or streaming imports',()=>{
+  const text='第一章 开场\n\n正文第一段。\n第一回合交手结束，飒露紫的敏捷程度远超江凌意外。\n第二段正文。\n\n第二章 继续\n\n结尾。';
+  const book=buildBook('sample.txt','样本','',text);
+  expect([...new Set(book.segments.map(s=>s.chapter))]).toEqual(['第一章 开场','第二章 继续']);
+  function* chunks(){for(let at=0;at<book.text.length;at+=7)yield book.text.slice(at,at+7);}
+  expect([...streamIndex(chunks)]).toEqual(book.segments);
+});
+
+it('keeps legacy paged books loadable while new books use the sentence-safe chapter index',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'bookfish-legacy-index-'));
+  try{
+    const text='第一章 开场\n\n正文第一段。\n第一回合交手结束，飒露紫的敏捷程度远超江凌意外。\n第二段正文。\n\n第二章 继续？\n\n结尾。';
+    const legacy=buildBook('old.txt','旧书','',text,{chapterIndexVersion:1});
+    expect([...new Set(legacy.segments.map(s=>s.chapter))]).toEqual(['第一章 开场','第一回合交手结束，飒露紫的敏捷程度远超江凌意外。','第二章 继续？']);
+    const oldId=writePagedBook(dir,legacy),old=loadPagedBook(join(dir,oldId+'.json.gz'),oldId,new PageCache());
+    expect(old.segments.map(s=>s.chapter)).toEqual(legacy.segments.map(s=>s.chapter));
+    const hotfix=buildBook('hotfix.txt','过渡版','',text,{chapterIndexVersion:2});
+    expect(hotfix.chapterIndexVersion).toBe(2);
+    expect([...new Set(hotfix.segments.map(s=>s.chapter))]).toEqual(['第一章 开场']);
+    const hotfixId=writePagedBook(dir,hotfix),hotfixLoaded=loadPagedBook(join(dir,hotfixId+'.json.gz'),hotfixId,new PageCache());
+    expect(hotfixLoaded.segments.map(s=>s.chapter)).toEqual(hotfix.segments.map(s=>s.chapter));
+    const current=buildBook('new.txt','新书','',text);
+    expect(current.chapterIndexVersion).toBe(3);
+    expect([...new Set(current.segments.map(s=>s.chapter))]).toEqual(['第一章 开场','第二章 继续？']);
+    const newId=writePagedBook(dir,current),fresh=loadPagedBook(join(dir,newId+'.json.gz'),newId,new PageCache());
+    expect(fresh.segments.map(s=>s.chapter)).toEqual(current.segments.map(s=>s.chapter));
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
 import { mkdtempSync, rmSync, mkdirSync, readFileSync, writeFileSync, statSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

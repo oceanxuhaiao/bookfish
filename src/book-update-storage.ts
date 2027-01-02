@@ -278,7 +278,8 @@ export function describeBookForUpdate(input: {
   const tailLimit = input.tailLimit ?? 40;
   const total = input.segments.length;
   const windowStart = Math.max(0, total - tailLimit * 4);
-  interface Group { title: string; chars: number; text: string; truncated: boolean }
+  interface Group { title: string; chars: number; text: string }
+  const SAMPLE_CHARS = 4000;
   const groups: Group[] = [];
   for (let i = windowStart; i < total; i += 1) {
     const s = input.segments[i]!;
@@ -286,18 +287,16 @@ export function describeBookForUpdate(input: {
     const len = s.text.length;
     if (last && last.title === s.chapter) {
       last.chars += len;
-      if (!last.truncated) {
-        if (last.text.length < 4000) last.text += s.text;
-        else { last.truncated = true; last.text = ''; }
-      }
+      if (last.text.length < SAMPLE_CHARS) last.text += s.text.slice(0, SAMPLE_CHARS - last.text.length);
     } else {
-      groups.push({ title: s.chapter, chars: len, text: len <= 4000 ? s.text : '', truncated: len > 4000 });
+      groups.push({ title: s.chapter, chars: len, text: s.text.slice(0, SAMPLE_CHARS) });
     }
   }
   const tail = groups.slice(-tailLimit).map((g, i) => ({
     id: `${input.key}#chapter:${windowStart + i}`,
     title: g.title,
-    ...(g.truncated ? { charCount: g.chars } : { text: g.text, charCount: g.chars }),
+    text: g.text,
+    charCount: g.chars,
   }));
   let chapterCount = input.chapterCount ?? 0;
   if (input.chapterCount === undefined) {
